@@ -1,0 +1,18 @@
+# Credits and scope
+
+PLI Labs publishes this skill under [Apache-2.0](LICENSE). The skill includes original code and adaptations of PLI Labs’ own programs. It does not distribute upstream software, model weights or captured model inputs. A model, dataset, converter or runtime keeps its own terms.
+
+## Work behind the method
+
+- [PLI Volta Builder](https://github.com/ProprietaryLegal/pli-volta-builder) and [Volta V100 Research](https://github.com/ProprietaryLegal/volta-v100-research) for layout, inventory, budgets, kernel checks and measurement practice. The latter credits Elliot Arledge (Infatoshi) for the [KernelBench experiments](https://github.com/Infatoshi/kernelbench.com).
+- PLI Labs’ [sPLIt](https://github.com/ProprietaryLegal/volta-v100-research/blob/main/optimizations/volta-split.md), [Max uPLIft](https://github.com/ProprietaryLegal/volta-v100-research/blob/main/optimizations/volta-max-uplift.md) and [8X AmPLIfy](https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4/tree/main/convert/experts) for expert selection, calibration, checkpoint decoding, fitting and comparison. PLI’s dense rounding experiments supply the group scaling and feedback method. The portable record layout belongs to this skill.
+- Elias Frantar, Saleh Ashkboos, Torsten Hoefler and Dan Alistarh, [GPTQ](https://arxiv.org/abs/2210.17323), for inverse-Hessian rounding feedback. The implementation here uses NumPy.
+- [turboderp and exllamav3 contributors](https://github.com/turboderp-org/exllamav3) for EXL3 and its quantizer. [llama.cpp and ggml contributors](https://github.com/ggml-org/llama.cpp) for GGUF, importance matrices and IQ encoders. Both projects publish MIT-licensed code. Their tools are separate installs.
+- [NVIDIA](https://developer.nvidia.com/cuda-toolkit) for CUDA, device utilities and NVFP4. [Open Compute Project](https://www.opencompute.org/) for microscaling formats. [vLLM](https://github.com/vllm-project/vllm) and [1Cat-vLLM](https://github.com/1CatAI/1Cat-vLLM) underlie the historical serving work. That work also drew on NVIDIA CUTLASS, [Dennis Vertzyas’ v100-skinny](https://github.com/dnv2003/v100-skinny) and the [Volta EXL3 implementation](https://github.com/philbert440/deepseek-v4.1-v100) from rivetphilbot and philbert440.
+
+## Models, packs and dependencies
+
+- [DeepSeek](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214), [LibertAIDAI](https://huggingface.co/LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4), [Avifenesh](https://huggingface.co/Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw), [NVIDIA’s 1017 NVFP4 pack](https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4) and [ISTA-DASLab GSQ-RCO](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF) for the original and packed weights discussed here. Avifenesh’s [drinkme recipe](https://github.com/avifenesh/drinkme/tree/81b99921c5c4a6fc129dd4104ff96f83fa7b2c50/recipes/deepseek-1214-spark) supplied the historical EXL3 layout.
+- [Mistral AI](https://huggingface.co/mistralai/Mixtral-8x7B-v0.1) for the Mixtral architecture and [shibatch](https://huggingface.co/shibatch/tinymoe2m) for the small public checkpoint.
+- Python, NumPy, SciPy and the HiGHS solver for computation and optimization. PyTorch, Hugging Face Transformers, Tokenizers and safetensors, SentencePiece and Protocol Buffers for optional checkpoint and tokenizer support.
+- [Public examples](skills/pli-custom-quant/templates/public.json) use short passages from public-domain works by Lewis Carroll, William Shakespeare, Jane Austen, William Blake, Charles Dickens, Herman Melville, John Keats and William Wordsworth. Each entry identifies the work. Spacing and punctuation are normalized.

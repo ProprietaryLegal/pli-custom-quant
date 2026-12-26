@@ -1,0 +1,11 @@
+{
+  "limits": [4,4],
+  "options": [
+    {"unit":"a","form":"small","resources":[1,1],"harm":4},
+    {"unit":"a","form":"keep","resources":[2,2],"harm":0},
+    {"unit":"b","form":"small","resources":[1,1],"harm":3},
+    {"unit":"b","form":"keep","resources":[2,1],"harm":0},
+    {"unit":"c","form":"small","resources":[1,1],"harm":3},
+    {"unit":"c","form":"keep","resources":[1,2],"harm":0}
+  ]
+}

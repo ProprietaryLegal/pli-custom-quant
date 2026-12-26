@@ -1,0 +1,8 @@
+{
+  "_credit": "PLI Labs, adapted from weights_closeness.py and tools/closeness.py. Illustrative limits only.",
+  "min_texts_per_kind": 20,
+  "min_agreement": 0.95,
+  "max_clear_miss": 0.01,
+  "max_kl": 0.05,
+  "max_extra_kl": 0.04
+}

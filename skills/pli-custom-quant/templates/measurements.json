@@ -1,0 +1,28 @@
+{
+  "source": "PLI Labs, Volta V100 research and PLI Volta Builder (Apache-2.0). Estimate for the feed-forward weights on one rank of a 13-layer TP4 stage. See references/machine.md and https://github.com/ProprietaryLegal/volta-v100-research/blob/370333085eb77fc6b0fb2c2aaf3df9fb0b65f86d/research/volta/deepseek-v4.1-flash/TENSOR_CENSUS.md",
+  "target_tokens_s": 100,
+  "tokens_per_step": 1,
+  "other_us": 0,
+  "devices": {
+    "slice": {
+      "stage": "A",
+      "free_bytes": 31675383808,
+      "reserve_bytes": {"chats": 0, "drafter": 0, "buffers": 2147483648, "margin": 0},
+      "read_GB_s": 900,
+      "items": {
+        "routed": {
+          "count": 4992, "reads": 78,
+          "matrices": [[576, 5120], [576, 5120], [5120, 576]],
+          "forms": {"fp4": {"tile": [1, 32, 17]}, "fp16": {"tile": [1, 1, 2]}},
+          "use": "fp4"
+        },
+        "shared": {
+          "count": 13, "reads": 13,
+          "matrices": [[576, 5120], [576, 5120], [5120, 576]],
+          "forms": {"fp8": {"tile": [32, 32, 1025]}, "fp16": {"tile": [1, 1, 2]}},
+          "use": "fp8"
+        }
+      }
+    }
+  }
+}

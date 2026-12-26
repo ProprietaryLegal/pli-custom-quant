@@ -1,0 +1,6 @@
+interface:
+  display_name: "PLI Custom Quant"
+  short_description: "Fit and measure a quantized model for your machine"
+  default_prompt: "Use $pli-custom-quant to fit this model to my hardware and measure quality and speed."
+policy:
+  allow_implicit_invocation: true

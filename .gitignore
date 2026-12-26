@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.mypy_cache/
+.venv/
+*.npz
+*.npy
+*.safetensors
+*.bin
+*.gguf
+*.jsonl
+.claude-context/
