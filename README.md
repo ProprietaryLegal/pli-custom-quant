@@ -1,5 +1,7 @@
 # PLI Custom Quant
 
+![PLI Custom Quant: make the model fit. An agent skill for Claude Code and Codex](docs/img/banner.png)
+
 Make a model fit the machine you have. Start with memory left after the longest chats, measure the cost of smaller weights on your own work, then spend each card’s remaining bytes where they protect the most quality.
 
 This is one skill for **Claude Code and Codex**. It grew out of PLI Labs’ [eight-card DeepSeek build](skills/pli-custom-quant/references/eight-card.md). It covers routed experts and dense matrices. The scripts run locally. No model or private calibration data comes with the skill.

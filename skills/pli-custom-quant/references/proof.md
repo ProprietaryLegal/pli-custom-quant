@@ -67,7 +67,7 @@ For a description alone, run `python3 scripts/quality.py "$RUN"` or import
 
 Read `by_kind` for the pack, `floor` for the repeat and `delta` for pack
 minus repeat. [The scorer](../scripts/quality.py) follows the
-[PLI Honeypot V-8 comparison](https://huggingface.co/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4)
+[DeepSeek Megaspeed Honeypot V-8 comparison](https://huggingface.co/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4)
 for agreement and clear misses. Its KL uses every column. Compare KL only
 under the same scoring method.
 

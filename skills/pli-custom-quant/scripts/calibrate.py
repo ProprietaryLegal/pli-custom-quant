@@ -1,4 +1,4 @@
-"""Public-text check, applied gate counts and held-out costs. Based on PLI Labs' DeepSeek Honeypot V-8 expert encoder."""
+"""Public-text check, applied gate counts and held-out costs. Based on PLI Labs' DeepSeek Megaspeed Honeypot V-8 expert encoder."""
 from __future__ import annotations
 
 import argparse
