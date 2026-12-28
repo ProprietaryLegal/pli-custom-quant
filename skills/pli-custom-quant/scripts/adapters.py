@@ -178,7 +178,7 @@ class Mixtral:
                 handle.remove()
 
 
-# DeepSeek checkpoint adapter adapted from PLI Labs' Volta 8X convert/experts/encode.py.
+# DeepSeek checkpoint adapter adapted from PLI Labs' DeepSeek Honeypot 8X convert/experts/encode.py.
 class DeepSeek41:
     """Original MXFP4, one expert at a time. Use the original engine to produce named layer rows."""
     layout = Layout(40, 384, 6, 5120, 2304)

@@ -2,6 +2,6 @@ PLI Custom Quant
 Copyright 2026 PLI Labs (Proprietary Legal Intelligence)
 Licensed under the Apache License, Version 2.0.
 
-Adapted from PLI Labs' Volta 8X AmPLIfy encoder and loader, expert
+Adapted from PLI Labs' DeepSeek Honeypot 8X encoder and loader, expert
 allocation, dense rounding, quality tools and PLI Volta Builder.
 See CREDITS.md for the separate tools, methods and public-domain excerpts.

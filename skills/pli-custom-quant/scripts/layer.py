@@ -1,4 +1,4 @@
-"""Fit a captured unit offline, or convert layer captures for the PLI Volta 8X EXL3 encoder."""
+"""Fit a captured unit offline, or convert layer captures for the DeepSeek Honeypot 8X EXL3 encoder."""
 from __future__ import annotations
 
 import argparse
