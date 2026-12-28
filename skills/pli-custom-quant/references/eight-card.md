@@ -1,6 +1,6 @@
 # A worked mix for eight cards
 
-PLI Labs needed four long chats on two boards of four V100-SXM2 32 GB cards. The [engine and measurements](https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4) and [model card](https://huggingface.co/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4) describe this particular DeepSeek-V4.1-Flash-1214 build. Its files require its engine.
+PLI Labs needed four long chats on two boards of four V100-SXM2 32 GB cards. The [engine and measurements](https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4) and [model card](https://huggingface.co/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4) describe this particular DeepSeek-V4.1-Flash-1214 build. Its files require its engine.
 
 ## Put a price on keeping an expert
 
