@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """python3 -m unittest test_requant    On a processor alone, without network. What is expected comes from the forms' definitions, from trying every way there is, from
-Transformers' own whole model, from a published file and from changing a model and measuring. A card's program is tried if ROUNDING_SO names it."""
+Transformers' own whole model, from a published file and from changing a model and measuring. A card's program is tried if ROUNDING_SO names it, the whole way on a card if REQUANT_CARD
+names that."""
 from __future__ import annotations
 
 import contextlib
@@ -691,6 +692,31 @@ class Rehearsal(InAFolder):
         status, said = tool("rehearse", plan, "--out", self.at / "small")
         self.assertEqual(status, 1)
         self.assertIn("STOPPED at make unknown: ValueError: no such form: nvfp5", said)
+
+
+@unittest.skipUnless(os.environ.get("REQUANT_CARD") and os.environ.get("ROUNDING_SO"), "REQUANT_CARD=cuda:0 beside ROUNDING_SO tries the whole way on a card")
+class OnACard(InAFolder):
+    def test_a_card_finds_what_a_processor_finds(self) -> None:
+        """Prices, the four layers of texts kept aside, gauge, make and judge: by two processes on a card with FP16 factors, and by one on the processor. Each draws the words by its own
+        dice, and with 960 places two draws differ by about 3 %: so the two may differ by three times that."""
+        card = os.environ["REQUANT_CARD"]
+        with mock.patch.dict(KINDS, {"qwen3": KINDS["qwen3"] | dict(num_hidden_layers=6)}):
+            model = model_in(self.at, "qwen3")
+        fit, aside, test = (texts_in(self.at / f"{name}.safetensors", words(24, 40, seed)) for name, seed in (("fit", 3), ("aside", 5), ("test", 7)))
+        gauged, judged, program = [], [], ("--program", os.environ["ROUNDING_SO"])
+        for name, devices, device, fast in (("one", "cpu", "cpu", ()), ("card", f"{card},{card}", card, ("--fast",))):
+            at = self.at / name
+            self.do("prices", "--model", model, "--texts", fit, "--out", at / "squares", "--device", devices, *fast)
+            self.do("prices", "--model", model, "--texts", aside, "--few", "--out", at / "aside", "--device", devices, *fast)
+            self.do("gauge", "--model", model, "--squares", at / "squares", "--other", at / "aside", "--out", at / "gauge.json", "--device", devices, *(program if fast else ()), "one", "both")
+            self.do("make", "--model", model, "--squares", at / "squares", "--out", at / "both", "--device", devices, *(program if fast else ()))
+            for more in (("original",), ("quant", "--name", "both", "--quant", at / "both")):
+                self.do("judge", more[0], "--model", model, "--texts", test, "--out", at / "judge", "--device", device, *fast, *more[1:])
+            gauged.append(json.loads((at / "gauge.json").read_text())["nats"])
+            judged.append(float(np.load(at / "judge" / "test" / "both.npz")["kl"].mean()))
+        for way, nats in gauged[0].items():
+            np.testing.assert_allclose(np.sum(gauged[1][way], 0), np.sum(nats, 0), rtol=0.1, err_msg=way)
+        self.assertAlmostEqual(judged[1] / judged[0], 1, delta=0.1)
 
 
 class HowManyTexts(unittest.TestCase):

@@ -18,7 +18,6 @@ import json
 import re
 import time
 from collections.abc import Callable
-from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -290,7 +289,7 @@ def run(o: argparse.Namespace) -> None:
             return tapes[matrix]
 
         parts = walk.parts(number)
-        with walk.layer(number, "back") as parameters, Watch(parameters, note) if number in priced else nullcontext():
+        with walk.layer(number, "back") as parameters, Watch(parameters, note if number in priced else lambda *_: None):
             for call, x, d in zip(calls, inputs, back):
                 leaf = x.to(walk.device).detach().requires_grad_()
                 with torch.enable_grad():

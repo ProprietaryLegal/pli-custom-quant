@@ -30,7 +30,7 @@ python3 skills/pli-custom-quant/tests/test_requant.py Rounding
 ./install.sh --self-test
 ```
 
-`ROUNDING_SO=/path/rounding.so` adds the test of the card program; its head says how to compile it.
+`ROUNDING_SO=/path/rounding.so` adds the tests of the card program; its head says how to compile it. With `REQUANT_CARD=cuda:0` beside it the whole way runs on that card, by two processes. Do that after every change to `prices`, `gauge`, `make`, `judge` or `several`: half precision and shared cards show faults that a processor never does.
 
 ## Rules
 
