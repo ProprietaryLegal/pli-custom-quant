@@ -16,7 +16,7 @@ PLI Custom Quant is a skill for Claude Code and Codex: it makes a model smaller 
 | `skills/pli-custom-quant/` | All that is installed. Nothing outside it reaches a user's agent. |
 | `SKILL.md` there | One screen that sends the reader on. It explains nothing twice. |
 | `references/` | One page a step. Change a page before you add one. |
-| `scripts/requant.py` | Any Transformers model: `others`, `texts`, `prices`, `make`, `judge`, `checkpoint`. Each word is a file; `walk.py`, `fourbit.py`, `rounding.py` and `rounding.cu` serve them. |
+| `scripts/requant.py` | Any Transformers model. `others`, `texts`, `prices`, `make`, `judge`, `checkpoint` each do one thing; `gauge` finds the damping, `trials` runs a list of quants through them, `rehearse` does so with the first layers. Each word is a file; `walk.py`, `fourbit.py`, `rounding.py`, `rounding.cu` and `several.py` serve them. |
 | `scripts/quant.py`, `machine.py`, `quality.py` | Portable packs of 2 to 9 bits, budget and kernel times, scoring. |
 | `templates/`, `tests/` | Forms to fill in; `run_all.sh` and `test_requant.py`. |
 
@@ -24,7 +24,7 @@ PLI Custom Quant is a skill for Claude Code and Codex: it makes a model smaller 
 
 ```sh
 python3 -m pip install -r requirements-models.txt    # requirements.txt alone leaves the tests of requant.py out, and says so
-./check.sh                                           # everything, on a processor, no network
+./check.sh                                           # everything, on a processor, no network, six minutes
 ./check.sh --mixtral MODEL_FOLDER                    # and the small trained Mixtral
 python3 skills/pli-custom-quant/tests/test_requant.py Rounding
 ./install.sh --self-test

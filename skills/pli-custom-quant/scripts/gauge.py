@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which rule and which damping? Four layers are rounded in every way that is asked for, and each way is priced by the squares of OTHER texts than those it was rounded by.
 
-A forecast by the rounding's own texts flatters the way that fits them best and picks the wrong one. By eight texts kept aside it foretells what the judge will say against searched
-scales: within two points over all layers, within five over four of them (T33). So this takes minutes where the judge takes a quant and a run for every way.
+A forecast by the rounding's own texts flatters the way that fits them best and picks the wrong one. By eight texts kept aside, on four layers, each way's forecast against the
+usual one was within 5 % of what the judge said, for all eight ways that were judged (T33). So the usual way stays unless another is foretold more than 5 % closer.
 
     prices --model M --texts aside.safetensors --few --out aside
     gauge  --model M --squares squares --other aside [WAY ...]
@@ -32,7 +32,7 @@ from several import run as on_all
 from walk import Checkpoint, spent
 
 USUAL = ("one", "one,damp=0.05", "both,damp-out=0.1", "both,damp-out=1", "both,damp-out=10", "both,damp=0.05,damp-out=0.1", "both,damp=0.05,damp-out=1", "both,damp=0.05,damp-out=10")
-LEVEL = 0.03  # two ways nearer than this are level: the same quant made twice differs by a percent
+LEVEL = 0.05  # how far a forecast was from the judge at most
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,12 @@ class Way:
     def options(self) -> str:
         """As `make` takes them."""
         return f"--rule {self.rule}" + (f" --damp {self.damp:g}" if self.rule in ("one", "both") else "") + (f" --damp-out {self.damp_out:g}" if self.rule == "both" else "")
+
+
+def taken(nats: dict[Way, float]) -> Way:
+    """The way with the least cost; the usual one if nothing is clearly before it."""
+    best = min(nats, key=lambda way: nats[way])
+    return Way("both") if Way("both") in nats and nats[Way("both")] < (1 + LEVEL) * nats[best] else best
 
 
 def run(o: argparse.Namespace) -> None:
@@ -94,12 +100,11 @@ def run(o: argparse.Namespace) -> None:
     order = sorted(ways, key=lambda way: sums[way][1])
     for way in order:
         print(f"{way.options():44} {sums[way][0]:14.3e} {sums[way][1]:12.3e} {100 * (sums[way][1] / base - 1):+16.1f} %")
-    near = [way for way in order[1:] if sums[way][1] < (1 + LEVEL) * sums[order[0]][1]]
-    if near:
-        print(f"Level with the first, within {100 * LEVEL:.0f} %: " + "; ".join(way.options() for way in near))
-    print(f"\nTake: make {order[0].options()}. Foretold against searched scales: {100 * (sums[order[0]][1] / base - 1):+.1f} %")
+    take = taken({way: other for way, (_, other) in sums.items()})
+    print(f"\nTake: make {take.options()}. Foretold against searched scales: {100 * (sums[take][1] / base - 1):+.1f} %"
+          + (f"; no other way is foretold {100 * LEVEL:.0f} % closer than this usual one" if take == Way("both") else ""))
     if o.out:
-        o.out.write_text(json.dumps({"take": order[0].options(), "layers": layers, "nats": {way.options(): nats[:, i].tolist() for i, way in enumerate(ways)}}, indent=1))
+        o.out.write_text(json.dumps({"take": take.options(), "layers": layers, "nats": {way.options(): nats[:, i].tolist() for i, way in enumerate(ways)}}, indent=1))
 
 
 def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
@@ -108,7 +113,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("ways", nargs="*", metavar="WAY")
     p.add_argument("--squares", type=Path, required=True, help="what the quant will be rounded by")
     p.add_argument("--other", type=Path, required=True, help="the squares of a few other texts")
-    p.add_argument("--layers", help="by commas; four, evenly spread, if not given")
+    p.add_argument("--layers", help="by commas; the middles of four equal parts, if not given")
     p.add_argument("--form", default="nvfp4", choices=tuple(FORMS))
     p.add_argument("--borrow", type=float, default=256, help="as for make")
     p.add_argument("--program", type=Path, help="as for make")

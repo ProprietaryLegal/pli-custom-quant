@@ -1,6 +1,15 @@
 # Quantization plan
 
-Copy this file outside the repository. Fill it before the job and date each change. Mark unknowns **inconclusive** with an owner and a measurement.
+Copy this file outside the repository and date each change. The first part takes five minutes; do not wait for an answer to it. Leave out what the job does not need: the rest is for a fit to a machine and for a contested release. Mark unknowns **inconclusive**, with what would settle them.
+
+## The order
+
+- Its words, and when
+- Better than what: the best quant there is, whose, its form and bytes
+- For what: the engine and the forms its loader reads, the machine, the kind of work
+- Where: free cards, memory and disk, and until when
+- Settled by us, each with its reason: texts, forms, quants of the list, what counts as better
+- What is published where, and by whose word
 
 ## Decision
 
@@ -44,6 +53,8 @@ Record host RAM, disk free and throughput, transfer matrix in both directions, m
 - Fail and inconclusive actions, new panel policy after tuning, release allowlist
 
 ## Execution record
+
+`trials` keeps this itself: `BOOK.md`, the steps' files and logs. For anything done by hand:
 
 | UTC | Owner | Input digests | Action and command | Expected, written before | Output and digest | Result and next decision |
 |---|---|---|---|---|---|---|

@@ -16,7 +16,7 @@ Replace bracketed fields from the [plan](plan.md). Give each helper only the mat
 
 **Fit and choose.** “Price [forms] for [units] on judge rows with layer.py. Compare learned and nearest rounding, original and decoded outputs. Protect [fixed units]. Build one allocation table with measured bytes and timing by rank. Run allocate.py and reprice the selected mix. Stop on missing units or failed limits.”
 
-**Price and round.** “From [fit texts] price every matrix with requant.py prices. Show the dearest kinds. Make plain, searched, one-sided, both-sided and spoiled quants. Try the judge, then judge each on [test texts]. Report KL by kind with intervals.”
+**The list.** “Fill [list.json] from templates/trials.json: [quants], each with the change you expect and why. Run requant.py rehearse and mend what it names. Then requant.py trials, on [machines]. Write no script that chains, copies or waits. Report the book, each forecast that failed and why, and the trial you would run next.”
 
 **A tighter form.** “The form promises [promise]. First say what the promise costs beside free scales, on [n] real matrices of the first, middle and last layers. Stop if it is more than [limit]. Only then write its reader, check it to the last bit, break it on purpose and time it on [card].”
 

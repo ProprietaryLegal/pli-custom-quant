@@ -38,7 +38,7 @@ from typing import IO, Any
 
 import numpy as np
 
-from judge import Texts, between, verdict
+from judge import Texts, between, enough, verdict
 from several import tied
 
 KINDS = ("prices", "make", "judge")
@@ -383,13 +383,15 @@ def line_of(quant: Quant, plan: Plan, place: Place, desk: Desk, texts: Texts) ->
     if quant.name != quant.against and (folder / f"{quant.against}.npz").exists():
         ours, theirs = load(quant.name), load(quant.against)
         share, least, most = (100 * x for x in between(theirs, ours, texts, "all"))
-        change = f"{share:+.1f} % ({least:+.1f} to {most:+.1f}), {verdict(least, most)} than {quant.against}"
+        word = verdict(least, most)
+        change = f"{share:+.1f} % ({least:+.1f} to {most:+.1f}), " + (f"no difference seen from {quant.against}" if word == "INCONCLUSIVE" else f"{word} than {quant.against}")
+        tells = f" These {len(texts.kinds)} texts would show a difference from {enough(least, most, len(texts.kinds))[0]:.1f} % up." if word == "INCONCLUSIVE" else ""
         kinds = ", ".join(f"{kind} {100 * between(theirs, ours, texts, kind)[0]:+.1f} %" for kind in dict.fromkeys(texts.kinds))
         if held:
             word = "as expected" if held["low"] <= share <= held["high"] else "CLOSER than expected" if share < held["low"] else "FARTHER than expected"
-            beside = f"- **{quant.name}**, expected before the run: {held['low']:+g} to {held['high']:+g} %{' for ' + held['why'] if held['why'] else ''}. Came out {share:+.1f} %: {word}. By kind: {kinds}."
+            beside = f"- **{quant.name}**, expected before the run: {held['low']:+g} to {held['high']:+g} %{' for ' + held['why'] if held['why'] else ''}. Came out {share:+.1f} %: {word}. By kind: {kinds}.{tells}"
         else:
-            beside = f"- **{quant.name}**: nobody wrote down what to expect. By kind: {kinds}."
+            beside = f"- **{quant.name}**: nobody wrote down what to expect. By kind: {kinds}.{tells}"
     made = place.work / "quants" / quant.name / "made.json"
     size = f"{json.loads(made.read_text())['bytes'] / 1e9:.3f}" if made.exists() else ""
     how = "finished: " + quant.source.name if isinstance(quant.source, Path) else ("gauged: " if quant.gauged else "") + shlex.join(quant.words(place))

@@ -168,8 +168,8 @@ def show(matrices: list[dict[str, Any]]) -> None:
 
 
 def spread(depth: int, count: int = 4) -> list[int]:
-    """The first layer, the last, and those that part the way between them evenly."""
-    return sorted({round(i * (depth - 1) / (count - 1)) for i in range(count)})
+    """The middles of so many equal parts of the way. Never the ends alone: the last layer is unlike all others, and with it four layers named the wrong setting (T33)."""
+    return sorted({int((i + 0.5) * depth / count) for i in range(count)})
 
 
 def run(o: argparse.Namespace) -> None:
@@ -318,6 +318,6 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--every", type=int, default=1, help="keep what every so many layers read; more needs less memory and a second pass forward")
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
     p.add_argument("--first", type=int, help="only so many texts")
-    p.add_argument("--few", action="store_true", help="the squares of four layers only, the first, the last and two between: all that gauge needs of texts kept aside")
+    p.add_argument("--few", action="store_true", help="the squares of four layers only: all that gauge needs of texts kept aside")
     p.add_argument("--seed", type=int, default=1229)
     p.set_defaults(run=run)

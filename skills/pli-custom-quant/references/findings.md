@@ -1,6 +1,6 @@
 # What the trials say
 
-[The record](trials.md), T1 to T32, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
+[The record](trials.md), T1 to T36, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
 
 ## The answer
 
@@ -30,6 +30,8 @@
 | MXFP4 | Twice as far as NVFP4 (T26) | One power of two serves 32 weights |
 | A rare expert borrows from a layer that is itself unknown | 11 % worse (T22) | The average is wrong too |
 | Squares stored in FP16 | No Cholesky factor (T30) | Its rounding is larger than the small eigenvalues |
+| A second pass over all groups at once | Cost up a millionfold in layer 2 of 30B (T35) | Rows that feel each other mended the same error together |
+| A damping for each matrix | Nothing (T34) | Not known |
 
 ## Findings
 
@@ -41,9 +43,9 @@
 
 **F3. Take both sides, and damp the rows by 1.** So damped, the second side won everywhere: 9 % on A, 11 % on other texts (T25, T28), 17 to 21 % on B from 3,000 places up (T31). Damped 0.01 it lost on A. The less text, the more it matters: after one short text heavy damping took KL from 0.349 to 0.208 (T22). Where light damping was better, it was by 6 % at most; with plenty of text try 0.1 beside it (T31). Sure up to 0.6B. The columns' damping makes no difference from 0.001 to 0.05.
 
-**F4. Never choose a setting by the KL that the rounding foretells for itself.** It favors the lightest damping, right or wrong (T25, T31). Found over foretold: plain 1.0 to 1.3, searched 1.2 to 1.4, one side 1.5 to 2.1, both 1.7 to 2.5, with light damping up to 3.8 (T21 to T31). The gap closes as the text grows: one side 2.1 at 3,000 places, 1.6 at 49,000. Sure. Let the judge choose: 45 s for a small model, 5 minutes for 30B.
+**F4. Never choose a setting by the KL that the rounding foretells for itself.** It favors the lightest damping, right or wrong (T25, T31). Found over foretold: plain 1.0 to 1.3, searched 1.2 to 1.4, one side 1.5 to 2.1, both 1.7 to 2.5, with light damping up to 3.8 (T21 to T31). The gap closes as the text grows: one side 2.1 at 3,000 places, 1.6 at 49,000. Sure. **By the squares of eight other texts the forecast holds:** within 5 % of the judge for eight ways (T33). That is `gauge`; it tells large differences, the judge tells small ones. Likely, one model.
 
-**F5. A few matrices carry much of the cost: give them more bits.** On A layers 0 to 5 and the last hold half of it, and 3 % more bytes, as FP8, mostly there, cut KL by 26 % (T27). At 30B K and V hold a tenth with 0.7 % of the weights; left exact they took 9 % off (T13, T15). Sure. Which ones differs: on A up projections cost as much a byte as K and V. **Price your own model, copy no list.** *Wrong if* the same bytes in middle layers do as well.
+**F5. A few matrices carry much of the cost: give them more bits.** On A layers 0 to 5 and the last hold half of it, and 3 % more bytes, as FP8, mostly there, cut KL by 26 % (T27) and 23 % (T36). At 30B K and V hold a tenth with 0.7 % of the weights; left exact they took 9 % off (T13, T15). Sure. Which ones differs: on A up projections cost as much a byte as K and V. **Price your own model, copy no list.** *Wrong if* the same bytes in middle layers do as well.
 
 **F6. Judge a retrained quant on the model's own answers.** The maker's of the 30B model is 23 % closer than plain on public text, 48 % on its own answers (T14). Others' tests part the same way. UPSTREAM: another maker's rounding of the original is 29 % closer than the maker's quant on [68,096 places of text](https://huggingface.co/HawkBearPig/Muse-Glimmer-1.5-30B-NVFP4A16-Hybrid), and level with it on [322,164 places of the model's own answers](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Basalt/discussions/1). T13 compared on public text alone, which flattered ours. Sure for this model.
 
@@ -61,7 +63,7 @@
 
 **F13. Keep squares in FP32,** one triangle of them: the room of FP16. Twice the Cholesky factor failed, at 30B only after 34 minutes on four cards (T30). Adding 2 % of each column's own energy saves such squares for a first quant. What it buries: in layer 8 half of the eigenvalues of Q and K on the reading side, less elsewhere.
 
-**F14. Two checks on the judge, two on the tools.** The original against itself led to two faults that every other test had passed (T20). A quant spoiled on purpose came out 8 to 12 % farther all five times: the judge sees. Trying every way by brute force showed that the search was too narrow (T11). Real squares broke what made-up ones never did (T30).
+**F14. Two checks on the judge, two on the tools.** The original against itself led to two faults that every other test had passed (T20). A quant spoiled on purpose came out 8 to 12 % farther all five times: the judge sees. Trying every way by brute force showed that the search was too narrow (T11). Real squares broke what made-up ones never did (T30, T35).
 
 **F15. Under 3 % is nothing until compared in pairs.** The same quant made twice differs by 1 % (T21), one matrix by up to 1.4 % (T16).
 
@@ -71,6 +73,8 @@
 |---|---|
 | Sum of single kinds of matrices | 7 % too high: good (T15) |
 | By the squares the rounding used | Up to 3.8 times too low, most with little text (F4) |
+| By the squares of eight other texts, one way against another | Within 5 % (T33) |
+| Time of a rounding, by three layers of 28 | 12, 13 and 33 s for 12, 12 and 37 s; much too long while others compute on the card |
 | By made-up squares | Both sides leave 2 % of the cost; it was 38 % (T16) |
 | Second side, UPSTREAM (YAQA, Llama-3.1-8B, 4 bits): −26 % | −9 to −21 % (F3) |
 | By weight error across tables of values | Wrong sign (T10) |
@@ -81,11 +85,12 @@ Of the 24 trials of this requant five had a figure that somebody wrote down befo
 
 ## Where the time went
 
-Three and a half hours. What cost most, and what would have saved it:
+Four hours. What cost most, and what would have saved it:
 
 - **69 minutes without the large cards.** The small model could have settled F3 to F5 meanwhile, at two minutes a trial and 3 GB of a shared card. Those trials began after two hours. *Begin with the small model, not with the big download.*
-- **Four starts failed after the 34-minute price run:** a fault told only at the end, cards opened by several threads at once, a library loaded the same way, then the squares. *Rehearse the whole chain on two layers and two cards before the long run.*
-- **Six runs died for memory,** each on the largest matrix or beside another program. *Set a cap and try the largest matrix first.*
+- **Five starts failed after the 34-minute price run, and more than 35 minutes with them:** a fault told only at the end, cards opened by several threads at once, a library loaded the same way, the squares (T30), a second pass that blew up (T35). Each shows within the first three layers. *`rehearse` sends those through every step first, and foretells how long the rest takes.*
+- **Seventeen scripts written by hand** to make, copy, wait and judge. One wrote "exit 0" after a run that had been killed, and the judge took up a quant that was not there. *`trials` does all of it.*
+- **Six runs died for memory,** each on the largest matrix or beside another program. *`rehearse` has the head and the table in it and foretells the memory; `--memory` sets a cap.*
 - **Files over a network: three stalls of 7 to 27 minutes.** *Copy to the machine's own disk, and look after one minute.*
 - **45 minutes to prove one pass under ten minutes** (T20), a mark the order had set and no step needed.
 - **43 minutes for a reader whose form had not been priced** (T18).
@@ -101,4 +106,5 @@ Helpers were quick where their order held numbered questions, kept others' claim
 5. **More of the model's own answers** among the texts, and tool calls: 0.3 % of the places so far.
 6. **A few loud places** may rule the squares. Weigh them down on A and let the judge say.
 7. **Values with a signed scale** with both sides: −16 % with one (T10). Needs its own kernel.
-8. **A second pass over all groups,** by the judge (T16).
+8. **A second pass over all groups,** by the judge (T35).
+9. **The gauge on a second model** (T33).

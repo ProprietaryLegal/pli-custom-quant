@@ -26,10 +26,9 @@ $R checkpoint --model $MODEL --made work/quants/both --out public
 | Quant | `make` | Why |
 |---|---|---|
 | searched | `--rule searched` | Cheap, and the yardstick of [the gauge](#the-damping) |
-| both | `--rule both` | The best of all trials in the same bytes |
-| gauged | `gauged` | The setting this model asks for, if the usual one does not fit it |
-| more | `--rule both --forms nvfp4,fp8 --budget +3%` | The best buy, where the engine reads FP8 beside NVFP4 (T27) |
-| the maker's, and the best of others | `"folder"` in place of `"make"` | The bar |
+| ours | `gauged` | Both sides, with the damping this model asks for: the best of all trials in the same bytes |
+| more | `gauged --forms nvfp4,fp8 --budget +3%` | The best buy, where the engine reads FP8 beside NVFP4 (T27, T36) |
+| theirs | `"folder"` in place of `"make"` | The maker's quant and the best of others: the bar |
 
 Write `expect` before the run: percent of KL against another quant of the list. The book sets what came out beside it. **Everything stands in `work/BOOK.md`**; `trials list.json --show` says at any time what has ended, runs, is silent, died or failed.
 
@@ -73,6 +72,17 @@ A form with a scale for every small block leaves two choices: the scale, and whe
 | `both` | The same, and by the rows still to come, weighed by what the answers feel (YAQA). |
 
 **Take `both`** ([YAQA](research.md#the-other-side-and-a-price-in-kl-yaqa), [T25](trials.md)). The rows' square is far less certain than the columns', so it is damped a hundred times more: 1 against 0.01. With 0.01 for both, two sides were worse than one on Qwen3-0.6B.
+
+### The damping
+
+How much the squares are damped decides whether the second side pays. `gauge` rounds four layers in eight ways and prices each way by eight texts that the rounding never saw. Within 5 % it agrees with the judge ([T33](trials.md)); it keeps the usual setting unless another is foretold more than that much closer. In a list `"make": "gauged"` does it. By hand:
+
+```sh
+$R prices $M --texts aside.safetensors --few --out aside
+$R gauge  $M --squares squares --other aside
+```
+
+One setting for the whole model: chosen matrix by matrix it gained nothing (T34).
 
 ### Measured
 
@@ -134,6 +144,8 @@ MEASURED, Qwen3-0.6B rounded by one side: no difference from [a published NVFP4]
 - **MXFP4** is refused: we know no engine that reads a declaration of it with activations in full.
 
 ## Time and room
+
+`rehearse` foretells them for your model and machine. What they are made of:
 
 - **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares.
 - **Card:** one layer, twice that much for its squares, one batch. MEASURED: 2.4 GiB for Qwen3-0.6B.

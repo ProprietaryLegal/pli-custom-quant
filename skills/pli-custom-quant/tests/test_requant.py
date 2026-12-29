@@ -24,6 +24,7 @@ from safetensors.torch import load_file, save_file
 from transformers import AutoConfig, AutoModelForCausalLM
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import gauge
 import judge
 import others
 import rehearse
@@ -501,6 +502,11 @@ class Gauge(InAFolder):
             self.assertAlmostEqual(rows[options] / found[way], 1, places=2, msg=way)
         best = min(rows, key=lambda options: rows[options])
         self.assertIn(f"Take: make {best}. Foretold against searched scales: {100 * (found[{'--rule one --damp 0.01': 'one', '--rule searched': 'searched'}.get(best, list(ways)[2])] / found['searched'] - 1):+.1f} %", said)
+
+    def test_the_usual_way_stays_unless_another_is_clearly_before_it(self) -> None:
+        usual, one, light = gauge.Way("both"), gauge.Way("one"), gauge.Way("both", 0.05, 0.1)
+        for nats, take in (({one: 1.2, usual: 1.04, light: 1.0}, usual), ({one: 1.2, usual: 1.06, light: 1.0}, light), ({one: 1.0, light: 1.01}, one)):
+            self.assertEqual(gauge.taken(nats), take)
 
     def test_four_layers_are_enough_and_two_processes_agree(self) -> None:
         """Of six layers `prices --few` writes 0, 2, 3 and 5, as the full run gives them; the gauge finds the same with them as with all six files, and by two processes as by one."""

@@ -6,6 +6,7 @@ Give your agent a model and a machine. You get a smaller model that fits, made f
 
 - **Fit this machine:** a byte budget with your longest chats already reserved, for cards, a DGX Spark or a Mac, and the forms your kernels read fastest.
 - **Good at this work:** what every matrix costs you in quality on your own texts, so that the dear ones keep their bits.
+- **From one list:** name the quants you want and what you expect of each. The first layers go through every step in minutes, and tell what fails and how long the rest takes. Then all are made, judged and compared, on one machine or several, and the book is written for you.
 
 It works on any causal Transformers model, mixtures of experts included, one layer in memory at a time. On Qwen3-0.6B its NVFP4 loses **62 % less** than the usual rounding, in the same bytes and the same published form:
 
@@ -31,9 +32,11 @@ python3 -m pip install -r requirements-models.txt   # Transformers models too (P
 ./check.sh                                          # no card and no network needed
 ```
 
-Start a fresh session, invoke `/pli-custom-quant` or `$pli-custom-quant` and say what you want:
+Start a fresh session, invoke `/pli-custom-quant` or `$pli-custom-quant` and say what you want. One sentence is enough:
 
-> Fit this model on my cards. Keep room for my longest chats and the drafter. Show me which formats you measured, what you kept, what got worse and what remains untested. Keep my examples and the pack local.
+> Build our own NVFP4 quant of this model, better than the maker's, for vLLM on my two cards.
+
+> Make this model fit on my cards. Keep room for my longest chats and the drafter, and my examples on this machine.
 
 The installer honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME` and refuses to overwrite local edits. To update, pull and install again. Everything runs on your machine; no model and no private text comes with the skill.
 
@@ -41,17 +44,18 @@ The installer honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME` and refuses to overwri
 
 | Start here | What you get |
 |---|---|
-| [Skill](skills/pli-custom-quant/SKILL.md) | The steps for each of the two jobs, and when to stop |
+| [Skill](skills/pli-custom-quant/SKILL.md) | How an order is read, the run step by step, what settles each choice |
 | [Others](skills/pli-custom-quant/references/others.md) | What has been made of this model already |
 | [Measure](skills/pli-custom-quant/references/machine.md) | Budget of cards or shared memory, kernel times, handoff to [Volta Builder](https://github.com/ProprietaryLegal/pli-volta-builder) |
-| [Price and round](skills/pli-custom-quant/references/prices.md) | The cost of every matrix, NVFP4 and MXFP4 with searched scales, a checkpoint others can load |
+| [Price, round, judge](skills/pli-custom-quant/references/prices.md) | All commands of a run, the list, the cost of every matrix, a checkpoint others can load |
 | [Choose](skills/pli-custom-quant/references/fit.md) | Texts, routing, mixed widths |
 | [Other forms](skills/pli-custom-quant/references/formats.md) | EXL3, GGUF, 2 to 9 bits, large checkpoints |
-| [Prove](skills/pli-custom-quant/references/proof.md) | A judge that has been tried, then real answers and speed |
+| [Prove](skills/pli-custom-quant/references/proof.md) | What decides, a judge that has been tried, then real answers and speed |
+| [Trials](skills/pli-custom-quant/references/trials.md), [findings](skills/pli-custom-quant/references/findings.md) | Every trial with its forecast and result, and what holds |
 | [Research](skills/pli-custom-quant/references/research.md) | The papers behind each choice, and what came of them here |
 | [Decide](skills/pli-custom-quant/references/lessons.md) | What went wrong before and what to try next |
 | [Working on the skill](AGENTS.md) | Map, commands and rules of this repository |
 
-[A whole run in one minute](skills/pli-custom-quant/references/run.md) needs no model. [One whole build](skills/pli-custom-quant/references/eight-card.md) is PLI Labs' DeepSeek on eight cards. This skill makes weights; speed needs a kernel that reads them.
+[Packs of 2 to 9 bits](skills/pli-custom-quant/references/run.md) need no card, and their exercise no model. [One whole build](skills/pli-custom-quant/references/eight-card.md) is PLI Labs' DeepSeek on eight cards. This skill makes weights; speed needs a kernel that reads them.
 
 [Apache-2.0](LICENSE) covers our code. See [credits and separate upstream terms](CREDITS.md).

@@ -12,9 +12,39 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **B** | tinymoe2m, experts, processor | 96 texts, 49,152 places: prose, law, code | 96 others, 49,152 places |
 | **C** | Muse Glimmer 1.5 30B, dense, RTX 3090 | see each trial | public: 72 texts, 147,456 places. Full: 63 of its own answers besides, 237,033 places |
 
+## T36. Do T23, T25 and T27 come out again, from one command?
+- **Expected**, written into the list: searched −50 to −30 % against plain, one side −35 to −20 % and both sides −42 to −28 % against searched, a published quant +60 to +80 %; 3 % more bytes −30 to −20 % against both.
+- **Found**, set A, squares from other draws of the words: −41.0, −27.5, −35.3, +69.5 and −23.2 %. KL 0.0931, 0.0675, 0.0602, 0.1577 and, with 0.896 GB for 0.870, 0.0462. Eleven minutes for the first six quants, with nobody at the keyboard.
+- **So:** they do. Another draw moved one side's KL by 2 %, all others by less than 1.
+
+## T35. Does a second pass over all groups hold on real squares?
+- **Expected:** 13 to 18 % off the foretold cost, as in T16. C, both sides, V100 32 GB.
+- **Found:** it blew up. In layer 2's output projection the foretold cost rose a millionfold: rows that feel each other each mended the same error, all at once. Now changes made together stand only if together they keep half of what each promised. So mended, three more passes take 12 % off that matrix. Nats a place: plain 6.8e-3, searched 4.3e-3, one side 1.5e-4, both 1.3e-5, with the passes 1.15e-5.
+- **So:** made-up squares had shown nothing of this. No model with it has been judged; `make` has one pass.
+
+## T34. Does it pay to choose the damping matrix by matrix?
+- **Expected:** 2.6 % less KL, by the squares of other texts. Set A, each matrix from whichever quant of T33 costs least there.
+- **Found:** 0.7 % more (−0.9 to +2.1). **So:** no. One setting for the model.
+
+## T33. Can the squares of other texts choose a setting?
+- **Expected:** a better order than the tool's own forecast gave in T25. No figure was written.
+- **Found**, set A: yes. Sixteen quants, priced by 32 other texts (32,768 places) in 54 s, come out in the judge's order: rank correlation 0.95, by their own texts 0.73. Eight texts do as well as 32. Against both sides with rows damped 1:
+
+| | Judge | Eight other texts, 28 layers | Layers 3, 10, 17, 24 | Layers 0, 9, 18, 27 |
+|---|---|---|---|---|
+| Searched | +55 % | +52 % | +50 % | +43 % |
+| One side | +12 % | +10 % | +12 % | +4 % |
+| Rows damped 0.1 | +7 % | +2 % | +2 % | +2 % |
+| Rows damped 10 | +3 % | +2 % | +5 % | −2 % |
+| Columns 0.05, rows 1 | 0 % | −2 % | −3 % | 0 % |
+| Columns 0.05, rows 0.1 | **+3 %** (1 to 6) | −2 % | −1 % | **−7 %** |
+
+- **The trap:** the last layer is unlike all others. With it among the four, the forecast named a setting that the judge then found worse.
+- **So:** `gauge` takes the middles of four equal parts of the model and eight texts kept aside. It is right within 5 %, and changes the usual setting only for more. One model.
+
 ## T32. Does rounding by both sides hold at 30B? OPEN
 - **Expected:** both sides 0.019 on C full, one side 0.021; the maker's own has 0.0333, plain 0.0502. ESTIMATE: 0.38 and 0.42 of plain, as in T25 and T23. Harder on its own answers: there another maker's rounding only drew level with the maker's own (UPSTREAM, [F6](findings.md#findings)).
-- **Found:** four starts failed (T30 and [findings](findings.md#where-the-time-went)); under way with the squares repaired. To be judged on the public texts and on its own answers apart.
+- **Found:** five starts failed (T30, T35 and [findings](findings.md#where-the-time-went)); under way with both repaired. To be judged on the public texts and on its own answers apart.
 
 ## T31. How much text do the rules need, and does the rows' damping depend on it?
 - **Expected:** yes: the less text, the more damping. Set B, learnt from 6, 12, 24, 48 and 96 of its texts, 29 minutes in all.
