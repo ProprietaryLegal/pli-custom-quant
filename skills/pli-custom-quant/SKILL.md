@@ -18,7 +18,9 @@ It is short. Settle the rest yourself, write it into [the plan](templates/plan.m
 | "for our engine" | A form its loader reads today. Any other is [priced](references/formats.md) before someone writes a reader. |
 | "make it fit" | [Budget](references/machine.md) first, the longest chats and the drafter reserved. |
 | "good at my work" | [Texts](references/fit.md) of that work. They stay on the owner's machine. |
+| "use X if needed" | Do without it first. If it is needed, say what stops there and for how long. |
 | "publish it" | If it is better. If not, say so, and what you would try next. |
+| "how far is it?" | `trials LIST --show`, then two sentences: what is measured, what comes next and when. |
 
 Ask only before you spend money, stop programs of others, or publish what nobody ordered to publish.
 

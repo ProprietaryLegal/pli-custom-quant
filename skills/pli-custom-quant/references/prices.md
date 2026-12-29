@@ -5,13 +5,16 @@
 ## The commands
 
 ```sh
+HF_HUB_DISABLE_XET=1 hf download ORG/MODEL --local-dir $MODEL                 # to the machine's own disk, in the background; look after a minute whether it grows
+nvcc -O3 -std=c++17 --shared -Xcompiler -fPIC -arch=all-major scripts/rounding.cu -o rounding.so     # once: rounding on a card many times faster
+
 R="python3 scripts/requant.py"; M="--model $MODEL --device cuda:0 --fast"     # a processor: leave out the last two
 $R texts fetch --out documents.jsonl                                          # or write your own, a line a text
 for s in fit test; do $R texts answers $M --rows 8 --documents documents.jsonl --split $s --out answers-$s.jsonl; done
 T="texts rows --model $MODEL --documents documents.jsonl"
 $R $T --split fit  --answers answers-fit.jsonl  --out fit.safetensors --aside aside.safetensors
 $R $T --split test --answers answers-test.jsonl --out test.safetensors
-cp templates/trials.json list.json                                            # then fill it in: the next section
+cp templates/trials.json list.json                                            # then fill it in: the next section; "make": "--program rounding.so"
 $R rehearse list.json --out rehearsal                                         # minutes: what fails, how long the rest takes
 $R trials list.json                                                           # again after every change: it does only what is open
 $R checkpoint --model $MODEL --made work/quants/both --out public
@@ -150,5 +153,5 @@ MEASURED, Qwen3-0.6B rounded by one side: no difference from [a published NVFP4]
 - **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares.
 - **Card:** one layer, twice that much for its squares, one batch. MEASURED: 2.4 GiB for Qwen3-0.6B.
 - **Host:** what every layer reads, 4 bytes × places × width × layers. `--every 6` keeps a sixth and walks forward twice.
-- **Rounding on a card:** compile [rounding.cu](../scripts/rounding.cu) as its head says and pass `--program`. MEASURED on an RTX 3090: all of Qwen3-0.6B in 42 s for both sides, 22 s for one.
+- **Rounding on a card:** [rounding.cu](../scripts/rounding.cu), compiled, by `--program`. MEASURED on an RTX 3090: all of Qwen3-0.6B in 42 s for both sides, 22 s for one.
 - **Refused, loudly:** models whose layers share more than they hand on, weights in an unknown form, layers that are not in one list.

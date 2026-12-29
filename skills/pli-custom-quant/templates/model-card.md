@@ -1,33 +1,53 @@
-# Model name, revision and target
+---
+license: THE ORIGINAL'S
+base_model: ORG/MODEL
+base_model_relation: quantized
+pipeline_tag: text-generation
+tags: [nvfp4]
+---
+<!-- Fill in, delete what does not apply, then go through "Before it goes out" below and delete that too. -->
 
-Say what fits, the usable context and concurrency, what it costs and the worst observed regression. Label estimates, measured runs and missing checks.
+# NAME
 
-## What the files contain
+[ORG/MODEL](https://huggingface.co/ORG/MODEL) with its matrices in FORM, made from the original weights: SIZE GB for SIZE GB. By one judge on the same texts its answers are N % closer to the original's than those of [the best quant there was](LINK).
 
-- Base, upstream revisions, separate licences and notices, conversion permissions, dependencies and pack makers
-- Architecture, modality omissions, expert totals by form, dense exceptions, unchanged tables, shared conversions, cache and drafter
-- Logical and resident bytes, alignment, rank layout, download and temporary space, manifest and trusted checksums
-- Matching reader and version, supported and untested machines, incompatible loaders, exact fetch, verify, start and smoke commands
-- For an overlay identify the required base and how changes are applied. Explain what still expands in memory.
+| By the same judge | GB | KL to the original | Same first word | Loss on the real next word (original N) | KL on the model's own answers |
+|---|---:|---|---:|---:|---|
+| **This quant** | | | | | |
+| [The best other](LINK) | | | | | |
+| The usual rounding | | | | | |
 
-## Method
+MEASURED on DATE, CARD, one run each: N texts, N places, from SOURCES the rounding never saw. KL in nats a place, 0 is the original itself. In brackets 95 % when whole texts are drawn anew.
 
-Describe lawful public sources and permitted use, kinds and shares, split policy, transfer, routing validation, fit settings, judge error, allocation constraints and rounding. Identify reused records. Publish only approved aggregate information.
+## Run it
 
-## Evidence
+```sh
+THE COMMAND AS IT WAS TRIED
+```
 
-| Kind | Independent texts | Positions | Same choice | Clear misses | KL and interval | Repeat floor | Answer outcomes |
-|---|---:|---:|---|---|---|---|---|
-| | | | | | | | |
+ENGINE and VERSION on CARD. Other engines and cards: not tried.
 
-State scoring support and units, aggregation, floor conditions, rule and conclusion. Include failures, post-test changes, explicit exceptions, subjects left out and unrun benchmarks.
+| Card, power, chats | First word after N words | Words a second | Card memory | The best other, same day |
+|---|---:|---:|---:|---:|
+| | | | | |
 
-| Hardware, software and date | Prompt and output lengths | Chats | Cache and drafter | Initial latency | Read and write rates | Peak bytes | Repeats and spread |
-|---|---|---:|---|---|---|---:|---|
-| | | | | | | | |
+## How it was made
 
-State power and clocks, host, interconnect, competing load, cold versus warm and per-chat versus aggregate rates. Separate isolated kernels from serving measurements.
+Scales searched, errors passed on over both sides of each matrix, learnt from N public texts (SOURCES, LICENCES) and N of the model's own answers. Untouched: head, table of words, norms, WHAT ELSE. Activations are not rounded. Made with [PLI Custom Quant](https://github.com/ProprietaryLegal/pli-custom-quant).
 
-## Release record
+## What is worse, and what was not tried
 
-Verify base and data rights, required attribution, notices, use restrictions and redistribution terms separately from code. Inspect all files and history including filenames, metadata and examples. Omit private prompts, routing maps, rows, digests of private inputs, logits and local logs. Rehearse from an empty folder using only public instructions. Record the tested commit and the owner’s publication decision. Keep the job local without explicit authority.
+THE KIND OF TEXT THAT LOST MOST. TESTS NOT RUN.
+
+## Licence and thanks
+
+THE ORIGINAL'S TERMS FOR A CHANGED MODEL, ITS NOTICE, WHOSE WORK WENT IN.
+
+<!--
+Before it goes out
+- Every figure comes from a file of the run and says MEASURED, UPSTREAM or ESTIMATE. A failed check is told as well.
+- For a pack of our own reader say also: base and overlay, reader and version, rank layout, which loaders refuse it, checksums.
+- Only the files on your list: no log, no text, no name of a person, machine or folder, in files, names or history.
+- Download it into an empty folder and start it from this card alone. Open every link.
+- The word to publish has been given.
+-->
