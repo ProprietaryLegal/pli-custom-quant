@@ -9,12 +9,12 @@ tags: [nvfp4]
 
 # NAME
 
-[ORG/MODEL](https://huggingface.co/ORG/MODEL) with its matrices in FORM, made from the original weights: SIZE GB for SIZE GB. By one judge on the same texts its answers are N % closer to the original's than those of [the best quant there was](LINK).
+[ORG/MODEL](https://huggingface.co/ORG/MODEL) with its matrices in FORM, made from the original weights: SIZE GB for SIZE GB. By one judge on the same texts its answers are N % closer to the original's than those of [the best quant there was](https://huggingface.co/ORG/QUANT).
 
 | By the same judge | GB | KL to the original | Same first word | Loss on the real next word (original N) | KL on the model's own answers |
 |---|---:|---|---:|---:|---|
 | **This quant** | | | | | |
-| [The best other](LINK) | | | | | |
+| [The best other](https://huggingface.co/ORG/QUANT) | | | | | |
 | The usual rounding | | | | | |
 
 MEASURED on DATE, CARD, one run each: N texts, N places, from SOURCES the rounding never saw. KL in nats a place, 0 is the original itself. In brackets 95 % when whole texts are drawn anew.

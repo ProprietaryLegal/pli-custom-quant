@@ -65,7 +65,7 @@ def distance(a: Walk, of_a: Tensor, b: Walk, of_b: Tensor, texts: Texts) -> Got:
     n, length, _ = of_a.shape
     follows = torch.cat((texts.tokens[:, 1:], torch.full((n, 1), -1)), 1)
     out = {key: torch.full((n, length), torch.nan, dtype=torch.double) for key in ("kl", "same", "clear", "loss", "loss_original")}
-    at_once = max(1, (1 << 25) // a.head.weight.shape[0])
+    at_once = max(1, (1 << 23) // a.head.weight.shape[0])
     for text in range(n):
         for start in range(0, length, at_once):
             here = slice(start, start + at_once)

@@ -69,7 +69,7 @@ def run(devices: list[str]) -> None:
         faulthandler.unregister(signal.SIGUSR1)
         signal.signal(signal.SIGUSR1, lambda *_: ask(workers))
         try:
-            while any(worker.poll() is None for worker in workers) and not any(worker.returncode for worker in workers):
+            while None in (codes := [worker.poll() for worker in workers]) and not any(codes):  # all are asked each time: one that lives must not hide one that has failed
                 time.sleep(0.2)
         finally:
             for worker in workers:
