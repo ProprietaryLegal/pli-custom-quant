@@ -176,11 +176,12 @@ def run(o: argparse.Namespace) -> None:
         return got
 
     if o.what == "trial":
-        if len(o.quant) != 2:
-            raise ValueError("judge trial needs --quant with two folders, made by the rules plain and spoiled")
+        if len(o.quant) != (1 if o.name else 2):
+            raise ValueError("judge trial needs --quant with two folders, made by the rules plain and spoiled; or --name, under which the plain one was judged before, and --quant with the other")
         again = judged("repeat", None)
         worst = float(again["kl"][texts.counted].max())
-        plain, bad = (judged(name, source_of(quant, source)) for name, quant in zip(("plain", "spoiled"), o.quant))
+        plain = load(o.name) if o.name else judged("plain", source_of(o.quant[0], source))
+        bad = judged("spoiled", source_of(o.quant[-1], source))
         for name, got in (("original again", again), ("plain", plain), ("spoiled", bad)):
             show(name, report(got, None, texts)["by_kind"])
         share, low, high = between(plain, bad, texts, "all")

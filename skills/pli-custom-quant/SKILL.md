@@ -14,12 +14,13 @@ It is short. Settle the rest yourself, write it into [the plan](templates/plan.m
 | Said | Means |
 |---|---|
 | "our own", "better" | Closer to the original than the best quant there is, the maker's included: by one judge, on public texts **and** on the model's own answers, borders clear of zero. In no more bytes, or say how many more and what they buy. |
+| "NVFP4" | The form most weights have. The head and the dearest matrices may stand in 8 bits; the name and the card say so. |
 | "faster" | Fewer bytes read for each word: [the head first](references/prices.md#the-head), and in a model of experts all that is not an expert. Or a form the kernels read faster. Timed on the engine beside the best other. How well the values are rounded changes no speed. |
 | "for our engine" | [A form its loader reads](references/prices.md#publish) on that very card, today. Any other is [priced](references/formats.md) before someone writes a reader. |
 | "make it fit" | [Budget](references/machine.md) first, the longest chats and the drafter reserved. |
 | "good at my work" | [Texts](references/fit.md) of that work. They stay on the owner's machine. |
 | "use X if needed" | Do without it first. If it is needed, say what stops there and for how long. |
-| "publish it" | If it is better. If not, say so, and what you would try next. |
+| "publish it" | If it is better. If not, say so, and what you would try next. The account and the brand are the owner's: if the order names none, leave them open in the card. |
 | "how far is it?" | `trials LIST --show`, then two sentences: what is measured, what comes next and when. |
 
 Ask only before you spend money, stop programs of others, or publish what nobody ordered to publish.

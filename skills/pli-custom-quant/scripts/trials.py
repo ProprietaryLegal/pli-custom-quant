@@ -187,18 +187,20 @@ def steps_of(plan: Plan) -> list[Step]:
     first = [one for one in plan.quants if one.name in ("plain", "spoiled")]
     makes = {one.name: make(one) for one in plan.quants if isinstance(one.source, str)}
     out += [makes[one.name] for one in first if one.name in makes]
-    out.append(Step("trial", "judge", ("original", *(makes[one.name].name for one in first if one.name in makes)),
-                    lambda at: judge("trial")(at) + ["--quant", where["plain"](at), where["spoiled"](at)]))
+    makers = lambda name: (makes[name].name,) if name in makes else ()
+
+    def judging(quant: Quant, after: str) -> Step:
+        return Step(f"judge {quant.name}", "judge", (after, *makers(quant.name)), lambda at: judge("quant", "--name", quant.name)(at) + ["--quant", where[quant.name](at)], quant)
+
+    out += [judging(one, "original") for one in first if one.name == "plain"]
+    out.append(Step("trial", "judge", ("judge plain", *makers("spoiled")), lambda at: judge("trial", "--name", "plain")(at) + ["--quant", where["spoiled"](at)]))
     for one in plan.quants:
         if one.gauged and gauging[0] not in out:
             out += gauging
         if one.name in makes and prices[one.squares] not in out:
             out.append(prices[one.squares])
-        if one.name in makes and one not in first:
-            out.append(makes[one.name])
-        if one.name != "spoiled":
-            out.append(Step(f"judge {one.name}", "judge", ("trial", *([makes[one.name].name] if one.name in makes else [])),
-                            (lambda name: lambda at: judge("quant", "--name", name)(at) + ["--quant", where[name](at)])(one.name), one))
+        if one not in first:
+            out += [*([makes[one.name]] if one.name in makes else []), judging(one, "trial")]
     return out
 
 

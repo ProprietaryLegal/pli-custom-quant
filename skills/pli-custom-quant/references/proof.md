@@ -22,7 +22,7 @@ For a Transformers model `requant.py judge` runs the original and the quant laye
 ```sh
 J="--model $MODEL --texts test.safetensors --out judge"
 python3 scripts/requant.py judge original $J
-python3 scripts/requant.py judge trial $J --quant plain spoiled
+python3 scripts/requant.py judge trial $J --quant plain spoiled        # judges both, and the original once more
 python3 scripts/requant.py judge quant $J --name both --quant both --rule "$RUN/rule.json"
 python3 scripts/requant.py judge compare $J --pair plain both
 ```

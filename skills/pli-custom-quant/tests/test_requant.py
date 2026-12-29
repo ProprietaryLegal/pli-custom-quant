@@ -702,6 +702,7 @@ class Trials(InAFolder):
         self.assertEqual({name: json.loads((self.at / "work" / name / "prices.json").read_text())["places"] for name in ("squares", "squares-first-6")}, {"squares": 24 * 40, "squares-first-6": 6 * 40})
         self.assertTrue(json.loads((self.at / "work" / "quants" / "little" / "options.json").read_text())["squares"].endswith("squares-first-6"))
         self.assertNotIn("judge-unknown", steps)
+        self.assertLess((self.at / "work" / "judged" / "test" / "plain.npz").stat().st_mtime, steps["trial"]["began"])  # judged once: the trial took it from there
         self.assertEqual({name for name, one in steps.items() if one["code"]}, {"make-unknown"})
         self.assertEqual(list((self.at / "own").iterdir()), [])
         book = (self.at / "work" / "BOOK.md").read_text()
