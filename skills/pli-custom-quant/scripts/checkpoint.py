@@ -53,6 +53,15 @@ def differences(made: Checkpoint, like: Checkpoint) -> list[str]:
     return wrong
 
 
+def tied_heads(original: Checkpoint, config: dict[str, Any]) -> set[str]:
+    """Heads that config.json ties to the table of words and that are its very copy: published quants leave them out."""
+    if not (config.get("tie_word_embeddings") or (config.get("text_config") or {}).get("tie_word_embeddings")):
+        return set()
+    tables = [name for name in original.names if name.endswith("embed_tokens.weight")]
+    heads = [name for name in original.names if name.endswith("lm_head.weight")]
+    return {head for head in heads if any(original.form(head) == original.form(table) and torch.equal(original.raw(head), original.raw(table)) for table in tables)}
+
+
 def run(o: argparse.Namespace) -> None:
     original, made = Checkpoint(o.model), Checkpoint(o.made)
     told = json.loads((o.made / "made.json").read_text())
@@ -61,9 +70,12 @@ def run(o: argparse.Namespace) -> None:
         raise ValueError(f"no published declaration is known here for {sorted(set(forms.values())) or 'a quant without rounded matrices'}")
     if told["options"]["rule"] == "spoiled":
         raise ValueError("this quant was spoiled on purpose")
+    config = json.loads((o.model / "config.json").read_text())
+    left_out = tied_heads(original, config) - set(forms)
+    names = [name for name in original.names if name not in left_out]
     o.out.mkdir(parents=True, exist_ok=False)
     order: list[tuple[Checkpoint, str]] = []
-    for name in original.places:
+    for name in (name for name in original.places if name not in left_out):
         stem = name.removesuffix(".weight")
         order += [(made, key) for key in made.places if key == name or key.startswith(stem + ".") and BESIDE.search(key)] if name in forms else [(original, name)]
     size = lambda at, name: WIDTH[at.form(name)[0]] * torch.Size(at.form(name)[1]).numel()
@@ -85,7 +97,6 @@ def run(o: argparse.Namespace) -> None:
         (o.out / "model.safetensors.index.json").write_text(json.dumps({"metadata": {"total_size": total}, "weight_map": dict(sorted(places.items()))}, indent=2) + "\n")
     matrices = [name for name in original.names if len(original.form(name)[1]) == 2 and name.endswith(".weight") and not re.search(r"embed|wte", name)]
     outer, inner = declaration(forms, matrices)
-    config = json.loads((o.model / "config.json").read_text())
     (o.out / "config.json").write_text(json.dumps(config | {"quantization_config": outer}, indent=2) + "\n")
     (o.out / "hf_quant_config.json").write_text(json.dumps(inner, indent=2) + "\n")
     copied = [p.name for p in o.model.iterdir() if p.is_file() and not LEFT.search(p.name)]
@@ -93,13 +104,15 @@ def run(o: argparse.Namespace) -> None:
         shutil.copyfile(o.model / name, o.out / name)
 
     again = Checkpoint(o.out)
-    if sorted(again.names) != sorted(original.names):
+    if sorted(again.names) != sorted(names):
         raise ArithmeticError("the new files do not hold the original's weights, each once")
-    for name in original.names:
+    for name in names:
         right = torch.equal(again.tensor(name), made.tensor(name)) if name in forms else torch.equal(again.raw(name), original.raw(name))
         if not right:
             raise ArithmeticError(f"{name} does not come back as it was written")
-    print(f"{total / 1e9:.3f} GB in {len(files)} files; {len(forms)} matrices rounded, {len(original.names) - len(forms)} weights the original's; all read back. Copied: {', '.join(sorted(copied))}")
+    print(f"{total / 1e9:.3f} GB in {len(files)} files; {len(forms)} matrices rounded, {len(names) - len(forms)} weights the original's; all read back. Copied: {', '.join(sorted(copied))}")
+    if left_out:
+        print(f"Left out, for config.json ties it to the table of words and it is the same byte by byte: {', '.join(sorted(left_out))}")
     if not any(name.upper().startswith("LICEN") for name in copied):
         print("No licence file came with the original: add it, and say what was changed, before this goes to anyone.")
     if o.like:

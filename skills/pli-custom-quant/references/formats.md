@@ -2,7 +2,7 @@
 
 ## When the model exceeds RAM or card memory
 
-For a causal model of Transformers this is solved: [requant.py](prices.md) reads one layer at a time from safetensors and runs the maker's own code, fused expert banks included. ESTIMATE for a dense model of 30B in 52 layers with `--fast`: a layer takes 1.2 GB, its squares about 5 GB, so one card of 24 GB is enough; a processor does it slowly.
+For a causal model of Transformers this is solved: [requant.py](prices.md) reads one layer at a time from safetensors and runs the maker's own code, fused expert banks included. ESTIMATE for a dense model of 30B in 52 layers with `--fast`: a layer takes 30e9 × 2 / 52 = 1.2 GB; its squares, at 4 × (rows² + columns²) bytes a matrix and widths of 6,656 and 20,000, about 7 GB. One card of 24 GB is enough; a processor does it slowly.
 
 For any other runtime use the original on CPU, a disk-backed checkpoint, or a pipeline that replays one layer at a time. Tokenize once locally. Preserve masks, positions, residuals, rotary state, attention caches, shared branches and any recurrence. Save input state to disk for a manageable document batch. Load one layer, run the full original layer on those inputs and write the next state. Hook only the layers needed for this pass. Check a short passage against the maker’s implementation before scaling up. Free the layer and reload the next. For final KL, stream both models over identical prefixes and score complete vocabulary blocks. Skipping a layer or swapping in a cheaper router changes the reference.
 

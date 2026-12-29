@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import others
 import requant
 import texts as sets
+from checkpoint import tied_heads
 from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, nearest_code, searched, spoiled
 from make import choose, joined
 from prices import Squares, average, folded, unfolded
@@ -359,6 +360,13 @@ class Whole(unittest.TestCase):
             told = json.loads((at / "public" / "config.json").read_text())["quantization_config"]
             self.assertEqual((told["quant_method"], told["quant_algo"], told["group_size"]), ("modelopt", "W4A16_NVFP4", 16))
             self.assertEqual("lm_head" in told["ignore"], True)
+
+    def test_a_tied_head_is_left_out_only_when_it_is_the_table(self) -> None:
+        table, tied = torch.randn(9, 4), {"tie_word_embeddings": True}
+        for name, head, config, left in (("copy", table, tied, {"lm_head.weight"}), ("other", table + 1, tied, set()), ("untied", table, {}, set())):
+            (self.at / name).mkdir()
+            save_file({"model.embed_tokens.weight": table.clone(), "lm_head.weight": head.clone()}, self.at / name / "model.safetensors")
+            self.assertEqual(tied_heads(Checkpoint(self.at / name), config), left, name)
 
     def test_a_budget_buys_what_hurts_most(self) -> None:
         model = model_in(self.at, "qwen3")
