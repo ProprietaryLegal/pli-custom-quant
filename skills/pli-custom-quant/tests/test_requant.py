@@ -954,7 +954,10 @@ class Engine(InAFolder):
                 def log_message(self, *_: Any) -> None:
                     pass
 
-            here = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+            class Door(http.server.ThreadingHTTPServer):
+                request_queue_size = 128  # five by default: of sixteen that knock at once on a busy machine, one is now and then turned away
+
+            here = Door(("127.0.0.1", 0), Server)
             threading.Thread(target=here.serve_forever, daemon=True).start()
             self.addCleanup(here.server_close)
             self.addCleanup(here.shutdown)
