@@ -43,7 +43,7 @@ A form with a scale for every small block leaves two choices: the scale, and whe
 | `one` | Searched, and each error is made good by the columns still to come (GPTQ). |
 | `both` | The same, and by the rows still to come, weighed by what the answers feel (YAQA). |
 
-**Take `both`.** The rows' square is far less certain than the columns', so it is damped a hundred times more: 1 against 0.01. With 0.01 for both, two sides were worse than one on Qwen3-0.6B.
+**Take `both`** ([YAQA](research.md#the-other-side-and-a-price-in-kl-yaqa), [T25](trials.md)). The rows' square is far less certain than the columns', so it is damped a hundred times more: 1 against 0.01. With 0.01 for both, two sides were worse than one on Qwen3-0.6B.
 
 ### Measured
 
@@ -71,11 +71,11 @@ A form with a scale for every small block leaves two choices: the scale, and whe
 
 The original against itself gave 0 on both, and the judge saw the spoiled quant: 10 % farther, 9 to 11.
 
-- **The damping was chosen on the Qwen3 texts above.** On others that had no part in it, 32 learnt from and 32 judged, one side gave 0.054 and both sides 0.048 (0.043 to 0.053).
-- **More text helps the second side.** With 407,000 places both sides came to 0.058 on Qwen3-0.6B; one side stayed at 0.066.
-- **MXFP4** on the same model: plain 0.235, both sides 0.122.
-- **Two published NVFP4 quants** of Qwen3-0.6B, weights alone by this judge: 0.158 and 0.156. That is the plain rule.
-- **A budget of 0.900 GB** instead of 0.870 put 24 of 196 matrices in FP8 and gave 0.045 (0.040 to 0.050): a quarter less loss for 3 % more bytes.
+- **The damping was chosen on the Qwen3 texts above.** On others that had no part in it, 32 learnt from and 32 judged, one side gave 0.054 and both sides 0.048 (0.043 to 0.053) (T28).
+- **More text helps the second side.** With 407,000 places both sides came to 0.058 on Qwen3-0.6B; one side stayed at 0.066 (T24).
+- **MXFP4** on the same model: plain 0.235, both sides 0.122 (T26).
+- **Two published NVFP4 quants** of Qwen3-0.6B, weights alone by this judge: 0.158 and 0.156. That is the plain rule (T23).
+- **A budget of 0.900 GB** instead of 0.870 put 24 of 196 matrices in FP8 and gave 0.045 (0.040 to 0.050): a quarter less KL for 3 % more bytes (T27).
 
 ## Rare experts
 

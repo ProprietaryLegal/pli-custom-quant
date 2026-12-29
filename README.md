@@ -48,7 +48,9 @@ The installer honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME` and refuses to overwri
 | [Choose](skills/pli-custom-quant/references/fit.md) | Texts, routing, mixed widths |
 | [Other forms](skills/pli-custom-quant/references/formats.md) | EXL3, GGUF, 2 to 9 bits, large checkpoints |
 | [Prove](skills/pli-custom-quant/references/proof.md) | A judge that has been tried, then real answers and speed |
+| [Research](skills/pli-custom-quant/references/research.md) | The papers behind each choice, and what came of them here |
 | [Decide](skills/pli-custom-quant/references/lessons.md) | What went wrong before and what to try next |
+| [Working on the skill](AGENTS.md) | Map, commands and rules of this repository |
 
 [A whole run in one minute](skills/pli-custom-quant/references/run.md) needs no model. [One whole build](skills/pli-custom-quant/references/eight-card.md) is PLI Labs' DeepSeek on eight cards. This skill makes weights; speed needs a kernel that reads them.
 
