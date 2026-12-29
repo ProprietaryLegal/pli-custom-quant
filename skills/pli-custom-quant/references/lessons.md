@@ -7,6 +7,9 @@
 | One rank fails | Recut layers or split records before dropping precision everywhere. | Load in production order. Check communication again. |
 | The smaller format is slower | Check unpack cost, tile waste, row count and rereads. Try another reader with [Volta Builder](https://github.com/ProprietaryLegal/pli-volta-builder). | Correct outputs, faster layer replay and better service time. |
 | Many experts have little evidence | Fit on layer background too. Collect more independent tasks or preserve the originals. | Stable held-out rankings when sample size grows. |
+| Prices and the judge disagree | Trust the judge. Prices are for small errors and miss an expert exchanged for another. | The order of the quants by the judge, on fresh texts. |
+| Weight error fell, KL did not | Weigh the search by what the matrix reads, then by both sides. | KL of the whole model. |
+| Someone else's quant looks closer | Judge it on your texts. Check whether it was [retrained](others.md). | Same judge, paired comparison. |
 | Dense layers dominate loss | Separate projections and try learned rounding before adding bits. | Compare actual outputs and the assembled model. |
 | One kind got worse | Hold the candidate. Locate the sensitive units on judge data, add a per-kind limit, then use fresh test texts. | Each registered interval clears its limit. |
 | Reference repeats disagree | Audit row order, batching, cache and precision. Measure a paired floor on the same panel. | Repeat noise is inside the rule. |

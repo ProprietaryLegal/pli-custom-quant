@@ -84,6 +84,26 @@ One text gives no interval. Small samples can give misleadingly narrow ones.
 * **Pass** (exit 0) if every interval fits, including equality. Otherwise
   a straddling interval is **inconclusive**. Descriptive runs give no verdict.
 
+## Try the judge first
+
+For a Transformers model `requant.py judge` does all of the above layer by layer and puts its means through the same intervals and rule.
+
+```sh
+J="--model $MODEL --texts test.safetensors --out judge"
+python3 scripts/requant.py judge original $J
+python3 scripts/requant.py judge trial $J --quant plain spoiled
+python3 scripts/requant.py judge quant $J --name both --quant both --rule "$RUN/rule.json"
+python3 scripts/requant.py judge compare --texts test.safetensors --out judge plain both
+```
+
+* **The original against itself must give 0.** Whatever it gives is the floor.
+* **A quant spoiled on purpose must be farther.** `make --rule spoiled` sets every hundredth code one level too high. If the judge cannot see that, take more texts.
+* **The model's own answers belong among the texts,** in chat form, counted only where the model speaks. `requant.py texts answers` makes them.
+* **`--fast`** keeps factors in FP16 and sums in FP32. Judge once without it: both must agree.
+* **Compare in pairs.** `compare` draws the same texts for both quants, so it sees differences that single intervals hide.
+
+Without a trial the rule gives no verdict. [What we measured](prices.md#measured).
+
 ## Check answers next
 
 Closeness cannot establish correctness. Generate paired answers with matched

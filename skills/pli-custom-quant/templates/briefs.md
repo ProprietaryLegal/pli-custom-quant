@@ -2,6 +2,8 @@
 
 Replace bracketed fields from the [plan](plan.md). Give each helper only the material and resources approved for its part. A single operator can use the same prompts in order.
 
+**Others.** “List the quants of [model] with requant.py others. For each candidate give form, reader, licence, whether it was retrained and what it left unrounded. Judge the best [n] on [test texts]. Say what we take, improve and leave.”
+
 **Machine.** “Inventory [devices] and [drive] under the agreed load. Record low free memory, available RAM, links in both directions and measured bandwidth. Identify a working reader for each [form]. Return measurements with units and gaps. Leave device settings alone.”
 
 **Budget.** “Price [checkpoint] by tensor and rank including tiles, scales, replication and ties. Reserve [chats], [drafter], graphs, temporaries and margin. Fill measurements.json and run machine.py budget. Show the tightest card and the remaining time per step. Reject a split with negative slack.”
@@ -13,6 +15,8 @@ Replace bracketed fields from the [plan](plan.md). Give each helper only the mat
 **Routes.** “Capture the exact vectors, choices and final multipliers at [layers]. Separate prompt, writing and draft work. Verify the sum and pick totals against the original. Report thin cells and whether two independent halves would change the choice. If memory is short, replay one layer at a time.”
 
 **Fit and choose.** “Price [forms] for [units] on judge rows with layer.py. Compare learned and nearest rounding, original and decoded outputs. Protect [fixed units]. Build one allocation table with measured bytes and timing by rank. Run allocate.py and reprice the selected mix. Stop on missing units or failed limits.”
+
+**Price and round.** “From [fit texts] price every matrix with requant.py prices. Show the dearest kinds. Make plain, searched, one-sided, both-sided and spoiled quants. Try the judge, then judge each on [test texts]. Report KL by kind with intervals.”
 
 **Encode.** “Own only [job list] in [directory]. Verify input hashes and settings, encode with [reader’s converter] and decode independently. Write one receipt per record. Resume only matching checksums. Report missing jobs and read failures. Let [owner] merge, verify the pack and test startup.”
 

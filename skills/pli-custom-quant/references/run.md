@@ -1,6 +1,6 @@
 # From text to a measured pack on the processor
 
-The core tools use Python 3.10+, NumPy 1.24+ and SciPy 1.11+. For live Mixtral use Python 3.11 or later with the tested Transformers release. The optional path also needs PyTorch, Transformers with fused Mixtral experts, safetensors and the checkpoint’s tokenizer dependencies. Install from the repository root with `python3 -m pip install -r requirements-mixtral.txt`. Run the rest here from `skills/pli-custom-quant`. Installed copies have the same layout. Use an isolated environment and the CPU build of PyTorch when no accelerator is needed.
+The core tools use Python 3.10+, NumPy 1.24+ and SciPy 1.11+. For live Mixtral use Python 3.11 or later with the tested Transformers release. The optional path also needs PyTorch, Transformers with fused Mixtral experts, safetensors and the checkpoint’s tokenizer dependencies. Install from the repository root with `python3 -m pip install -r requirements-models.txt`. Run the rest here from `skills/pli-custom-quant`. Installed copies have the same layout. Use an isolated environment and the CPU build of PyTorch when no accelerator is needed.
 
 ## Local exercises
 
@@ -31,7 +31,7 @@ done
 (cd "$MODEL" && echo 'c67371ef508c3f071a4dc598fe263aa3058c02af631bd5c2dfedb1dae2387ee3  model.safetensors' | sha256sum -c -)
 ```
 
-For your own checkpoint set `MODEL` to the folder with its config, tokenizer and safetensors. Confirm your runtime exposes `model.layers[l].mlp.experts` with fused gate/up, down and the selected router weights. Tested on Python 3.12.14 with Transformers 5.22.1, PyTorch 2.10.0, NumPy 2.3.5, SciPy 1.17.1 and the pinned model. The whole FP32 copy must fit host RAM for this path. For larger jobs use [layer captures](formats.md).
+For your own checkpoint set `MODEL` to the folder with its config, tokenizer and safetensors. Confirm your runtime exposes `model.layers[l].mlp.experts` with fused gate/up, down and the selected router weights. Tested on Python 3.12.14 with Transformers 5.22.1, PyTorch 2.10.0, NumPy 2.3.5, SciPy 1.17.1 and the pinned model. The whole FP32 copy must fit host RAM for this path. For larger models use [requant.py](prices.md), which holds one layer, or [layer captures](formats.md).
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
@@ -89,7 +89,7 @@ du -sb "$RUN/bundle"
 python3 scripts/quant.py expand "$RUN/bundle" "$RUN/expanded"
 ```
 
-Keep the printed digest separately and check `bundle.json` against it before moving or unpacking the bundle. Only the bundle and reader are needed to expand. The expanded folder loads as a local Transformers checkpoint. Expansion needs memory and disk for all FP32 weights. The bundle contains model assets subject to their own terms. Never publish it as part of the skill. With other architectures, tied storage or a different tokenizer file layout, supply a reader for the actual model. Keep the base until a fresh load reproduces the decoded output.
+Keep the printed digest separately and check `bundle.json` against it before moving or unpacking the bundle. Only the bundle and reader are needed to expand. The expanded folder loads as a local Transformers checkpoint. Expansion needs memory and disk for all FP32 weights. The bundle contains model assets subject to their own terms. Never publish it as part of the skill. For other architectures `requant.py checkpoint` writes [NVFP4 others can load](prices.md#publish). Keep the base until a fresh load reproduces the decoded output.
 
 ## Read the output
 

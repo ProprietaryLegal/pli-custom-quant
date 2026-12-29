@@ -5,7 +5,7 @@ One pass forward and one back. At every counted place a word is drawn from the o
 matrix that reads x and is sent back d at the same place, `in` is the sum of |d|^2 x x', `out` the sum of |x|^2 d d', `mass` the sum of |d|^2 |x|^2. An error E then costs about
 trace(E' out E in) / (2 mass places) nats a place (YAQA, arXiv 2505.22988, sketch A after its first round).
 
-The squares go into a file a layer, each as its correlation in FP16 and its diagonal in FP32: about 2 x (rows^2 + columns^2) bytes a matrix. prices.json holds the prices.
+The squares go into a file a layer, one triangle of each in FP32: about 2 x (rows^2 + columns^2) bytes a matrix. prices.json holds the prices.
 """
 from __future__ import annotations
 
@@ -69,25 +69,38 @@ class Squares:
         return sum_of / (2 * self.mass * places)
 
     def packed(self, key: str) -> dict[str, Tensor]:
-        out = {f"{key}|told": torch.tensor([self.mass, self.reads], dtype=torch.double)}
-        for side, held in (("in", self.into), ("out", self.out)):
-            if held.ndim == 1:
-                out[f"{key}|{side}_diagonal"] = held.cpu()
-                continue
-            diagonal = held.diagonal().clone()
-            root = diagonal.clamp(min=torch.finfo(torch.float).tiny).sqrt()
-            out |= {f"{key}|{side}_diagonal": diagonal.cpu(), f"{key}|{side}": (held / root[:, None] / root[None]).half().contiguous().cpu()}
-        return out
+        told = torch.tensor([self.mass, self.reads], dtype=torch.double)
+        return {f"{key}|told": told} | {f"{key}|{side}": (folded(held) if held.ndim == 2 else held).contiguous().cpu() for side, held in (("in", self.into), ("out", self.out))}
 
     @classmethod
     def unpacked(cls, held: dict[str, Tensor], key: str, device: torch.device | str) -> Squares:
-        def side(name: str) -> Tensor:
-            diagonal = held[f"{key}|{name}_diagonal"].to(device)
-            root = diagonal.sqrt()
-            return held[f"{key}|{name}"].to(device).float() * root[:, None] * root[None] if f"{key}|{name}" in held else diagonal
-
+        into, out = (held[f"{key}|{side}"].to(device) for side in ("in", "out"))
         mass, reads = held[f"{key}|told"].tolist()
-        return cls(side("in"), side("out"), mass, int(reads))
+        return cls(unfolded(into), unfolded(out) if out.ndim == 2 else out, mass, int(reads))
+
+
+def folded(square: Tensor) -> Tensor:
+    """One triangle of a symmetric square [n, n], n even, as [n + 1, n / 2]: the left half's lower triangle, and the lower right quarter's turned into the room above it. In
+    full FP32: where one column is a thousand times as loud as the others, FP16 would leave a square no factorization accepts."""
+    if len(square) % 2:
+        square = torch.nn.functional.pad(square, (0, 1, 0, 1), value=torch.nan)
+    n, k = len(square), len(square) // 2
+    out = square.new_empty(n + 1, k)
+    out[1:] = square[:, :k]
+    out[:k] = out[:k].tril(-1) + square[k:, k:].triu()
+    return out
+
+
+def unfolded(held: Tensor) -> Tensor:
+    n, k = len(held) - 1, held.shape[1]
+    out = held.new_empty(n, n)
+    lower = held[1 : k + 1].tril()
+    out[:k, :k] = lower + lower.tril(-1).mT
+    out[k:, :k], out[:k, k:] = held[k + 1 :], held[k + 1 :].mT
+    upper = held[:k].triu()
+    out[k:, k:] = upper + upper.triu(1).mT
+    odd = bool(out[-1, -1].isnan())
+    return out[: n - odd, : n - odd]
 
 
 def square(to: Tensor, y: Tensor, half: bool) -> None:

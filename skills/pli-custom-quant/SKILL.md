@@ -1,26 +1,26 @@
 ---
 name: pli-custom-quant
-description: "Fit and verify a custom quantization for a model, machine and workload. Use for models that do not fit, mixture-of-experts routing and promotion, dense rounding, mixed bit widths, calibration, packing or quality and speed checks. Hand kernel work to pli-volta-builder."
+description: "Fit and verify a custom quantization for a model, machine and workload. Use for models that do not fit, mixture-of-experts routing and promotion, NVFP4 or MXFP4 made from the original weights, which matrices to leave alone, dense rounding, mixed bit widths, calibration, packing, existing quants of a model, or quality and speed checks. Hand kernel work to pli-volta-builder."
 ---
 
 # PLI Custom Quant
 
-Deliver a loadable pack, its byte budget and evidence of what changed. Lead with what fits, the speeds and the quality cost by kind of work. Call a missing check **inconclusive**. Separate a projection, a part measured alone and a result from a running server.
+Deliver a pack that loads, its byte budget and evidence of what changed. Lead with what fits, the speeds and the quality cost by kind of work. Call a missing check **inconclusive**. Keep apart what was measured, what others report and what is an estimate.
 
-Start in this skill directory. Keep the working folder outside the repository. Use an existing plan if present. Confirm the model revision, target devices, context and concurrency before fitting. Put unresolved facts and the next measurement in [the plan](templates/plan.md). The owner controls hardware, interruptions, spending and publication. Keep prompts, routes, rows, token data and per-expert decisions local.
+Two jobs come here. **Fit** asks for speed and room on one machine: start from its memory, its links and the forms its kernels read. **Good** asks for the best answers at one kind of work: start from its texts. Ask which one it is, take the steps in order and read only that column. Many builds need both: fit first, then spend what is left on good.
 
-**For a small public model**, follow [the runnable recipe](references/run.md). If only a nominal card size is known, keep the original as a control and state assumed reserves. A compression request can still produce a measured CPU pack. [Register before scoring](references/run.md#register-a-decision-before-scoring) for a verdict. For multiple cards or a model that exceeds memory, start at the relevant row below. Use [the decision table](references/lessons.md) when a check fails and [the eight-card example](references/eight-card.md) for a complete historical decision.
-
-| Step | Action and evidence | Stop or change course when |
+| Step | Fit: fast, on this machine | Good: right, at this work |
 |---|---|---|
-| 1. Machine | [Inventory](references/machine.md) with `scripts/machine.py`. Record usable memory, bandwidth, links, RAM, drive and working readers. | A key measurement is unknown. Mark the gap and work on the processor. |
-| 2. Budget | Fill [measurements.json](templates/measurements.json) for each rank, including cache, drafter and overhead. Run `budget`. | Any rank or critical stage exceeds its limit. Recut or shrink. |
-| 3. Speed | Use `bench` at real decode and prompt shapes. Hand missing or slow kernels to [pli-volta-builder](https://github.com/ProprietaryLegal/pli-volta-builder), phase 7. | Wrong output, a noisy comparison or a broken variant that passes. |
-| 4. Texts | [Split whole documents](references/fit.md) by source and kind. Run `scripts/calibrate.py --check`. Freeze rules and the final panel. | Unknown rights, duplicates, source leakage or exposure of private text. |
-| 5. Routes | Use [adapters](scripts/adapters.py) to capture actual inputs, chosen experts and applied weights. Check totals by layer, phase and kind. | Missing, padded, duplicated or unrepresentative rows. |
-| 6. Error | [Fit and choose](references/fit.md) with `layer.py` and `allocate.py`. Price dense projections separately. | No judge evidence, infeasible costs or unstable choices on more data. |
-| 7. Pack | [Encode](references/formats.md) for a real reader. Verify source identity, bytes, indices, checksums and reload. | A stale record, missing shard, wrong shape or unproved conversion. |
-| 8. Prove | [Register and score](references/proof.md) against the reference and its repeat by kind, then judge answers and time the server. | Any preregistered rule fails or stays inconclusive. Preserve the result. |
-| 9. Release | [Prepare the card](templates/model-card.md), check the licence chain and audit the release allowlist. Rehearse as a new user. | No release authorization, incomplete terms, private artifacts or unreproduced results. |
+| 1. Others | [What have others made of it?](references/others.md) Take the forms and speeds. | The same page. Take how close each one is, by one judge. |
+| 2. Start | [Inventory and budget](references/machine.md), chats and drafter reserved, [shared memory](references/machine.md#memory-that-is-not-a-cards-own) and tables included. Time the kernels with `bench`. | [Texts](references/fit.md) by kind and share, whole sources split. The model's own answers in chat form belong in them. |
+| 3. Price | [Nats a matrix, in every form its kernels read](references/prices.md), beside bytes and time. | The same prices from your own texts. They say what to leave alone. |
+| 4. Choose | `make --budget` for one memory, [allocate.py](references/fit.md#choose-together) for several cards and times. | The dearest matrices keep more bits until the rule of step 6 is met. |
+| 5. Round | [Search the scales, pass errors on](references/prices.md#round). [Other forms](references/formats.md): EXL3, GGUF, 2 to 9 bits. | The same, both sides of the matrix. |
+| 6. Prove | Load it, fill every chat, time the server. Then closeness on public texts. | [Rule first](references/proof.md), a judge that has been tried, fresh texts by kind, then blind answers. |
+| 7. Release | [Card](templates/model-card.md), licences, a rehearsal as a new user. | The same. Texts, prices and routes stay at home. |
 
-Use [these prompts](templates/briefs.md) for the next step or for independent helpers. Keep one writer per output. After a restart, compare the frozen inputs and recorded checksums before resuming. A smaller file alone cannot establish that more chats fit.
+**Stop** when a reserve is negative, a form has no working reader, a text's rights are unknown, the judge does not see a spoiled quant, or a rule fails. [What to do then](references/lessons.md).
+
+**Tools.** `scripts/requant.py` works on any causal model of Transformers, one layer in memory at a time: `others`, `texts`, `prices`, `make`, `judge`, `checkpoint`. `scripts/quant.py` builds a [portable CPU pack](references/run.md) of 2 to 9 bits, live or from [layer captures](references/formats.md). `scripts/machine.py` measures and budgets. A missing or slow kernel goes to [pli-volta-builder](https://github.com/ProprietaryLegal/pli-volta-builder), phase 7.
+
+**Before you begin** fill [the plan](templates/plan.md) outside the repository: model revision, devices, context, chats, the rule. The owner decides on hardware, interruptions, money and publication. Prompts, routes, rows and prices from private texts stay local. One writer for each output; [prompts for helpers](templates/briefs.md). [One whole build](references/eight-card.md) shows every step.

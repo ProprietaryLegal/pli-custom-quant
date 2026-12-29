@@ -40,6 +40,16 @@ Check both directions of each link, including paths through host memory. Try a b
 
 Negative `slack_bytes` or `slack_us` means change the split, widths or target. Confirm a fit by rehearsing full chats and timing the server.
 
+### Memory that is not a card's own
+
+On a DGX Spark or a Mac the card and the processor share one memory. Beside a card, tables of which a step reads only a few rows (Engram, n-gram tables) may lie in RAM or on a drive. Use [shared-memory.json](../templates/shared-memory.json):
+
+- `memories` names each shared one with `free_bytes` and reserves for `system` and `margin`. Take the lowest `available_ram_bytes` that `inventory` shows under normal load.
+- A device with `"memory": "ram"` in place of `free_bytes` draws its weights, chats and buffers from there. `inventory --nvidia` marks such a card `shared`. On a Mac `card_limit_bytes` is what the card may hold.
+- `tables` lie in one of the memories. Give rows, bytes a row, rows read a step, how many wait `at_once`, the wait and the speed. Measure both with small random reads, never with a copy.
+
+In the example the table is 40 percent of the model and is read 12 rows a step. On the drive the plan fits with 23 GB to spare. Set its `memory` to `ram` and it misses by 28 GB. Prices and rounding leave such tables alone: a wrong row is read as rarely as its word is said.
+
 ### Check the template by hand
 
 The [PLI tensor census](https://github.com/ProprietaryLegal/volta-v100-research/blob/370333085eb77fc6b0fb2c2aaf3df9fb0b65f86d/research/volta/deepseek-v4.1-flash/TENSOR_CENSUS.md) gives DeepSeek-V4.1-Flash shapes, scales and splits. This **estimate** covers only expert weights on one of four parallel ranks in layers 0 through 12.

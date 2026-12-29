@@ -1,6 +1,6 @@
 {
   "source": "ESTIMATE: DeepSeek-V4.1-Flash-1214 split over four DGX Sparks, one of them shown. Bytes from the maker's file heads: experts 288,777,830,400, Engram tables 202,758,032,400, all else 18,750,160,200. 273 GB/s UPSTREAM, NVIDIA's data sheet. Free memory, reserves, the drive's wait and speed are assumptions: measure yours. See references/machine.md",
-  "target_tokens_s": 100,
+  "target_tokens_s": 40,
   "tokens_per_step": 1,
   "other_us": 0,
   "memories": {

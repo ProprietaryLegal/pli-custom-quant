@@ -5,10 +5,17 @@ Copy this file outside the repository. Fill it before the job and date each chan
 ## Decision
 
 - Owner, UTC, permitted devices and time, local output directory, publication authority
+- The job: fit this machine, be good at this work, or both in that order
 - Goal in plain words, original checkpoint, revision, shard hashes, licence, tokenizer, chat template and runtime commit
 - Deployment workload, active chats, maximum tokens per chat, prompt and answer distributions, cache and drafting policy
 - Minimum sustained reading and writing rates, maximum time to initial output, startup and warm latency limits
 - Unchanged control, candidate formats with working readers and one reason to change the original
+
+## Others
+
+| Quant, revision | Form and reader | Retrained? | Licence | KL by our judge | Take, improve or leave, and why |
+|---|---|---|---|---:|---|
+| | | | | | |
 
 ## Measurements
 

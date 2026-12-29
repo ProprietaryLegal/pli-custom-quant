@@ -25,7 +25,7 @@ import requant
 import texts as sets
 from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, nearest_code, searched, spoiled
 from make import choose, joined
-from prices import Squares, average
+from prices import Squares, average, folded, unfolded
 from rounding import OnCard, cost, halves, in_torch, rounded
 from walk import Checkpoint, Walk
 
@@ -270,6 +270,18 @@ class Prices(unittest.TestCase):
                             off.append(foretold / found)
                             self.assertTrue(0.5 < foretold / found < 2, (kind, key, layer, foretold, found))
                     self.assertAlmostEqual(float(np.exp(np.mean(np.log(off)))), 1, delta=0.15)
+
+    def test_a_square_comes_back_from_its_triangle(self) -> None:
+        """Bit by bit, also where one input is ten thousand times as loud as the rest, as in models with a few massive activations; and it can still be factored."""
+        for n in (2, 7, 32, 96):
+            x = torch.randn(500, n)
+            x[:, n // 2] *= 1e4
+            whole = x.T @ x
+            whole = whole.tril() + whole.tril(-1).T
+            back = unfolded(folded(whole))
+            self.assertTrue(torch.equal(back, whole), n)
+            self.assertEqual(folded(whole).numel(), (n + n % 2 + 1) * ((n + 1) // 2))
+        halves(back, 16, 0.01)
 
     def test_rows_that_do_not_feel_each_other_are_priced_alike_in_slices(self) -> None:
         weight, into, mass = torch.randn(64, 32), square(32, 4), torch.rand(64)
