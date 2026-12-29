@@ -38,7 +38,7 @@ Michael Helcig and Dan Alistarh, *Model Compression with Exact Budget Constraint
 Meng Xin and 28 others, *Quantization-Aware Distillation for NVFP4 Inference Accuracy Recovery*, 2026. [arXiv 2601.20088v3](https://arxiv.org/abs/2601.20088v3)
 
 - **Showed:** trained to match the original's answers, Llama Nemotron Super V1 came to KL 0.004 with 0.3 billion words, judged on held-out text of the training set. Trained on the right next words instead: 0.311, though its loss equals the original's.
-- **Here:** not done. A maker's retrained quant was 23 % closer than plain on public text and 48 % on the model's own answers (T14).
+- **Here:** not done. A maker's retrained quant was 23 % closer than plain on public text and 48 % on the model's own answers (T14); rounding by both sides came 17 % closer still (T32).
 - **Open it** when rounding is not close enough and you can pay for the training. A small dose brings little: in YAQA's tables tuning after rounding took Llama-3.1-8B-Instruct at 4 bits from 0.013 to 0.012.
 
 ## Other values: SHq
@@ -79,7 +79,7 @@ Houji Wen and eight others, *No Expert Left Behind: Calibrating MoE Quantization
 ## Norms
 - Liang Li and three others, *Norm Tweaking*, 2023, [arXiv 2309.02784v2](https://arxiv.org/abs/2309.02784v2). After rounding only the norms are tuned, once. BLOOM-7B on LAMBADA: 57.5 % after one round, 52.1 after five, 11.3 after fifty.
 - [GPTQModel, request 3255](https://github.com/ModelCloud/GPTQModel/pull/3255), 2026. Against the original's answers, 75 seconds on an H100: perplexity on C4 7.6 % lower for Qwen3-0.6B in 4-bit GPTQ, 0.7 % for TinyLlama.
-- **Here:** 9 % on a small random model, which proves only the program (T17). **In:** no script yet. **Open the request** if you try it: it costs no byte.
+- **Here:** after both sides 0.6 % at 30B (T44). **In:** no script. **Open the request** if you round by one side or with plain scales: there it may still pay.
 
 ## NVFP4 itself
 - Vage Egiazarian and ten others, *Bridging the Gap Between Promise and Performance for Microscaling FP4 Quantization*, 2025, [arXiv 2509.23202v3](https://arxiv.org/abs/2509.23202v3). Weights only, Llama-3.1-8B-Instruct, share of the original's score: plain 98.0 %, GPTQ on plain scales 98.0, turned by a Hadamard matrix 96.8. **Do not rotate.** In KL we do see GPTQ's gain (T10). MXFP4 lost more there (95.6 %) and here (T26).

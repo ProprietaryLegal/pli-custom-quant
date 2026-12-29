@@ -188,7 +188,7 @@ def add(sub: Any) -> None:
     b.add_argument("--out", type=Path, help="every lap, in a file")
     b.set_defaults(run=speed)
     c.add_argument("--questions", type=Path, required=True)
-    c.add_argument("--first", type=int, default=400, help="how many of them")
+    c.add_argument("--first", type=int, help="only so many of them; 400 tell large differences alone")
     c.add_argument("--length", type=int, default=512, help="the longest answer in words")
     c.add_argument("--chats", type=int, default=16, help="questions at once")
     c.set_defaults(run=sums)

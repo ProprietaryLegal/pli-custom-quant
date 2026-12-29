@@ -60,7 +60,7 @@ curl -Lo sums.jsonl https://raw.githubusercontent.com/openai/grade-school-math/m
 $R engine sums --questions sums.jsonl original=http://localhost:8003 ours=http://localhost:8001
 ```
 
-400 sums tell only large differences: where the two part on forty, 27 to 13 is the least that is not chance. KL is far keener. For answers of your own work: pair them with matched settings, blind and shuffle, apply a rubric written before, and report wins, ties, losses, grave errors and cut-off answers by kind.
+All 1,319 told a small quant from the original and from the best other, in three minutes ([T42](trials.md)). With `--first 400` only large differences show: where the two part on forty, 27 to 13 is the least that is not chance. KL is far keener. For answers of your own work: pair them with matched settings, blind and shuffle, apply a rubric written before, and report wins, ties, losses, grave errors and cut-off answers by kind.
 
 ## Another runtime
 

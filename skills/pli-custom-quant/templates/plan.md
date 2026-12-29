@@ -9,7 +9,7 @@ Copy this file outside the repository and date each change. The first part takes
 - For what: the engine and the forms its loader reads, the machine, the kind of work
 - Where: free cards, memory and disk, and until when
 - Settled by us, each with its reason: texts, forms, quants of the list, what counts as better
-- What is published where, and by whose word
+- What is published where, under which name and account, and by whose word
 
 ## Decision
 

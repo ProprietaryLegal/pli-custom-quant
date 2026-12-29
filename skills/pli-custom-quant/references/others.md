@@ -15,7 +15,7 @@ python3 scripts/requant.py others same ORG/MODEL ORG/QUANT
 | Ask | Why it decides |
 |---|---|
 | Which forms exist, and which reader opens each? | A form that loads today beats one that needs a kernel. |
-| Was it **retrained**? One changed norm is enough. | A retrained quant is a model of its own. **Never put its matrices beside the original's norms, or the original's beside its.** Round the original, or keep theirs whole. |
+| Was it **retrained**? One changed norm is enough. | A retrained quant is a model of its own. **Never put its matrices beside the original's norms, or the original's beside its.** Round the original, or keep theirs whole. At 30B our rounding of the original came 17 % closer than the maker's retrained quant ([T32](trials.md)). |
 | Is one of them **new**? The date stands in the list. | The bar moves. |
 | How did the maker train? With four-bit weights in mind? | Then plain rounding may already be close, and the maker's own quant is the bar. |
 | Which matrices did they leave alone? | Several makers sparing the same kind is a hint. Your own [prices](prices.md) decide. |

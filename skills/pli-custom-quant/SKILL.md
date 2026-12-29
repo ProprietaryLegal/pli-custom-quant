@@ -14,7 +14,7 @@ It is short. Settle the rest yourself, write it into [the plan](templates/plan.m
 | Said | Means |
 |---|---|
 | "our own", "better" | Closer to the original than the best quant there is, the maker's included: by one judge, on public texts **and** on the model's own answers, borders clear of zero. In no more bytes, or say how many more and what they buy. |
-| "faster" | Fewer bytes read for each word: [the head first](references/prices.md#the-head). Or a form the kernels read faster. Timed on the engine beside the best other. How well the values are rounded changes no speed. |
+| "faster" | Fewer bytes read for each word: [the head first](references/prices.md#the-head), and in a model of experts all that is not an expert. Or a form the kernels read faster. Timed on the engine beside the best other. How well the values are rounded changes no speed. |
 | "for our engine" | [A form its loader reads](references/prices.md#publish) on that very card, today. Any other is [priced](references/formats.md) before someone writes a reader. |
 | "make it fit" | [Budget](references/machine.md) first, the longest chats and the drafter reserved. |
 | "good at my work" | [Texts](references/fit.md) of that work. They stay on the owner's machine. |
@@ -48,11 +48,11 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | Choice | What we do | Rests on |
 |---|---|---|
 | Bits, where | More for the dearest matrices, by your own prices: 3 % more bytes first, then 6, while the engine is no slower | [RCO](references/research.md#bits-where-they-pay-rco), [T27, T42](references/trials.md) |
-| Head | INT8 or FP8, not 16 bits | T39 |
+| Head, and all beside the experts | INT8 or FP8, not 16 bits | T39, T43 |
 | Scale | Searched by what the column reads | [H-Scale](references/research.md#scales-by-what-the-column-reads-h-scale), T10, T11 |
 | Rounding | Errors passed on | [GPTQ](references/research.md#errors-passed-on-gptq), T10, T23 |
-| One side or both | Both, rows damped by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T33 |
-| Norms | Left alone; tuning them is open | [Norm Tweaking](references/research.md#norms), T17 |
+| One side or both | Both, rows damped by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T32 |
+| Norms | Left alone; tuned after both sides they gave 0.6 % | [Norm Tweaking](references/research.md#norms), T44 |
 | Rare experts | Borrow from a layer that is well known | [FEED](references/research.md#rare-experts-feed) goes another way, T22 |
 | Drafter | Trained on the original, tested on the quant | [Speculators](references/research.md#drafters), no trial of ours |
 | Judging | Tried first; KL, first word and loss; own answers | [Nikolić](references/research.md#the-judge), T13, T14, T20 |

@@ -12,6 +12,31 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **B** | tinymoe2m, experts, processor | 96 texts, 49,152 places: prose, law, code | 96 others, 49,152 places |
 | **C** | Muse Glimmer 1.5 30B, dense, RTX 3090 | see each trial | public: 72 texts, 147,456 places. Full: 63 of its own answers besides, 237,033 places |
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
+| **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
+
+## T44. Do tuned norms help a model rounded by both sides?
+- **Expected:** not written; others gained 0.7 to 7.6 % of perplexity after one side (T17). C full, the quant of T32.
+- **Found:** 34 steps against the original's answers on the texts it was rounded by, 20 minutes on four V100. The norms moved by 0.7 %, at most 2.9 %. KL **−0.6 %** (−1.0 to −0.2): public text level, own answers −1.1 % (−1.6 to −0.6).
+- **So:** leave the norms alone.
+
+## T43. In a model of experts, what does the rest cost?
+- **Expected:** all but the experts in 8 bits over the best published experts: 0.0326, the errors added like the sides of a right angle, √(0.0304² + 0.0117²). For single kinds no figure was written. Set E.
+- **Found,** one kind rounded, all else exact. NVFP4 with searched scales, 8 bits with a scale for 128 weights:
+
+| Rounded | GB read a word in 16 bits | KL |
+|---|---|---|
+| Experts, plain NVFP4 | 0.57 so rounded | 0.0362 |
+| Experts, [best published](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4) | 0.57 so rounded | 0.0304 |
+| Projections of attention and state layers, NVFP4 | 2.58 | 0.0425 |
+| Head, NVFP4 | 1.02 | 0.0119 |
+| Mixers of its hyper-connections, NVFP4 | 0.68 | 0.0616 |
+| Shared experts, NVFP4 | 0.25 | 0.0154 |
+| All but the experts, 8 bits | 4.63 | 0.0117 |
+| The same, over the best published experts | 5.20 with them | 0.0313 |
+
+- That last is 2.9 % farther than the published experts alone (2.0 to 3.9), and a word reads about 2.9 GB for 5.2 (ESTIMATE, half of 4.63 and 0.57).
+- Small parts do not add: the large matrices in 8 bits 0.0110, the small ones 0.0094, both 0.0117.
+- **So:** nine tenths of what a word reads there are not experts, and the best published NVFP4 leaves them in 16 bits. Give them 8. In four, a byte saved there costs 20 to 160 times what it costs in an expert (ESTIMATE, KL over the bytes in 16 bits, experts 64.4 GB). Not timed yet.
 
 ## T42. How far does it pay to spend more bytes?
 - **Expected:** 3 % more −15 to −28 %, 6 % another −8 to −18 %. Set D, both sides, INT8 beside NVFP4 where the prices say, head in INT8.
@@ -22,8 +47,9 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | NVFP4 alone, head in 16 bits | 0.870 | 0.559 | 0.0620 | |
 | +3 % | 0.741 | 0.430 | 0.0471, −24 % | +7.0 % (6.9 to 7.4) |
 | +6 % | 0.767 | 0.456 | 0.0398, −36 % | +7.0 % |
-| +10 % | 0.802 | 0.491 | MIX10 | MIX10SPEED |
+| +10 % | 0.802 | 0.491 | 0.0291, −53 % | +7.1 % (7.0 to 7.2) |
 
+- School sums through the engine, all 1,319: the original 733 right, +10 % 681, T38's best other 629. Both gaps are beyond chance (p 0.003 and 0.005, by the sums that only one of two got right).
 - On A 3 % more in INT8 took 21 % off (20 to 22), as FP8 took 23 % (T36).
 - **So:** each step paid, and none showed in the speed of this small model on an RTX 3090. Where every byte is read for every word it will: go on as long as the engine is no slower than the best other.
 
@@ -91,9 +117,19 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 - **The trap:** the last layer is unlike all others. With it among the four, the forecast named a setting that the judge then found worse.
 - **So:** `gauge` takes the middles of four equal parts of the model and eight texts kept aside. It is right within 5 %, and changes the usual setting only for more. One model.
 
-## T32. Does rounding by both sides hold at 30B? OPEN
+## T32. Does rounding by both sides hold at 30B?
 - **Expected:** both sides 0.019 on C full, one side 0.021; the maker's own has 0.0333, plain 0.0502. ESTIMATE: 0.38 and 0.42 of plain, as in T25 and T23. Harder on its own answers: there another maker's rounding only drew level with the maker's own (UPSTREAM, [F6](findings.md#findings)).
-- **Found:** five starts failed (T30, T35 and [findings](findings.md#where-the-time-went)); under way with both repaired. To be judged on the public texts and on its own answers apart.
+- **Found,** learnt from T30's texts, rows damped 1, 22 minutes on four V100: **0.0276**.
+
+| Both sides against | All | Public text | Its own answers |
+|---|---|---|---|
+| Plain | −45 % (−47 to −43) | −34 % (−36 to −32) | −60 % (−62 to −58) |
+| The maker's own, retrained | **−17 %** (−19 to −15) | −14 % (−17 to −12) | −23 % (−25 to −21) |
+
+- Closer than the maker's in each of eight kinds of text. Loss level with it on public text (−0.0016 to +0.0030), 0.0039 lower on its own answers (0.0058 to 0.0020). With K and V exact, 0.7 % of the weights, 0.0262: another 5 %. One side is not judged.
+- Farther than hoped: 0.55 of plain, not 0.38. The squares foretold 0.52 for plain, ten times what came: in the first twenty layers one to ten places of 290,000 rule them. Whether a limit (T37) helps there is on trial.
+- Every fourth layer rounded, the rest exact, gave 0.0068, a quarter of the whole: enough to compare settings at this size.
+- **So:** rounding the original can beat the maker's retraining, on its own answers most of all.
 
 ## T31. How much text do the rules need, and does the rows' damping depend on it?
 - **Expected:** yes: the less text, the more damping. Set B, learnt from 6, 12, 24, 48 and 96 of its texts, 29 minutes in all.
@@ -175,7 +211,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 
 ## T17. Do tuned norms help after rounding?
 - **Expected:** a few percent. UPSTREAM (GPTQModel, pull request 3255): perplexity on C4 7.6 % lower on Qwen3-0.6B, 0.7 % on TinyLlama. Here a small random model, so only a test of the program.
-- **Found:** KL 9 % less on other texts, 16 % on those it was tuned on. **So:** NOT KNOWN for a trained model.
+- **Found:** KL 9 % less on other texts, 16 % on those it was tuned on. **So:** it tests the program only. A trained model: T44.
 
 ## T16. Can made-up squares foretell the gain of both sides?
 - **Found:** on a 4,096 × 6,656 matrix with made-up squares both sides left 1.7 % of plain's cost. On set A 38 % was left. A second pass over all groups took 13 to 18 % off the same made-up cost; never judged on a model. Weights changed by a millionth scatter one matrix's cost by 0.1 to 1.4 %.

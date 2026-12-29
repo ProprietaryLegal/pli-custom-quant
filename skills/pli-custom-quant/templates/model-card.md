@@ -9,15 +9,19 @@ tags: [nvfp4]
 
 # NAME
 
-[ORG/MODEL](https://huggingface.co/ORG/MODEL) with its matrices in FORM, made from the original weights: SIZE GB for SIZE GB. By one judge on the same texts its answers are N % closer to the original's than those of [the best quant there was](https://huggingface.co/ORG/QUANT).
+<!-- The original's name, the owner's brand if there is one, the form: Model-30B-Brand-NVFP4. The account and the brand are the owner's; nobody guesses them. -->
 
-| By the same judge | GB | KL to the original | Same first word | Loss on the real next word (original N) | KL on the model's own answers |
-|---|---:|---|---:|---:|---|
-| **This quant** | | | | | |
-| [The best other](https://huggingface.co/ORG/QUANT) | | | | | |
-| The usual rounding | | | | | |
+[ORG/MODEL](https://huggingface.co/ORG/MODEL) with its matrices in FORM, made from the original weights: SIZE GB for SIZE GB, and N GB read for each word for N. By one judge on the same texts its answers are N % closer to the original's than those of [the best quant there was](https://huggingface.co/ORG/QUANT).
+
+| By the same judge | File, GB | Read for each word, GB | KL to the original | Same first word | Loss on the real next word (original N) | KL on the model's own answers |
+|---|---:|---:|---|---:|---:|---|
+| **This quant** | | | | | | |
+| [The best other](https://huggingface.co/ORG/QUANT) | | | | | | |
+| The usual rounding | | | | | | |
 
 MEASURED on DATE, CARD, one run each: N texts, N places, from SOURCES the rounding never saw. KL in nats a place, 0 is the original itself. In brackets 95 % when whole texts are drawn anew.
+
+School sums, all 1,319 of GSM8K's test, through ENGINE: N right, the original N, the best other N.
 
 ## Run it
 
@@ -27,13 +31,16 @@ THE COMMAND AS IT WAS TRIED
 
 ENGINE and VERSION on CARD. Other engines and cards: not tried.
 
-| Card, power, chats | First word after N words | Words a second | Card memory | The best other, same day |
-|---|---:|---:|---:|---:|
-| | | | | |
+| CARD and power, both servers asked in turn, N laps | This quant | The best other | Lap by lap |
+|---|---:|---:|---:|
+| One chat: words a second | | | |
+| Sixteen chats, together | | | |
+| First word after 2,048 words | | | |
+| Weights on the card | | | |
 
 ## How it was made
 
-Scales searched, errors passed on over both sides of each matrix, learnt from N public texts (SOURCES, LICENCES) and N of the model's own answers. Untouched: head, table of words, norms, WHAT ELSE. Activations are not rounded. Made with [PLI Custom Quant](https://github.com/ProprietaryLegal/pli-custom-quant).
+Scales searched, errors passed on over both sides of each matrix, learnt from N public texts (SOURCES, LICENCES) and N of the model's own answers. N matrices in NVFP4, N and the head in INT8, where four bits cost most. Untouched: table of words, norms, WHAT ELSE. Activations are not rounded. Made with [PLI Custom Quant](https://github.com/ProprietaryLegal/pli-custom-quant).
 
 ## What is worse, and what was not tried
 
