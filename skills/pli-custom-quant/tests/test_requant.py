@@ -726,6 +726,11 @@ class Trials(InAFolder):
         self.assertTrue(all(path.stat().st_mtime_ns == then for path, then in before.items()))
         self.assertIn("**both**, expected before the run: -99 to -1 %", said)  # as it was written before the run, whatever the plan says now
 
+    def test_a_missing_part_is_told_at_the_start(self) -> None:
+        """Only a budget needs SciPy: without this word its lack shows late in a list, after all that came before."""
+        with mock.patch.dict(sys.modules, {"scipy": None}):
+            self.assertIn("scipy is missing", str(tool("trials", self.plan(quants=[]))[0]))
+
     def test_a_silent_step_is_asked_and_a_dead_one_told(self) -> None:
         """The program waits for texts that never come: a pipe nobody writes to. It is asked where it stands; then its runner is killed the hard way, and it must not live on."""
         plan = self.plan(quants=[])

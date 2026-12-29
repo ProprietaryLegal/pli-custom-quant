@@ -14,6 +14,21 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T45. What do school sums tell?
+- **Expected:** not written. All 1,319 questions of GSM8K's test through vLLM 0.21, RTX 3090, thinking off, each word the likeliest, 16 at a time, 2 to 3 minutes a server. The question was put in two wordings that differ by five words; in the second each server answered twice.
+- **Found,** right answers:
+
+| | KL | First wording | Second |
+|---|---|---|---|
+| The original | 0 | 733 | 750, 739 |
+| Both sides, head and dearest in INT8, +10 % (T42) | 0.029 | 681 | 694, 700 |
+| The same, +3 % (T36, INT8) | 0.047 | | 661, 662 |
+| T38's best other | 0.102 | 629 | 663, 656 |
+
+- The +10 % quant beats the best other in both wordings (by chance 5 times in 1,000, and 2 in 100). The +3 % one does not, at half the KL. The original is ahead of all.
+- The same server gave up to 11 more or fewer the second time: chats that run together are added up in another order. Five other words in the question gave 30.
+- **So:** sums show what a quant costs, and tell two quants apart only when one is three times closer. Ask all 1,319, and both servers in the same words. KL ranks, sums are for the reader.
+
 ## T44. Do tuned norms help a model rounded by both sides?
 - **Expected:** not written; others gained 0.7 to 7.6 % of perplexity after one side (T17). C full, the quant of T32.
 - **Found:** 34 steps against the original's answers on the texts it was rounded by, 20 minutes on four V100. The norms moved by 0.7 %, at most 2.9 %. KL **−0.6 %** (−1.0 to −0.2): public text level, own answers −1.1 % (−1.6 to −0.6).
@@ -49,7 +64,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | +6 % | 0.767 | 0.456 | 0.0398, −36 % | +7.0 % |
 | +10 % | 0.802 | 0.491 | 0.0291, −53 % | +7.1 % (7.0 to 7.2) |
 
-- School sums through the engine, all 1,319: the original 733 right, +10 % 681, T38's best other 629. Both gaps are beyond chance (p 0.003 and 0.005, by the sums that only one of two got right).
+- In school sums only the last step showed (T45).
 - On A 3 % more in INT8 took 21 % off (20 to 22), as FP8 took 23 % (T36).
 - **So:** each step paid, and none showed in the speed of this small model on an RTX 3090. Where every byte is read for every word it will: go on as long as the engine is no slower than the best other.
 

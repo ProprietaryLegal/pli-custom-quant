@@ -52,6 +52,7 @@ def main() -> None:
         import make
         import prices
         import rehearse
+        import scipy  # only make --budget needs it, late in a list: say now that it is missing
         import texts
         import trials
         import walk

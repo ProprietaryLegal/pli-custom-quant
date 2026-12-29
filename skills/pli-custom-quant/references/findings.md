@@ -1,6 +1,6 @@
 # What the trials say
 
-[The record](trials.md), T1 to T44, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
+[The record](trials.md), T1 to T45, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
 
 ## The answer
 
@@ -53,7 +53,7 @@ On the 30B model's own answers both sides took 60 % off, the maker's retraining 
 
 **F6. Judge a retrained quant on the model's own answers.** The maker's of the 30B model is 23 % closer than plain on public text, 48 % on its own answers (T14). Others' tests part the same way. UPSTREAM: another maker's rounding of the original is 29 % closer than the maker's quant on [68,096 places of text](https://huggingface.co/HawkBearPig/Muse-Glimmer-1.5-30B-NVFP4A16-Hybrid), and level with it on [322,164 places of the model's own answers](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Basalt/discussions/1). T13 compared on public text alone, which flattered ours. Rounded by both sides, from texts of which 37 % were its own answers, ours was ahead on both, and more on its own answers (T32). Sure for this model.
 
-**F7. Give KL and loss.** Over 19 quants of A they rank alike (0.97). Yet a quant level with the maker's in KL lost 0.0073 more on the real next word (T13), and on B both sides won in KL and lost 0.012 in loss (0.003 to 0.020). With both sides the loss was level on public text and better on its own answers (T32). In the second test under F6 it was the other way: level in KL, perplexity 1.4 % better for the rounding. Sure that they can part; why is not known.
+**F7. Give KL and loss.** Over 19 quants of A they rank alike (0.97). Yet a quant level with the maker's in KL lost 0.0073 more on the real next word (T13), and on B both sides won in KL and lost 0.012 in loss (0.003 to 0.020). With both sides the loss was level on public text and better on its own answers (T32). In the second test under F6 it was the other way: level in KL, perplexity 1.4 % better for the rounding. School sums are blunter still: a quant at half the KL of another got no more right, one at under a third did (T45). Sure that they can part; why is not known.
 
 **F8. Little text is enough, if it is like the work.** On B search needs 3,000 places, one side has all but 2 % of its gain after 12,000, and four times as many bring both sides 5 % more (T31). On A four times the text gave one side nothing and both sides 4 % (T24). Three times its own answers among the same public texts brought those 11 % closer, code 5 % farther, all together level (T41). Likely. Spend the hour on texts like yours, not on more.
 

@@ -56,7 +56,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | Norms | Left alone; tuned after both sides they gave 0.6 % | [Norm Tweaking](references/research.md#norms), T44 |
 | Rare experts | Borrow from a layer that is well known | [FEED](references/research.md#rare-experts-feed) goes another way, T22 |
 | Drafter | Trained on the original, tested on the quant | [Speculators](references/research.md#drafters), no trial of ours |
-| Judging | Tried first; KL, first word and loss; own answers | [Nikolić](references/research.md#the-judge), T13, T14, T20 |
+| Judging | Tried first; KL, first word and loss; own answers. School sums for the reader | [Nikolić](references/research.md#the-judge), T13, T14, T20, T45 |
 
 **Stop** when a reserve is negative, a form has no working reader, a text's rights are unknown, or the judge does not see a spoiled quant. [What to do then](references/lessons.md).
 
