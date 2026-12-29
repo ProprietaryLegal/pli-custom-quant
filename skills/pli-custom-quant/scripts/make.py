@@ -86,7 +86,7 @@ def run(o: argparse.Namespace) -> None:
     chosen = choose(source, told, keep, forms, o.budget)
     device = torch.device(o.device)
     by = OnCard(o.program) if o.program else in_torch
-    options = {key: str(getattr(o, key)) for key in ("model", "squares", "rule", "forms", "keep", "only_keep", "budget", "damp", "borrow")} | {"chosen": chosen}
+    options = {key: str(getattr(o, key)) for key in ("model", "squares", "rule", "forms", "keep", "only_keep", "budget", "damp", "damp_out", "borrow")} | {"chosen": chosen}
     o.out.mkdir(parents=True, exist_ok=True)
     start = o.out / "options.json"
     if start.exists() and json.loads(start.read_text()) != options:
@@ -102,7 +102,7 @@ def run(o: argparse.Namespace) -> None:
         blocks: Form = FORMS[form]
         plain, best = (searched(weight, heavy, scale, blocks, plain=heavy is None) for heavy in (None, squares.into.diagonal()))
         if o.rule in ("one", "both"):
-            made = rounded(weight, squares.into, squares.out if o.rule == "both" and squares.out.ndim == 2 else None, scale, blocks, o.damp, by=by)
+            made = rounded(weight, squares.into, squares.out if o.rule == "both" and squares.out.ndim == 2 else None, scale, blocks, o.damp, o.damp_out, by=by)
         else:
             made = {"plain": plain, "searched": best, "spoiled": spoiled(plain)}[o.rule]
         return made, {"plain": nats(plain), "searched": nats(best), "made": nats(made)}
@@ -166,7 +166,8 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--budget", type=int, help="bytes for all weights together")
     p.add_argument("--keep", default="", help="a pattern: matrices left as they are, beside routers, head and table of words")
     p.add_argument("--only-keep", action="store_true", help="keep what --keep names and nothing else")
-    p.add_argument("--damp", type=float, default=0.01)
+    p.add_argument("--damp", type=float, default=0.01, help="share of the mean added to every column's energy")
+    p.add_argument("--damp-out", type=float, default=0.01, help="the same for the rows")
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
     p.add_argument("--program", type=Path, help="rounding.cu, compiled: the same on a card, many times faster")
     p.set_defaults(run=run)

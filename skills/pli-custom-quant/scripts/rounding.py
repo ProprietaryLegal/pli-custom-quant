@@ -113,7 +113,7 @@ def together(rows: int, most: int = 64) -> int:
 
 
 @torch.no_grad()
-def rounded(weight: Tensor, into: Tensor, out: Tensor | None, scale: float | None = None, form: Form = NVFP4, damp: float = 0.01, room: float = 1.25,
+def rounded(weight: Tensor, into: Tensor, out: Tensor | None, scale: float | None = None, form: Form = NVFP4, damp: float = 0.01, damp_out: float = 0.01, room: float = 1.25,
             by: Callable[[Tensor, Inner, Tensor, float, Form], Found] = in_torch) -> Blocks:
     """`weight` [rows, columns] in `form`; without `out` the rows do not feel each other. `scale` is that of the matrix, by default its largest weight's; NVFP4's is given
     `room` above it, for what the errors add."""
@@ -126,7 +126,7 @@ def rounded(weight: Tensor, into: Tensor, out: Tensor | None, scale: float | Non
     lower, between = halves(into, group, damp)
     inner = Inner.of(between)
     high = rows if out is None else together(rows)
-    tall = None if out is None else halves(out, high, damp)[0]
+    tall = None if out is None else halves(out, high, damp_out)[0]
     down, across = rows // high, columns // group
     target = weight.clone()  # what a block should become once the errors before it are known
     felt = torch.zeros_like(weight)  # the part of that which comes from later rows
