@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What an error in each matrix does to the model's answers, in nats of KL(original, changed) a place.
+
+One pass forward and one back. At every counted place a word is drawn from the original's own chances, and the gradient of its log chance goes back through all layers. For a
+matrix that reads x and is sent back d at the same place, `in` is the sum of |d|^2 x x', `out` the sum of |x|^2 d d', `mass` the sum of |d|^2 |x|^2. An error E then costs about
+trace(E' out E in) / (2 mass places) nats a place (YAQA, arXiv 2505.22988, sketch A after its first round).
+
+The squares go into a file a layer, each as its correlation in FP16 and its diagonal in FP32: about 2 x (rows^2 + columns^2) bytes a matrix. prices.json holds the prices.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import torch
+from safetensors.torch import load_file, save_file
+from torch import Tensor
+
+from fourbit import FORMS, eight, searched
+from rounding import cost
+from walk import Checkpoint, Matrix, Part, Walk, Watch, product
+
+LOUD = 100.0  # the largest number of a factor in FP16: far from its end, and what is a billionth of it is still held
+WIDEST = 32768  # a side with more rows than this, such as the head's words, keeps only its diagonal
+HEAD, TABLE = Matrix("head"), Matrix("table")
+
+
+@dataclass
+class Squares:
+    into: Tensor  # [columns, columns]
+    out: Tensor  # [rows, rows], or its diagonal [rows]
+    mass: float = 0.0
+    reads: int = 0
+
+    @classmethod
+    def blank(cls, rows: int, columns: int, device: torch.device) -> Squares:
+        return cls(torch.zeros(columns, columns, device=device), torch.zeros((rows,) if rows > WIDEST else (rows, rows), device=device))
+
+    def add(self, x: Tensor, d: Tensor) -> None:
+        """Places [n, columns] and what was sent back to them [n, rows]."""
+        half, x, d = x.dtype == torch.half, x.float(), d.float()
+        of_d, of_x = d.square().sum(-1, keepdim=True), x.square().sum(-1, keepdim=True)
+        square(self.into, x * of_d.sqrt(), half)
+        if self.out.ndim == 1:
+            self.out += (d.square() * of_x).sum(0)
+        else:
+            square(self.out, d * of_x.sqrt(), half)
+        self.mass += float((of_d.double() * of_x).sum())
+        self.reads += len(x)
+
+    def with_average(self, average: Squares, borrow: float) -> Squares:
+        """A rare expert's squares know too little. They are given what `borrow` reads of its layer's average expert would have added."""
+        share = borrow / max(average.reads, 1)
+        return Squares(self.into + share * average.into, self.out + share * average.out, self.mass + share * average.mass, self.reads)
+
+    def nats(self, error: Tensor, places: int) -> float:
+        return cost(error, self.into, self.out) / (2 * self.mass * places) if self.mass else 0.0
+
+    def packed(self, key: str) -> dict[str, Tensor]:
+        out = {f"{key}|told": torch.tensor([self.mass, self.reads], dtype=torch.double)}
+        for side, held in (("in", self.into), ("out", self.out)):
+            if held.ndim == 1:
+                out[f"{key}|{side}_diagonal"] = held.cpu()
+                continue
+            diagonal = held.diagonal().clone()
+            root = diagonal.clamp(min=torch.finfo(torch.float).tiny).sqrt()
+            out |= {f"{key}|{side}_diagonal": diagonal.cpu(), f"{key}|{side}": (held / root[:, None] / root[None]).half().contiguous().cpu()}
+        return out
+
+    @classmethod
+    def unpacked(cls, held: dict[str, Tensor], key: str, device: torch.device | str) -> Squares:
+        def side(name: str) -> Tensor:
+            diagonal = held[f"{key}|{name}_diagonal"].to(device)
+            root = diagonal.sqrt()
+            return held[f"{key}|{name}"].to(device).float() * root[:, None] * root[None] if f"{key}|{name}" in held else diagonal
+
+        mass, reads = held[f"{key}|told"].tolist()
+        return cls(side("in"), side("out"), mass, int(reads))
+
+
+def square(to: Tensor, y: Tensor, half: bool) -> None:
+    """to += y' y."""
+    size = float(y.abs().max()) / LOUD if half and len(y) else 1.0
+    if len(y) and size > 0:
+        y = (y / size).half() if half else y
+        product(y, y, turn_a=True, out=to, factor=size**2, keep=1.0)
+
+
+def average(squares: list[Squares]) -> Squares:
+    """Of a layer's experts: the sum, which `with_average` divides by its reads."""
+    out = Squares(torch.zeros_like(squares[0].into), torch.zeros_like(squares[0].out))
+    for one in squares:
+        out.into += one.into
+        out.out += one.out
+        out.mass += one.mass
+        out.reads += one.reads
+    return out
+
+
+def forms_of(weight: Tensor, squares: Squares, places: int) -> dict[str, float]:
+    """Nats a place that each form would cost, the four-bit ones with plain and with searched scales."""
+    out = {"fp8": squares.nats(weight - eight(weight).dense(), places)}
+    for name, form in FORMS.items():
+        if weight.shape[1] % form.group == 0:
+            out[f"{name} plain"] = squares.nats(weight - searched(weight, form=form, plain=True).dense(), places)
+            out[name] = squares.nats(weight - searched(weight, squares.into.diagonal(), form=form).dense(), places)
+    return out
+
+
+def load_texts(path: Path, first: int | None = None) -> tuple[Tensor, Tensor]:
+    held = load_file(path)
+    return held["tokens"].long()[:first], held["counted"].float()[:first]
+
+
+def kind(name: str) -> str:
+    return re.sub(r"\.\d+(?=\.|$)", ".*", name.removesuffix(".weight"))
+
+
+def show(matrices: list[dict[str, Any]]) -> None:
+    """The kinds of matrices, the dearest first: what four bits cost there, and what a megabyte saved costs."""
+    rows: dict[str, list[float]] = {}
+    for one in matrices:
+        form = next((f for f in FORMS if f in one["nats"]), None)
+        name = " + ".join(dict.fromkeys(kind(part[0]) for part in one["parts"]))
+        row = rows.setdefault(name, [0, 0, 0, 0, 0])
+        size = one["rows"] * one["columns"]
+        saved = 2 * size - FORMS[form].size(one["rows"], one["columns"]) if form else size
+        for i, value in enumerate((1, size, one["nats"][form] if form else one["nats"]["fp8"], one["nats"]["fp8"], saved)):
+            row[i] += value
+    print(f"{'matrices':68} {'count':>5} {'million weights':>15} {'nats, 4 bits':>12} {'nats, FP8':>10} {'nats a GB saved':>15}")
+    for name, (count, size, four, fp8, saved) in sorted(rows.items(), key=lambda item: -item[1][2] / item[1][4]):
+        print(f"{name:68} {count:5.0f} {size / 1e6:15.1f} {four:12.5f} {fp8:10.6f} {four / saved * 1e9:15.4f}")
+
+
+def run(o: argparse.Namespace) -> None:
+    begin = time.time()
+    say = lambda *words: print(f"{time.time() - begin:6.0f} s", *words, flush=True)
+    tokens, counted = load_texts(o.texts, o.first)
+    places = int(counted.sum())
+    walk = Walk(o.model, Checkpoint(o.model), o.device, o.fast)
+    say(f"layer by layer the scores are those of the whole model, within {walk.prove(tokens):.2g}; not read: {len(walk.unread)} weights")
+    o.out.mkdir(parents=True, exist_ok=False)
+    dice = torch.Generator(walk.device).manual_seed(o.seed)
+    calls = walk.begin(tokens, o.rows)
+    depth = len(walk.layers)
+    kept: dict[int, list[Tensor]] = {}
+    for number in range(depth):
+        if number % o.every == 0:
+            kept[number] = [call.hidden for call in calls]
+        walk.forward(number, calls)
+    say(f"forward: {depth} layers, {tokens.numel()} words")
+
+    # The head, and what it sends back.
+    words = walk.head.weight.shape[0]
+    head = Squares.blank(words, walk.head.weight.shape[1], walk.device)
+    at_once = max(1, (1 << 26) // words)
+    back = []
+    for call, mask in zip(calls, counted.split(o.rows)):
+        sent = torch.zeros_like(call.hidden).flatten(0, 1)
+        for to, some, counts in zip(sent.split(at_once), call.hidden.flatten(0, 1).split(at_once), mask.flatten().split(at_once)):
+            leaf = some.to(walk.device).detach().requires_grad_()
+            with torch.enable_grad():
+                score = walk.scores(leaf, lambda matrix, weight: head)
+                drawn = torch.multinomial(score.detach().softmax(-1), 1, generator=dice)[:, 0]
+                (torch.nn.functional.cross_entropy(score, drawn, reduction="none") * counts.to(walk.device)).sum().backward()
+            to.copy_(leaf.grad)
+        back.append(sent.view_as(call.hidden))
+    matrices: list[dict[str, Any]] = []
+
+    def price(matrix: Matrix, layer: int | None, parts: list[Part], weight: Tensor, squares: Squares, more: dict[str, float] | None = None) -> None:
+        weight = weight.float()
+        nats = {form: value + (more or {}).get(form, 0.0) for form, value in forms_of(weight, squares, places).items()}
+        matrices.append({"matrix": str(matrix), "layer": layer, "parts": [[p.name, p.start, p.stop] for p in parts], "rows": len(weight), "columns": weight.shape[1],
+                         "reads": squares.reads, "nats": nats})
+
+    tied = walk.head.weight.data_ptr() == walk.table.weight.data_ptr() or bool(walk.model.config.get_text_config().tie_word_embeddings)
+    head_name = next((name for name in walk.where[None] if name.endswith("lm_head.weight")), "lm_head.weight")
+    table_name = next(name for name in walk.where[None] if re.search(r"(embed_tokens|word_embeddings|wte|tok_embeddings)\.weight$", name))
+    of_head = forms_of(walk.head.weight.float(), head, places)
+    outside = head.packed(str(HEAD))
+    say("the head is done")
+
+    def layer_back(number: int, inputs: list[Tensor]) -> None:
+        tapes: dict[Matrix, Squares] = {}
+        parts = walk.parts(number)
+        with walk.layer(number) as parameters, Watch(parameters, lambda matrix, weight: tapes.setdefault(matrix, Squares.blank(*weight.shape, walk.device))):
+            for call, x, d in zip(calls, inputs, back):
+                leaf = x.to(walk.device).detach().requires_grad_()
+                with torch.enable_grad():
+                    walk.step(number, call, leaf).backward(d.to(walk.device))
+                d.copy_(leaf.grad)
+            held: dict[str, Tensor] = {}
+            for bank in {matrix.parameter for matrix in tapes if matrix.expert is not None}:
+                experts = {matrix: one for matrix, one in tapes.items() if matrix.parameter == bank}
+                sum_of = average(list(experts.values()))
+                held |= sum_of.packed(f"{bank}[*]")
+                for matrix in parts:  # an expert nobody asked for in these texts is priced and rounded by the average alone
+                    if matrix.parameter == bank and matrix not in tapes:
+                        tapes[matrix] = Squares(torch.zeros_like(sum_of.into), torch.zeros_like(sum_of.out))
+                for matrix in [m for m in tapes if m.parameter == bank]:
+                    held |= tapes[matrix].packed(str(matrix))
+                    tapes[matrix] = tapes[matrix].with_average(sum_of, o.borrow)
+            for matrix, squares in tapes.items():
+                if matrix.expert is None:
+                    held |= squares.packed(str(matrix))
+                weight = parameters[matrix.parameter]
+                if matrix in parts:
+                    price(matrix, number, parts[matrix], weight if matrix.expert is None else weight[matrix.expert], squares)
+            silent = [str(matrix) for matrix in parts if matrix not in tapes]
+        save_file(held, o.out / f"layer-{number:03}.safetensors")
+        note = f"; no product seen with {silent}" if silent else ""
+        say(f"back {number}: {len(tapes)} matrices, {sum(one['nats'].get('nvfp4', 0) for one in matrices if one['layer'] == number):.2e} nats in NVFP4 with searched scales{note}")
+
+    for start in reversed(range(0, depth, o.every)):
+        few = range(start, min(start + o.every, depth))
+        inputs = {start: kept.pop(start)}
+        for call, x in zip(calls, inputs[start]):
+            call.hidden = x
+        for number in few[:-1]:
+            walk.forward(number, calls)
+            inputs[number + 1] = [call.hidden for call in calls]
+        for number in reversed(few):
+            layer_back(number, inputs.pop(number))
+
+    # What comes back to the words themselves. A row of their table is read alone, as often as its word is said.
+    table = Squares(torch.zeros(walk.table.weight.shape[1], walk.table.weight.shape[1], device=walk.device), torch.bincount(tokens.flatten(), minlength=len(walk.table.weight)).float().to(walk.device))
+    for call, d in zip(calls, back):
+        square(table.into, walk.words(call.tokens, d).float().flatten(0, 1), False)
+    table.mass, table.reads = float(tokens.numel()), tokens.numel()
+    whole = lambda name, weight: [Part(name, 0, len(weight))]
+    price(TABLE, None, whole(table_name, walk.table.weight), walk.table.weight, table, of_head if tied else None)
+    if not tied:
+        price(HEAD, None, whole(head_name, walk.head.weight), walk.head.weight, head)
+    save_file(outside | table.packed(str(TABLE)), o.out / "outside.safetensors")
+    told = {"places": places, "borrow": o.borrow, "tied": tied, "texts": str(o.texts), "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
+    (o.out / "prices.json").write_text(json.dumps(told, indent=0))
+    show(matrices)
+    card = f", at most {torch.cuda.max_memory_allocated(walk.device) / 2**30:.1f} GiB of the card" if walk.device.type == "cuda" else ""
+    say(f"DONE {places} places, {len(matrices)} matrices{card}")
+
+
+def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
+    p = sub.add_parser("prices", help="nats of KL that each matrix costs in each form, by one pass forward and one back", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    common(p)
+    p.add_argument("--texts", type=Path, required=True, help="a set of the split `fit`, made by texts")
+    p.add_argument("--out", type=Path, required=True, help="a new folder for the squares")
+    p.add_argument("--every", type=int, default=1, help="keep what every so many layers read; more needs less memory and a second pass forward")
+    p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
+    p.add_argument("--first", type=int, help="only so many texts")
+    p.add_argument("--seed", type=int, default=1229)
+    p.set_defaults(run=run)

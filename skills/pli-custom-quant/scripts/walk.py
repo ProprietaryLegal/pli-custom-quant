@@ -290,6 +290,7 @@ class Walk:
         self.forwards = [layer.forward for layer in self.layers]
         self.in_tuple = False
         self.where = self.sort_names()
+        self.dyed: dict[tuple[str, ...], dict[Matrix, list[Part]]] = {}
         self.put(self.where[None], None)
         self.model.tie_weights()
         self.head = self.model.get_output_embeddings()
@@ -364,7 +365,14 @@ class Walk:
         self.take(number)
 
     def parts(self, number: int) -> dict[Matrix, list[Part]]:
-        """Which matrices of the files lie where in the live ones. Found with a dye: every weight is loaded as its own number, and read back."""
+        """Which matrices of the files lie where in the live ones. Found with a dye: every weight is loaded as its own number, and read back. Once for all layers of a kind."""
+        mark = f".{number}."
+        names = tuple(name.replace(mark, ".#.", 1) for name in self.where[number])
+        if names not in self.dyed:
+            self.dyed[names] = {matrix: [Part(part.name.replace(mark, ".#.", 1), part.start, part.stop) for part in some] for matrix, some in self.dye(number).items()}
+        return {matrix: [Part(part.name.replace(".#.", mark, 1), part.start, part.stop) for part in some] for matrix, some in self.dyed[names].items()}
+
+    def dye(self, number: int) -> dict[Matrix, list[Part]]:
         plain = {name: self.source.tensor(name) for name in self.where[number]}
         dyes, start = {}, 1
         for name, w in plain.items():
@@ -372,12 +380,12 @@ class Walk:
                 dyes[name] = (start, w.shape)
                 plain[name] = torch.arange(start, start + w.numel(), dtype=torch.double).view(w.shape)
                 start += w.numel()
-        kept, self_dtype = {}, torch.double
+        kept = {}
         for module in self.layers[number].modules():
             for name, p in module._parameters.items():
                 if p is not None:
                     kept[module, name] = p
-                    module._parameters[name] = nn.Parameter(torch.empty(p.shape, dtype=self_dtype, device="meta"), requires_grad=False)
+                    module._parameters[name] = nn.Parameter(torch.empty(p.shape, dtype=torch.double, device="meta"), requires_grad=False)
         self.convert(plain, torch.device("cpu"))
         live = {name: p.data for name, p in self.layers[number].named_parameters()}
         for (module, name), p in kept.items():

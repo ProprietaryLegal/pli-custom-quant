@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 Logits = NDArray[np.float32]
 Document = tuple[str, Logits, Logits, Logits]
+Groups = dict[str, list[list[float]]]
 METRICS = ("agreement", "clear_miss", "kl")
 DRAWS, SEED = 4000, 1223  # PLI weights_closeness.py, summary()
 Verdict = Literal["pass", "fail", "inconclusive"]
@@ -78,7 +79,7 @@ def compare(reference: Logits, candidate: Logits) -> dict[str, float]:
 
 def _summarize(documents: Iterable[Document]) -> Report:
     # Only the text lengths and six scores stay in memory between captures.
-    groups: dict[str, list[list[float]]] = {}
+    groups: Groups = {}
     width: int | None = None
     for kind, ref, repeat, candidate in documents:
         if not isinstance(kind, str) or not kind.strip():
@@ -90,6 +91,11 @@ def _summarize(documents: Iterable[Document]) -> Report:
         groups.setdefault(kind, []).append(
             [len(ref), *(side[key] for side in (measured, floor) for key in METRICS)]
         )
+    return summarize(groups)
+
+
+def summarize(groups: Groups) -> Report:
+    """From every text's length and its six means, candidate first, then the repeat, in the order of METRICS."""
     if not groups:
         raise Invalid("no held-out texts")
 

@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Sets of texts in words of a model.
+
+    texts fetch    --out documents.jsonl                                   public texts and prompts from the collections of templates/collections.json
+    texts answers  --model M --documents documents.jsonl --split S --out answers.jsonl      the model's own answers to the prompts of a split, in its chat form
+    texts rows     --model M --documents documents.jsonl --split S --out S.safetensors [--answers answers.jsonl]
+
+`fit` is what a quant is calibrated on, `test` what it is judged on: from different collections, always. For your own work write documents.jsonl yourself: a line a text,
+{"split", "kind", "source", "text"}, and "prompt": true where the text is a question to the model. It stays on your machine; only `fetch` uses the network.
+
+A row is the beginning of one text; texts that are too short are left out, and a kind without a single row is an error. Answers of a kind fill rows one after another. The
+file holds `tokens` [rows, length] and `counted`: 1 at the places whose next word is judged or learnt from. In a text that is every place, in a conversation only where
+the model speaks. Another server's answers will do as well: a line each, {"kind", "words": [...], "given": how many of them were the prompt}.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import random
+import urllib.request
+from collections import Counter
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import torch
+from safetensors.torch import save_file
+
+HERE = Path(__file__).resolve().parents[1] / "templates" / "collections.json"
+
+
+def lines(urls: list[str], most: int) -> Iterator[dict[str, Any]]:
+    """The first `most` records of every file of JSON lines, packed or not; the rest is not fetched."""
+    for url in urls:
+        yield from records(url, most)
+
+
+def records(url: str, most: int) -> Iterator[dict[str, Any]]:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "requant"}), timeout=60) as answer:
+        opened: Any = gzip.open(answer) if ".gz" in url else answer
+        for _, line in zip(range(most), opened):
+            yield json.loads(line)
+
+
+def fetch(o: argparse.Namespace) -> None:
+    out = []
+    for place in json.loads(o.collections.read_text()):
+        prompt = bool(place.get("prompt"))
+        fits = lambda text: 20 < len(text) < 4000 if prompt else len(text) >= o.characters
+        pool = [(i, one[place["field"]]) for i, one in enumerate(lines(place["url"] if isinstance(place["url"], list) else [place["url"]], o.most))
+                if all(one[key] == value for key, value in place.get("where", {}).items()) and fits(one[place["field"]])]
+        random.Random(o.seed).shuffle(pool)
+        if len(pool) < o.each:
+            raise ValueError(f"{place['source']}: {len(pool)} texts that fit among the first {o.most}, {o.each} are wanted")
+        out += [{"split": place["split"], "kind": place["kind"], "source": f"{place['source']}#{i}", "text": text, "prompt": prompt} for i, text in pool[: o.each]]
+        print(f"{place['split']:5} {place['kind']:8} {o.each} of {len(pool)} from {place['source']} ({place['licence']})")
+    o.out.write_text("".join(json.dumps(one, ensure_ascii=False) + "\n" for one in out), encoding="utf-8")
+
+
+def documents(path: Path, split: str, prompt: bool) -> list[dict[str, Any]]:
+    raw = path.read_text(encoding="utf-8")
+    every = json.loads(raw) if raw.lstrip().startswith("[") else [json.loads(line) for line in raw.splitlines()]
+    homes: dict[str, str] = {}
+    for one in every:
+        home = one["source"].partition("#")[0]
+        if homes.setdefault(home, one["split"]) != one["split"]:
+            raise ValueError(f"{home} is in the splits {homes[home]} and {one['split']}: a judge must not know what was learnt from")
+    return [one for one in every if one["split"] == split and bool(one.get("prompt")) == prompt]
+
+
+def tokenizer_of(folder: Path) -> Any:
+    from transformers import AutoTokenizer
+
+    return AutoTokenizer.from_pretrained(folder, local_files_only=True, trust_remote_code=False)
+
+
+@torch.inference_mode()
+def answers(o: argparse.Namespace) -> None:
+    """Drawn with the maker's own settings. The model must fit the device whole; for a larger one take the answers of the server that runs it."""
+    from transformers import AutoModelForCausalLM
+
+    tokenizer = tokenizer_of(o.model)
+    model = AutoModelForCausalLM.from_pretrained(o.model, dtype=torch.float16 if o.fast else torch.float32, local_files_only=True, trust_remote_code=False).to(o.device).eval()
+    asked = documents(o.documents, o.split, True)
+    if not asked:
+        raise ValueError(f"no prompts in the split {o.split}")
+    torch.manual_seed(o.seed)
+    pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
+    ends = model.generation_config.eos_token_id
+    ends = set(ends if isinstance(ends, list) else [ends])
+    count = 0
+    with o.out.open("w") as file:
+        for start in range(0, len(asked), o.rows):
+            some = asked[start : start + o.rows]
+            words = [tokenizer.apply_chat_template([{"role": "user", "content": one["text"]}], add_generation_prompt=True, tokenize=True, return_dict=False) for one in some]
+            wide = max(map(len, words))
+            given = torch.tensor([[pad] * (wide - len(w)) + w for w in words], device=o.device)
+            seen = torch.tensor([[0] * (wide - len(w)) + [1] * len(w) for w in words], device=o.device)
+            said = model.generate(given, attention_mask=seen, max_new_tokens=o.length, pad_token_id=pad)[:, wide:].tolist()
+            for one, w, new in zip(some, words, said):
+                stop = next((i + 1 for i, word in enumerate(new) if word in ends), len(new))
+                file.write(json.dumps({"kind": one["kind"], "source": one["source"], "given": len(w), "words": w + new[:stop]}) + "\n")
+                count += stop
+            print(f"{start + len(some)} of {len(asked)} prompts, {count} words said", flush=True)
+
+
+Row = tuple[str, list[int], list[int], str]
+
+
+def packed(path: Path, length: int) -> Iterator[Row]:
+    said = [json.loads(line) for line in path.read_text().splitlines()]
+    for kind in dict.fromkeys(one["kind"] for one in said):
+        words: list[int] = []
+        counted: list[int] = []
+        first = 0
+        for i, one in enumerate(said):
+            if one["kind"] != kind:
+                continue
+            words += one["words"]
+            counted += [int(at + 1 >= one["given"]) for at in range(len(one["words"]) - 1)] + [0]
+            while len(words) >= length:
+                yield kind, words[:length], counted[:length], f"{path.name}#{first}-{i}"
+                words, counted, first = words[length:], counted[length:], i
+
+
+def rows(o: argparse.Namespace) -> None:
+    tokenizer = tokenizer_of(o.model)
+    got: list[Row] = []
+    wanted = documents(o.documents, o.split, False)
+    for one in wanted:
+        words = tokenizer(one["text"][: 20 * o.length]).input_ids[: o.length]
+        if len(words) == o.length:
+            got.append((one["kind"], words, [1] * o.length, one["source"]))
+    if o.answers:
+        got += packed(o.answers, o.length)
+    kinds = Counter(kind for kind, *_ in got)
+    if missing := {one["kind"] for one in wanted} - set(kinds):
+        raise ValueError(f"no text of {o.length} words in {', '.join(sorted(missing))}")
+    if not got:
+        raise ValueError(f"no texts in the split {o.split}")
+    counted = torch.tensor([places for _, _, places, _ in got], dtype=torch.uint8)
+    save_file({"tokens": torch.tensor([words for _, words, _, _ in got], dtype=torch.int32), "counted": counted}, o.out)
+    o.out.with_suffix(".json").write_text(json.dumps({"split": o.split, "kinds": [kind for kind, *_ in got], "from": [where for *_, where in got]}, indent=0))
+    print(f"{o.out}: {dict(kinds)} rows of {o.length} words, {int(counted.sum())} places that count")
+
+
+def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
+    p = sub.add_parser("texts", help="sets of texts to calibrate and to judge on", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    what = p.add_subparsers(dest="what", required=True)
+    f = what.add_parser("fetch", help="public texts and prompts")
+    f.add_argument("--collections", type=Path, default=HERE)
+    f.add_argument("--each", type=int, default=32, help="texts from every collection")
+    f.add_argument("--characters", type=int, default=8000, help="the shortest text that is taken")
+    f.add_argument("--most", type=int, default=3000, help="records read of every collection")
+    f.set_defaults(run=fetch)
+    a = what.add_parser("answers", help="the model's own answers to the prompts of a split")
+    r = what.add_parser("rows", help="texts and answers as rows of one length")
+    for q in (a, r):
+        common(q)
+        q.add_argument("--documents", type=Path, required=True)
+        q.add_argument("--split", required=True)
+    a.add_argument("--length", type=int, default=512, help="the longest answer in words")
+    a.set_defaults(run=answers)
+    r.add_argument("--length", type=int, default=1024)
+    r.add_argument("--answers", type=Path)
+    r.set_defaults(run=rows)
+    for q in (f, a, r):
+        q.add_argument("--out", type=Path, required=True)
+        q.add_argument("--seed", type=int, default=1229)

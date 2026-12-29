@@ -1,6 +1,6 @@
 -r requirements.txt
 torch>=2.6
-transformers>=5.9,<6
+transformers>=5.16,<6
 sentencepiece>=0.2
 protobuf>=5
 safetensors>=0.5

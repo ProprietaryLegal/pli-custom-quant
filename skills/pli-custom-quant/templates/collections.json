@@ -1,0 +1,23 @@
+[
+  {"split": "fit", "kind": "prose", "source": "common-pile/pressbooks_filtered", "licence": "openly licensed books", "field": "text",
+   "url": "https://huggingface.co/datasets/common-pile/pressbooks_filtered/resolve/1a1d3b50d77f834370f8eb4c0d174668dd1676bb/pressbooks-0000.json.gz"},
+  {"split": "fit", "kind": "law", "source": "common-pile/usgpo_filtered", "licence": "public domain", "field": "text",
+   "url": "https://huggingface.co/datasets/common-pile/usgpo_filtered/resolve/b150cc22211de4d57f1b7f570097a00e65042424/usgpo-0011.json.gz"},
+  {"split": "fit", "kind": "code", "source": "common-pile/stackv2_edu_filtered", "licence": "each file its own permissive licence", "field": "text",
+   "url": "https://huggingface.co/datasets/common-pile/stackv2_edu_filtered/resolve/c354dbe88469a1153e97c6a63ac50591849654de/stack-edu-0007.json.gz"},
+  {"split": "fit", "kind": "answers", "source": "databricks/databricks-dolly-15k", "licence": "CC BY-SA 3.0", "field": "instruction", "prompt": true,
+   "url": "https://huggingface.co/datasets/databricks/databricks-dolly-15k/resolve/bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a/databricks-dolly-15k.jsonl"},
+  {"split": "test", "kind": "prose", "source": "allenai/c4", "licence": "ODC-BY", "field": "text",
+   "url": "https://huggingface.co/datasets/allenai/c4/resolve/1588ec454efa1a09f29cd18ddd04fe05fc8653a2/en/c4-validation.00000-of-00008.json.gz"},
+  {"split": "test", "kind": "law", "source": "common-pile/caselaw_access_project_filtered", "licence": "public domain", "field": "text",
+   "url": "https://huggingface.co/datasets/common-pile/caselaw_access_project_filtered/resolve/50e1961a5ed8fdddcee64c9e66e1338de8953b63/CAP-Dolma-0000.json.gz"},
+  {"split": "test", "kind": "code", "source": "bigcode/the-stack-smol-xs", "licence": "each file its own permissive licence", "field": "content",
+   "url": ["https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/python/data.json",
+           "https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/typescript/data.json",
+           "https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/java/data.json",
+           "https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/c/data.json",
+           "https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/go/data.json",
+           "https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/rust/data.json"]},
+  {"split": "test", "kind": "answers", "source": "OpenAssistant/oasst2", "licence": "Apache-2.0", "field": "text", "prompt": true, "where": {"parent_id": null, "lang": "en"},
+   "url": "https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/179dd21fc55192153d94adb0e0ce8f69e222bf75/2023-11-05_oasst2_ready.messages.jsonl.gz"}
+]
