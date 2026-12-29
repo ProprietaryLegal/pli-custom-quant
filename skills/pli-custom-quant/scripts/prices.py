@@ -5,6 +5,9 @@ One pass forward and one back. At every counted place a word is drawn from the o
 matrix that reads x and is sent back d at the same place, `in` is the sum of |d|^2 x x', `out` the sum of |x|^2 d d', `mass` the sum of |d|^2 |x|^2. An error E then costs about
 trace(E' out E in) / (2 mass places) nats a place (YAQA, arXiv 2505.22988, sketch A after its first round).
 
+With --most NATS a place counts at most for about what it can really cost. Plain rounding of the matrix, a random error of mean square s, costs it c = s |x|^2 |d|^2 / 2 nats by
+the squares; it gets the weight 1 / (1 + c / NATS) in `in`, `out` and `mass`. A few places with a huge gradient, as before a norm of a tiny output, then do not rule a matrix.
+
 The squares go into a file a layer, one triangle of each in FP32: about 2 x (rows^2 + columns^2) bytes a matrix. prices.json holds the prices. With --device cuda:0,cuda:1 every
 card takes its share of the texts, and the squares are added up.
 """
@@ -15,7 +18,7 @@ import json
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -40,21 +43,27 @@ class Squares:
     out: Tensor  # [rows, rows], or its diagonal [rows]
     mass: float = 0.0
     reads: int = 0
+    limit: float = 0.0  # |x|^2 |d|^2 of a place that is counted half; 0: every place counts in full
+    seen: list[Tensor] = field(default_factory=list)  # |x|^2 |d|^2 of every place, before the limit
 
     @classmethod
-    def blank(cls, rows: int, columns: int, device: torch.device) -> Squares:
-        return cls(torch.zeros(columns, columns, device=device), torch.zeros((rows,) if rows > WIDEST else (rows, rows), device=device))
+    def blank(cls, rows: int, columns: int, device: torch.device, limit: float = 0.0) -> Squares:
+        return cls(torch.zeros(columns, columns, device=device), torch.zeros((rows,) if rows > WIDEST else (rows, rows), device=device), limit=limit)
 
     def add(self, x: Tensor, d: Tensor) -> None:
         """Places [n, columns] and what was sent back to them [n, rows]."""
         half, x, d = x.dtype == torch.half, x.float(), d.float()
         of_d, of_x = d.square().sum(-1, keepdim=True), x.square().sum(-1, keepdim=True)
+        self.seen.append((of_d.double() * of_x)[:, 0])
+        if self.limit:
+            weight = 1 / (1 + self.seen[-1][:, None] / self.limit)
+            of_d, of_x = (of_d * weight).float(), (of_x * weight).float()
         square(self.into, x * of_d.sqrt(), half)
         if self.out.ndim == 1:
             self.out += (d.square() * of_x).sum(0)
         else:
             square(self.out, d * of_x.sqrt(), half)
-        self.mass += float((of_d.double() * of_x).sum())
+        self.mass += float((self.seen[-1] * weight[:, 0]).sum() if self.limit else (of_d.double() * of_x).sum())
         self.reads += len(x)
 
     def summed(self, share: Share) -> None:
@@ -62,6 +71,24 @@ class Squares:
         told = torch.tensor([self.mass, self.reads], dtype=torch.double, device=self.into.device)
         share.add_up(self.into, self.out, told)
         self.mass, self.reads = float(told[0]), int(told[1])
+        if share.of > 1:
+            seen = torch.cat([torch.zeros(0, dtype=torch.double, device=self.into.device), *self.seen])
+            many = torch.zeros(share.of, dtype=torch.long, device=self.into.device)
+            many[share.number] = len(seen)
+            share.add_up(many)
+            every, start = torch.zeros(int(many.sum()), dtype=torch.double, device=self.into.device), int(many[: share.number].sum())
+            every[start : start + len(seen)] = seen
+            share.add_up(every)
+            self.seen = [every]
+
+    def loud(self) -> dict[str, float]:
+        """Shares of the mass before the limit: of the loudest place, of the loudest thousandth and hundredth of the places; and the share that the limit took."""
+        seen = torch.cat(self.seen).sort(descending=True).values if self.seen else torch.zeros(0)
+        whole = float(seen.sum())
+        if not whole:
+            return {}
+        first = {name: float(seen[: max(1, round(len(seen) * part))].sum()) / whole for name, part in (("place", 0.0), ("thousandth", 0.001), ("hundredth", 0.01))}
+        return first | {"taken": 1 - self.mass / whole if self.limit else 0.0}
 
     def with_average(self, average: Squares, borrow: float) -> Squares:
         """A rare expert's squares know too little. They are given what `borrow` reads of its layer's average expert would have added."""
@@ -131,6 +158,17 @@ def average(squares: list[Squares]) -> Squares:
     return out
 
 
+def limit_of(weight: Tensor, most: float) -> float:
+    """|x|^2 |d|^2 of the place that plain rounding of this matrix costs `most` nats: where s |x|^2 |d|^2 / 2 = most."""
+    if not most:
+        return 0.0
+    form = FORMS["nvfp4"]
+    made: Rounded = searched(weight, form=form, plain=True) if weight.shape[1] % form.group == 0 else eight(weight)
+    high = slices(weight.shape[1])
+    lost = sum(float((weight[at : at + high].float() - made.rows(at, min(at + high, len(weight))).dense()).double().square().sum()) for at in range(0, len(weight), high))
+    return 2 * most * weight.numel() / lost if lost else 0.0
+
+
 def forms_of(weight: Tensor, squares: Squares, places: int) -> dict[str, float]:
     """Nats a place that each form would cost, the four-bit ones with plain and with searched scales."""
     out = {"fp8": squares.nats(weight, eight(weight), places)}
@@ -166,6 +204,18 @@ def show(matrices: list[dict[str, Any]]) -> None:
         print(f"{name:68} {count:5.0f} {size / 1e6:15.1f} {four:12.5f} {fp8:10.6f} {four / saved * 1e9:15.4f}")
 
 
+def show_loud(matrices: list[dict[str, Any]], most: float) -> None:
+    """Of every matrix, the layers in order: how much of its mass a few places hold. Of a bank's experts the one with the loudest place."""
+    rows: dict[tuple[int, str], dict[str, float]] = {}
+    for one in matrices:
+        if one["loud"]:
+            key = (-1 if one["layer"] is None else one["layer"], one["matrix"].partition("[")[0])
+            rows[key] = max(rows.get(key, one["loud"]), one["loud"], key=lambda loud: loud["place"])
+    print(f"{'share of the mass held by':60} {'the loudest place':>18} {'0.1 % of places':>16} {'1 %':>8} {f'taken by --most {most:g}':>22}")
+    for (layer, name), loud in sorted(rows.items()):
+        print(f"{'' if layer < 0 else layer:>4} {name:55} {loud['place']:18.4f} {loud['thousandth']:16.4f} {loud['hundredth']:8.4f} {loud['taken']:22.4f}")
+
+
 def run(o: argparse.Namespace) -> None:
     if len(devices := o.device.split(",")) > 1:
         return on_all(devices)
@@ -194,7 +244,7 @@ def run(o: argparse.Namespace) -> None:
 
     # The head, and what it sends back.
     words = walk.head.weight.shape[0]
-    head = Squares.blank(words, walk.head.weight.shape[1], walk.device)
+    head = Squares.blank(words, walk.head.weight.shape[1], walk.device, limit_of(walk.head.weight, o.most))
     at_once = max(1, (1 << 26) // words)
     back = []
     for call, masks in zip(calls, counted.split(o.rows)):
@@ -212,10 +262,10 @@ def run(o: argparse.Namespace) -> None:
     head.summed(share)
     matrices: list[dict[str, Any]] = []
 
-    def price(matrix: Matrix, layer: int | None, parts: list[Part], weight: Tensor, squares: Squares, more: dict[str, float] | None = None) -> None:
+    def price(matrix: Matrix, layer: int | None, parts: list[Part], weight: Tensor, squares: Squares, loud: dict[str, float], more: dict[str, float] | None = None) -> None:
         nats = {form: value + (more or {}).get(form, 0.0) for form, value in forms_of(weight, squares, places).items()}
         matrices.append({"matrix": str(matrix), "layer": layer, "parts": [[p.name, p.start, p.stop] for p in parts], "rows": len(weight), "columns": weight.shape[1],
-                         "reads": squares.reads, "nats": nats})
+                         "reads": squares.reads, "nats": nats, "loud": loud})
 
     tied = walk.head.weight.data_ptr() == walk.table.weight.data_ptr() or bool(walk.model.config.get_text_config().tie_word_embeddings)
     head_name = next((name for name in walk.where[None] if name.endswith("lm_head.weight")), "lm_head.weight")
@@ -229,7 +279,7 @@ def run(o: argparse.Namespace) -> None:
 
         def note(matrix: Matrix, weight: Tensor) -> Squares:
             if matrix not in tapes:
-                tapes[matrix] = Squares.blank(weight.shape[0], weight.shape[1], walk.device)
+                tapes[matrix] = Squares.blank(weight.shape[0], weight.shape[1], walk.device, limit_of(weight, o.most))
             return tapes[matrix]
 
         parts = walk.parts(number)
@@ -248,6 +298,7 @@ def run(o: argparse.Namespace) -> None:
                     del tapes[matrix]
             if not first:
                 return
+            loud = {matrix: one.loud() for matrix, one in tapes.items()}
             held: dict[str, Tensor] = {}
             for bank in {matrix.parameter for matrix in tapes if matrix.expert is not None}:
                 experts = {matrix: one for matrix, one in tapes.items() if matrix.parameter == bank}
@@ -264,7 +315,7 @@ def run(o: argparse.Namespace) -> None:
                     held |= squares.packed(str(matrix))
                 weight = parameters[matrix.parameter]
                 if matrix in parts:
-                    price(matrix, number, parts[matrix], weight if matrix.expert is None else weight[matrix.expert], squares)
+                    price(matrix, number, parts[matrix], weight if matrix.expert is None else weight[matrix.expert], squares, loud.get(matrix, {}))
             silent = [str(matrix) for matrix in parts if matrix not in tapes]
         save_file(held, o.out / f"layer-{number:03}.safetensors")
         unseen = f"; no product seen with {silent}" if silent else ""
@@ -290,12 +341,13 @@ def run(o: argparse.Namespace) -> None:
     if not first:
         return
     whole = lambda name, weight: [Part(name, 0, len(weight))]
-    price(TABLE, None, whole(table_name, walk.table.weight), walk.table.weight, table, of_head if tied else None)
+    price(TABLE, None, whole(table_name, walk.table.weight), walk.table.weight, table, {}, of_head if tied else None)
     if not tied:
-        price(HEAD, None, whole(head_name, walk.head.weight), walk.head.weight, head)
+        price(HEAD, None, whole(head_name, walk.head.weight), walk.head.weight, head, head.loud())
     save_file(outside | table.packed(str(TABLE)), o.out / "outside.safetensors")
-    told = {"places": places, "borrow": o.borrow, "tied": tied, "texts": str(o.texts), "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
+    told = {"places": places, "borrow": o.borrow, "most": o.most, "tied": tied, "texts": str(o.texts), "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
     (o.out / "prices.json").write_text(json.dumps(told, indent=0))
+    show_loud(matrices, o.most)
     show(matrices)
     card = f", at most {torch.cuda.max_memory_allocated(walk.device) / 2**30:.1f} GiB of the card" if walk.device.type == "cuda" else ""
     say(f"DONE {places} places, {len(matrices)} matrices{card}")
@@ -308,6 +360,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--out", type=Path, required=True, help="a new folder for the squares")
     p.add_argument("--every", type=int, default=1, help="keep what every so many layers read; more needs less memory and a second pass forward")
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
+    p.add_argument("--most", type=float, default=0.0, help="nats that one place can cost at most, about; 0: no limit")
     p.add_argument("--first", type=int, help="only so many texts")
     p.add_argument("--seed", type=int, default=1229)
     p.set_defaults(run=run)

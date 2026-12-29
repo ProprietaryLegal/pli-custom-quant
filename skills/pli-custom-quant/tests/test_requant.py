@@ -31,7 +31,7 @@ import trials
 from checkpoint import tied_heads
 from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, nearest_code, searched, spoiled
 from make import choose, joined
-from prices import Squares, average, folded, unfolded
+from prices import Squares, average, folded, limit_of, unfolded
 from rounding import OnCard, cost, halves, in_torch, rounded
 from walk import Checkpoint, Walk
 
@@ -295,6 +295,33 @@ class Prices(unittest.TestCase):
         whole, sliced = Squares(into, mass.diag(), 2.0), Squares(into, mass, 2.0)
         with mock.patch("fourbit.AT_ONCE", 160):
             self.assertAlmostEqual(whole.nats(weight, made, 9) / sliced.nats(weight, made, 9), 1, places=5)
+
+    def test_a_loud_place_counts_for_what_it_can_cost(self) -> None:
+        """999 places with |x|^2 |d|^2 = 1 and one with 1,000. A place of 1 costs c = s / 2 nats by plain rounding. With `most` = 10 c the quiet ones keep 1 / (1 + 1/10) = 10/11 each,
+        the loud one 1,000 / (1 + 100) = 1,000/101; so its share falls from 1,000 / 1,999 to (1,000/101) / (999 x 10/11 + 1,000/101)."""
+        x, d = torch.zeros(1000, 32), torch.zeros(1000, 16)
+        x[:-1, 3], d[:-1, 5], x[-1, 7], d[-1, 9] = 2.0, 0.5, 10.0, 10**0.5
+        weight = torch.randn(16, 32)
+        s = float((weight - searched(weight, plain=True).dense()).square().mean())
+        here = torch.device("cpu")
+        limited, free, old = (Squares.blank(16, 32, here, limit_of(weight, most)) for most in (10 * s / 2, 0.0, 0.0))
+        for part in (slice(0, 400), slice(400, 1000)):
+            limited.add(x[part], d[part])
+            free.add(x[part], d[part])
+        loud, quiet = 1000 / 101, 999 * 10 / 11
+        self.assertAlmostEqual(limited.mass / (loud + quiet), 1, places=5)
+        for one, at, share in ((limited.into, (3, 7), quiet / (quiet + loud)), (limited.out, (5, 9), quiet / (quiet + loud)), (free.into, (3, 7), 999 / 1999), (free.out, (5, 9), 999 / 1999)):
+            self.assertAlmostEqual(float(one[at[0], at[0]] / one.trace()), share, places=5)
+            self.assertAlmostEqual(float(one[at[1], at[1]] / one.trace()), 1 - share, places=5)
+        self.assertAlmostEqual(limited.loud()["place"], 1000 / 1999, places=6)
+        self.assertAlmostEqual(limited.loud()["hundredth"], 1009 / 1999, places=6)
+        self.assertAlmostEqual(limited.loud()["taken"], 1 - (loud + quiet) / 1999, places=5)
+        for part in (slice(0, 400), slice(400, 1000)):  # as it was before there was a limit, to the last bit
+            some_x, some_d = x[part], d[part]
+            old.into += (some_x * some_d.square().sum(-1, keepdim=True).sqrt()).T @ (some_x * some_d.square().sum(-1, keepdim=True).sqrt())
+            old.out += (some_d * some_x.square().sum(-1, keepdim=True).sqrt()).T @ (some_d * some_x.square().sum(-1, keepdim=True).sqrt())
+        self.assertTrue(torch.equal(free.into, old.into) and torch.equal(free.out, old.out))
+        self.assertEqual(free.loud()["taken"], 0.0)
 
     def test_a_rare_expert_borrows(self) -> None:
         x, d = torch.randn(50, 32), torch.randn(50, 16)
