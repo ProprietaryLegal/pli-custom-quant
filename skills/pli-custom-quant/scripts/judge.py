@@ -5,7 +5,7 @@ first), whether both put the same word first, whether they differ where the orig
     judge original --model ORIGINAL --texts SET --out OUT                    once for each set of texts
     judge trial    --model ORIGINAL --texts SET --out OUT --quant PLAIN SPOILED     can this judge see? the original again must give 0, the spoiled quant must be farther
     judge quant    --model ORIGINAL --texts SET --out OUT --name NAME --quant FOLDER [--rule rule.json]
-    judge compare  --texts SET --out OUT FIRST SECOND                        is the second closer than the first?
+    judge compare  --texts SET --out OUT --pair FIRST SECOND                  is the second closer than the first?
 
 FOLDER is a whole checkpoint, plain or in NVFP4, MXFP4 or FP8, or what `make` wrote. Weights alone are judged: scales for activations in a checkpoint are not applied.
 Borders are those of 95 % when whole texts are drawn anew.
@@ -128,6 +128,8 @@ def run(o: argparse.Namespace) -> None:
     kinds = [*dict.fromkeys(texts.kinds), "all"]
     load: Callable[[str], Got] = lambda name: dict(np.load(folder / f"{name}.npz"))
     if o.what == "compare":
+        if not o.pair:
+            raise ValueError("judge compare needs --pair with two names judged before")
         first, second = map(load, o.pair)
         for kind in kinds:
             share, low, high = between(first, second, texts, kind)
@@ -187,12 +189,12 @@ def run(o: argparse.Namespace) -> None:
 def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p = sub.add_parser("judge", help="how far a quant's answers are from the original's", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("what", choices=("original", "trial", "quant", "compare"))
-    p.add_argument("pair", nargs="*", help="two names, for compare")
     common(p)
     next(a for a in p._actions if a.dest == "model").required = False
     p.add_argument("--texts", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--name")
     p.add_argument("--quant", type=Path, nargs="*", default=[])
+    p.add_argument("--pair", nargs=2, metavar=("FIRST", "SECOND"), help="for compare: two names judged before")
     p.add_argument("--rule", type=Path, help="limits, as templates/rule.json")
     p.set_defaults(run=run)

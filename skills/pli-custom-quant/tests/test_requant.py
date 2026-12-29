@@ -338,6 +338,8 @@ class Whole(unittest.TestCase):
             status, said = tool("judge", "quant", *judge, "--name", "spoiled-by-rule", "--quant", at / "spoiled", "--rule", rule)
             self.assertEqual((status, "FAIL" in said), (1, True))
             self.do("judge", "quant", *judge, "--name", "both", "--quant", at / "both")
+            said = self.do("judge", "compare", *judge, "--pair", "plain", "both").splitlines()
+            self.assertEqual([(line.split()[0], line.split()[-1]) for line in said], [(kind_, "closer") for kind_ in ("prose", "code", "all")])
 
             self.do("checkpoint", "--model", model, "--made", at / "both", "--out", at / "public")
             # Judged as a whole checkpoint it is the same quant, and Transformers' own model with these weights has the same scores.
