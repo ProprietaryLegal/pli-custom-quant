@@ -2,19 +2,47 @@
 
 `scripts/requant.py` turns original weights into NVFP4, MXFP4 or FP8. One layer is in memory at a time and the maker's own code runs, so dense models, fused expert banks and unusual attention all pass the same way. Install [requirements-models.txt](https://github.com/ProprietaryLegal/pli-custom-quant/blob/main/requirements-models.txt).
 
+## The commands
+
 ```sh
 R="python3 scripts/requant.py"; M="--model $MODEL --device cuda:0 --fast"     # a processor: leave out the last two
 $R texts fetch --out documents.jsonl                                          # or write your own, a line a text
-for s in fit test; do
-  $R texts answers $M --documents documents.jsonl --split $s --out answers-$s.jsonl --rows 8
-  $R texts rows --model $MODEL --documents documents.jsonl --split $s --answers answers-$s.jsonl --out $s.safetensors
-done
-$R prices $M --texts fit.safetensors --out squares
-$R make   $M --squares squares --rule both --out both                         # and plain, spoiled for the judge's trial
-$R checkpoint --model $MODEL --made both --out public
+for s in fit test; do $R texts answers $M --rows 8 --documents documents.jsonl --split $s --out answers-$s.jsonl; done
+T="texts rows --model $MODEL --documents documents.jsonl"
+$R $T --split fit  --answers answers-fit.jsonl  --out fit.safetensors --aside aside.safetensors
+$R $T --split test --answers answers-test.jsonl --out test.safetensors
+cp templates/trials.json list.json                                            # then fill it in: the next section
+$R rehearse list.json --out rehearsal                                         # minutes: what fails, how long the rest takes
+$R trials list.json                                                           # again after every change: it does only what is open
+$R checkpoint --model $MODEL --made work/quants/both --out public
 ```
 
-`fit` and `test` come from different collections; `texts` refuses a source that is in both. A model without a chat form has no `answers`. [Then judge](proof.md#try-the-judge-first).
+`fit` and `test` come from different collections; `texts` refuses a source that is in both. A model without a chat form has no `answers`. `trials` calls `prices`, `gauge`, `make` and `judge`; each also works alone.
+
+## The list
+
+`plain` and `spoiled` are always made and the judge is tried on them first. Worth a line besides:
+
+| Quant | `make` | Why |
+|---|---|---|
+| searched | `--rule searched` | Cheap, and the yardstick of [the gauge](#the-damping) |
+| both | `--rule both` | The best of all trials in the same bytes |
+| gauged | `gauged` | The setting this model asks for, if the usual one does not fit it |
+| more | `--rule both --forms nvfp4,fp8 --budget +3%` | The best buy, where the engine reads FP8 beside NVFP4 (T27) |
+| the maker's, and the best of others | `"folder"` in place of `"make"` | The bar |
+
+Write `expect` before the run: percent of KL against another quant of the list. The book sets what came out beside it. **Everything stands in `work/BOOK.md`**; `trials list.json --show` says at any time what has ended, runs, is silent, died or failed.
+
+**If a step fails,** its log is named, what does not need it goes on, and the same command takes it up again. A step without a word for five minutes is asked where it stands, and the answer is in its log.
+
+**Several cards:** `--device cuda:0,cuda:1` for `prices`, `gauge` and `make`, one process a card. **Several machines:** a folder all of them see, the same command on each with `--at NAME`, and in the list:
+
+```json
+"places": {
+  "cards": {"does": ["prices", "make"], "options": {"all": "--device cuda:0,cuda:1,cuda:2,cuda:3"}},
+  "desk":  {"does": ["judge"], "model": "/own/disk/model", "copy": "/own/disk/quants"}
+}
+```
 
 ## Price
 
@@ -27,11 +55,11 @@ Know its limits:
 - It is right for small errors. In our test on small random models it foretold the KL of a change within 15 percent on average, single matrices within a factor of two.
 - Whole quants cost more than the sum: see the last column under [Measured](#measured).
 - **It does not see an expert exchanged for another.** A changed router input can do that. The judge does see it.
-- **It cannot choose between ways of rounding.** Squares flatter the rule that was fitted to them, up to four times ([F4](findings.md#findings)). Settings are chosen by the judge.
+- **It cannot choose between ways of rounding.** Squares flatter the rule that was fitted to them, up to four times ([F4](findings.md#findings)). Those of other texts can: [the gauge](#the-damping).
 
 ## Choose
 
-`make --forms nvfp4,fp8 --budget BYTES` gives each lot of matrices one form, or keeps it, so that all weights fit and the nats are fewest. Matrices that engines join (queries, keys and values; gate and up) are one lot with one matrix scale. For several cards or time limits put the prices into [allocate.py](fit.md#choose-together).
+`make --forms nvfp4,fp8 --budget +3%`, or a number of bytes, gives each lot of matrices one form, or keeps it, so that all weights fit and the nats are fewest. Matrices that engines join (queries, keys and values; gate and up) are one lot with one matrix scale. For several cards or time limits put the prices into [allocate.py](fit.md#choose-together).
 
 ## Round
 

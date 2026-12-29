@@ -1,4 +1,6 @@
-# From text to a measured pack on the processor
+# Packs of 2 to 9 bits on a processor
+
+For NVFP4, MXFP4 or FP8 of a model of Transformers take [the run of requant.py](prices.md#the-commands). This page is `quant.py`: every width from 2 to 9 bits, a small Mixtral or your own captures, no card.
 
 The core tools use Python 3.10+, NumPy 1.24+ and SciPy 1.11+. For live Mixtral use Python 3.11 or later with the tested Transformers release. The optional path also needs PyTorch, Transformers with fused Mixtral experts, safetensors and the checkpoint’s tokenizer dependencies. Install from the repository root with `python3 -m pip install -r requirements-models.txt`. Run the rest here from `skills/pli-custom-quant`. Installed copies have the same layout. Use an isolated environment and the CPU build of PyTorch when no accelerator is needed.
 

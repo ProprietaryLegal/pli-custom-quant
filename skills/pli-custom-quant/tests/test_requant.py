@@ -4,12 +4,14 @@ Transformers' own whole model, from a published file and from changing a model a
 from __future__ import annotations
 
 import contextlib
+import http.server
 import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -688,6 +690,54 @@ class Texts(unittest.TestCase):
             self.assertEqual(of["fit"], [f"prose#{i}" for i in range(4, 12)] + [f"law#{i}" for i in range(4, 30)])
             first = load_file(at / "aside.safetensors")["tokens"][5]
             self.assertTrue("".join(map(chr, first.tolist())).startswith("law 1 word"))
+
+    def test_answers_of_a_server(self) -> None:
+        """A server that repeats the last word it was given as often as asked for: once as words, once only as text. Prompt and answer must come back in the prompts' order, with the
+        maker's temperature asked for; and what a server refuses is told in its own words."""
+        heard: list[dict[str, Any]] = []
+
+        class Server(http.server.BaseHTTPRequestHandler):
+            def reply(self, status: int, body: dict[str, Any]) -> None:
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+
+            def do_GET(self) -> None:
+                self.reply(200, {"data": [{"id": "it"}]})
+
+            def do_POST(self) -> None:
+                ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                heard.append(ask)
+                if ask["max_tokens"] > 3:
+                    return self.reply(400, {"error": "too long for me"})
+                last = [ask["prompt"][-1]] * ask["max_tokens"]
+                self.reply(200, {"choices": [{"text": "".join(map(chr, last))} | ({"token_ids": last} if last[0] == ord("a") else {})]})
+
+            def log_message(self, *_: Any) -> None:
+                pass
+
+        class ByLetter:
+            def apply_chat_template(self, said: list[dict[str, str]], **_: Any) -> list[int]:
+                return [1, *map(ord, said[0]["content"])]
+
+            def __call__(self, text: str, **_: Any) -> Any:
+                return mock.Mock(input_ids=[ord(letter) for letter in text])
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "tokenizer_of", return_value=ByLetter()):
+            at = Path(folder)
+            (at / "generation_config.json").write_text('{"temperature": 0.6, "eos_token_id": 2}')
+            (at / "documents.jsonl").write_text("".join(json.dumps({"split": "fit", "kind": "answers", "source": f"q#{i}", "text": text, "prompt": True}) + "\n" for i, text in enumerate(("za", "yb"))))
+            order = ("texts", "answers", "--model", at, "--documents", at / "documents.jsonl", "--split", "fit", "--out", at / "said.jsonl", "--server", f"http://127.0.0.1:{server.server_port}/")
+            tool(*order, "--length", 3)
+            said = [json.loads(line) for line in (at / "said.jsonl").read_text().splitlines()]
+            self.assertEqual([(one["words"], one["given"]) for one in said], [([1, *map(ord, "zaaaa")], 3), ([1, *map(ord, "ybbbb")], 3)])
+            self.assertEqual({one["temperature"] for one in heard}, {0.6})
+            with self.assertRaisesRegex(ValueError, "says 400: .*too long for me"):
+                tool(*order, "--length", 4)
+        server.shutdown()
+        server.server_close()
 
     def test_only_what_the_model_says_counts(self) -> None:
         """Three words are given and three said: the places before the fourth, fifth and sixth word count. The last word of a conversation foretells nothing."""

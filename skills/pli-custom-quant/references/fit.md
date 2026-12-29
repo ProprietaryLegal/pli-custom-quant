@@ -1,5 +1,22 @@
 # Measure use and spend the bytes
 
+## Texts for requant.py
+
+`texts fetch` brings public texts of prose, law and code and prompts, from sources whose licence allows it: 32 of each kind for each split. [The commands](prices.md#the-commands) make of them:
+
+| Set | From | What for |
+|---|---|---|
+| `fit` | its own sources, with the model's answers to its prompts | what the rounding learns from |
+| `aside` | eight texts kept out of `fit` | the choice of the damping |
+| `test` | other sources, other prompts | the judge |
+
+- **About 110 texts of 1,024 words are enough** for `fit` and for `test` alike ([F8](findings.md#findings)). More is worth it only if it is more like the work.
+- **A quarter of the places in the model's own words,** counted only where it speaks. Four times the public text alone made its own answers 6 % worse (T24).
+- **For work of one kind** write `documents.jsonl` yourself, a line a text: `{"split", "kind", "source", "text"}`, and `"prompt": true` for a question to the model. One source, one split.
+- **A model too large for one card** answers from the server that runs it: `texts answers --server`.
+
+What follows is for traces of a running system: routing, experts, packs of `quant.py`.
+
 ## Make three sets before reading any scores
 
 Write down the decisions in [the plan](../templates/plan.md). Count real tasks by kind, length, time reading and time writing. A long document should dominate only if the task calls for it. Give rare costly mistakes their own guardrail. A document cap controls storage and prevents one source from drowning out the others. Include realistic prefixes, generated continuations, structured tool output and long-context tasks when used. Preserve the deployment tokenizer, template, special markers, truncation policy and sampling mode.

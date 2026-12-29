@@ -1,39 +1,64 @@
 ---
 name: pli-custom-quant
-description: "Fit and verify a custom quantization for a model, machine and workload. Use for models that do not fit, mixture-of-experts routing and promotion, NVFP4 or MXFP4 made from the original weights, which matrices to leave alone, dense rounding, mixed bit widths, calibration, packing, existing quants of a model, or quality and speed checks. Hand kernel work to pli-volta-builder."
+description: "Make our own quant of a model, closer to the original and faster than what exists: requantize from the original weights (NVFP4, MXFP4, FP8, EXL3, 2 to 9 bits), fit it to a machine, an engine or a kind of work, prove it, publish it. Use for 'quant', 'requant', 'quantize', 'better than the maker's NVFP4', 'make it fit', which matrices to leave alone, experts and their routing, calibration texts, comparing the quants of a model, or checking their quality and speed. Hand kernel work to pli-volta-builder."
 ---
 
 # PLI Custom Quant
 
-Deliver a pack that loads, its byte budget and evidence of what changed. Lead with what fits, the speeds and the quality cost by kind of work. Call a missing check **inconclusive**. Keep measured, reported and estimated figures apart.
+From one sentence, "our own quant of this model, better and faster", to a checkpoint that loads, with figures that show what it gained and what it lost. Lead with those. Call a missing check **inconclusive**. Keep measured, reported and estimated figures apart.
 
-**Fit** asks for speed and room on one machine: start from its memory, its links and the forms its kernels read. **Good** asks for the best answers at one kind of work: start from its texts. Ask which one it is, take the steps in order and read only that column. Many builds need both: fit first, then spend what is left on good.
+## Read the order
 
-**First** read [what the trials say](references/findings.md). **Before each run** write the figure you expect. **Last** add your trials to [the record](references/trials.md) and correct every rule they contradict.
+It is short. Settle the rest yourself, write it into [the plan](templates/plan.md), say in under a hundred words what comes first, and begin.
 
-| Step | Fit: fast, on this machine | Good: right, at this work |
+| Said | Means |
+|---|---|
+| "our own", "better" | Closer to the original than the best quant there is, the maker's included, in no more bytes: by one judge, on public texts **and** on the model's own answers, borders clear of zero. |
+| "faster" | Fewer bytes, or a form the kernels read faster, timed on the engine. Rounding alone changes no speed. |
+| "for our engine" | A form its loader reads today. Any other is [priced](references/formats.md) before someone writes a reader. |
+| "make it fit" | [Budget](references/machine.md) first, the longest chats and the drafter reserved. |
+| "good at my work" | [Texts](references/fit.md) of that work. They stay on the owner's machine. |
+| "publish it" | If it is better. If not, say so, and what you would try next. |
+
+Ask only before you spend money, stop programs of others, or publish what nobody ordered to publish.
+
+## The run
+
+`R="python3 scripts/requant.py"`; each word says what it does with `--help`. [All commands in one piece](references/prices.md#the-commands).
+
+| | Do | With |
 |---|---|---|
-| 1. Others | [What have others made of it?](references/others.md) Take the forms and speeds. | The same page. Take their closeness, by one judge. |
-| 2. Start | [Inventory and budget](references/machine.md), chats and drafter reserved, [shared memory](references/machine.md#memory-that-is-not-a-cards-own) and tables included. Time the kernels with `bench`. | [Texts](references/fit.md) by kind and share, whole sources split. The model's own answers in chat form belong in them. |
-| 3. Price | [Nats a matrix, in every form its kernels read](references/prices.md), beside bytes and time. | The same prices from your own texts. They say what to leave alone. |
-| 4. Choose | `make --budget` for one memory, [allocate.py](references/fit.md#choose-together) for several cards and times. | More bits for the dearest, 3 % more bytes first ([F5](references/findings.md#findings)), until step 6 is met. |
-| 5. Round | [Search the scales, pass errors on](references/prices.md#round). [Other forms](references/formats.md): EXL3, GGUF, 2 to 9 bits. | The same, both sides of the matrix. |
-| 6. Prove | Load it, fill every chat, time the server. Then closeness on public texts. | [Rule first](references/proof.md), a judge that has been tried, fresh texts by kind, then blind answers. |
-| 7. Release | [Card](templates/model-card.md), licences, a rehearsal as a new user. | The same. |
+| 1 | **Look.** What others have made of the model and whether they retrained it. What the engine reads. Which cards, memory and disk are free. | [`others`](references/others.md), [machine](references/machine.md) |
+| 2 | **Fetch** the original to the machine's own disk, in the background. **Meanwhile the first list on a small model:** it tries every tool on this machine, and questions about rules are answered there, two minutes a trial. | [trials.json](templates/trials.json) |
+| 3 | **Texts:** one set to learn from, one from other sources to judge by, the model's own answers in both. | [`texts`](references/fit.md#texts-for-requantpy) |
+| 4 | **List** the quants worth making and the best of others, each with the change you expect. | [the list](references/prices.md#the-list) |
+| 5 | **Rehearse:** the first layers go through every step. It names what fails, and foretells time, memory and disk. | `rehearse` |
+| 6 | **Run the list:** prices, damping, rounding, judge, one after another, on one machine or several. | `trials` |
+| 7 | **Decide** by the judge, never by a forecast. | [What decides](references/proof.md#what-decides) |
+| 8 | **Deliver:** write it as others can load it, load it in the engine, time it there. | `checkpoint` |
+| 9 | **Publish** with its [card](templates/model-card.md), then start it from the card alone, as a stranger would. | |
+| 10 | **Learn:** what is new goes into [the record](references/trials.md), and rules it contradicts are changed. | |
 
-| Choice | What we do | Rests on ([how surely](references/findings.md)) |
+## What settles a choice
+
+[What the trials say](references/findings.md), and how surely. Read it before step 4.
+
+| Choice | What we do | Rests on |
 |---|---|---|
-| Bits, where | More for the dearest matrices, by your own prices | [RCO](references/research.md#bits-where-they-pay-rco), [T27, T15](references/trials.md) |
+| Bits, where | More for the dearest matrices, by your own prices: 3 % more bytes first | [RCO](references/research.md#bits-where-they-pay-rco), [T27, T15](references/trials.md) |
 | Scale | Searched by what the column reads | [H-Scale](references/research.md#scales-by-what-the-column-reads-h-scale), T10, T11 |
 | Rounding | Errors passed on | [GPTQ](references/research.md#errors-passed-on-gptq), T10, T23 |
-| One side or both | Both, rows damped by 1 | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28 |
+| One side or both | Both, rows damped by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T33 |
 | Norms | Left alone; tuning them is open | [Norm Tweaking](references/research.md#norms), T17 |
 | Rare experts | Borrow from a layer that is well known | [FEED](references/research.md#rare-experts-feed) goes another way, T22 |
 | Drafter | Trained on the original, tested on the quant | [Speculators](references/research.md#drafters), no trial of ours |
 | Judging | Tried first; KL, first word and loss; own answers | [Nikolić](references/research.md#the-judge), T13, T14, T20 |
 
-**Stop** when a reserve is negative, a form has no working reader, a text's rights are unknown, the judge does not see a spoiled quant, or a rule fails. [What to do then](references/lessons.md).
+**Stop** when a reserve is negative, a form has no working reader, a text's rights are unknown, or the judge does not see a spoiled quant. [What to do then](references/lessons.md).
 
-**Tools.** `scripts/requant.py` works on any causal model of Transformers, one layer in memory at a time: `others`, `texts`, `prices`, `make`, `judge`, `checkpoint`. `scripts/quant.py` builds a [portable CPU pack](references/run.md) of 2 to 9 bits, live or from [layer captures](references/formats.md). `scripts/machine.py` measures and budgets. Kernels: [pli-volta-builder](https://github.com/ProprietaryLegal/pli-volta-builder), phase 7.
+## Other work
 
-**Before you begin** fill [the plan](templates/plan.md) outside the repository: model revision, devices, context, chats, the rule. The owner decides on hardware, interruptions, money and publication. Prompts, routes, rows and prices from private texts stay local. One writer for each output; [prompts for helpers](templates/briefs.md); [one whole build](references/eight-card.md).
+- **Several cards of unlike room, or time limits:** [allocate.py](references/fit.md#choose-together).
+- **EXL3, GGUF, 2 to 9 bits:** [other forms](references/formats.md), [packs without a card](references/run.md).
+- **Kernels:** [pli-volta-builder](https://github.com/ProprietaryLegal/pli-volta-builder), phase 7.
+- **Helpers:** [prompts](templates/briefs.md), one writer for each output. [One whole build](references/eight-card.md).

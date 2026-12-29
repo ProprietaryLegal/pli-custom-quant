@@ -2,7 +2,8 @@
 """Sets of texts in words of a model.
 
     texts fetch    --out documents.jsonl                                   public texts and prompts from the collections of templates/collections.json
-    texts answers  --model M --documents documents.jsonl --split S --out answers.jsonl      the model's own answers to the prompts of a split, in its chat form
+    texts answers  --model M --documents documents.jsonl --split S --out answers.jsonl      the model's own answers to the prompts of a split, in its chat form.
+                   A model too large for one card answers from the server that runs it: --server http://localhost:8000 (vLLM, SGLang, llama.cpp), --rows questions at once
     texts rows     --model M --documents documents.jsonl --split S --out S.safetensors [--answers answers.jsonl] [--aside aside.safetensors]
 
 `fit` is what a quant is calibrated on, `test` what it is judged on: from different collections, always. --aside keeps eight texts out of `fit`, every kind in turn: by them
@@ -11,7 +12,7 @@
 
 A row is the beginning of one text; texts that are too short are left out, and a kind without a single row is an error. Answers of a kind fill rows one after another. The
 file holds `tokens` [rows, length] and `counted`: 1 at the places whose next word is judged or learnt from. In a text that is every place, in a conversation only where
-the model speaks. Another server's answers will do as well: a line each, {"kind", "words": [...], "given": how many of them were the prompt}.
+the model speaks.
 """
 from __future__ import annotations
 
@@ -19,9 +20,11 @@ import argparse
 import gzip
 import json
 import random
+import urllib.error
 import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -77,16 +80,51 @@ def tokenizer_of(folder: Path) -> Any:
     return AutoTokenizer.from_pretrained(folder, local_files_only=True, trust_remote_code=False)
 
 
+def in_chat(tokenizer: Any, text: str) -> list[int]:
+    words: list[int] = tokenizer.apply_chat_template([{"role": "user", "content": text}], add_generation_prompt=True, tokenize=True, return_dict=False)
+    return words
+
+
+def served(o: argparse.Namespace, asked: list[dict[str, Any]]) -> None:
+    """By OpenAI's /v1/completions, the prompt in words of the model. The words of the answer are the server's own where it tells them, else its text taken apart again."""
+    def ask(path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        request = urllib.request.Request(o.server.rstrip("/") + path, json.dumps(body).encode() if body else None, {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=1800) as answer:
+                got: dict[str, Any] = json.loads(answer.read())
+        except urllib.error.HTTPError as e:
+            raise ValueError(f"{request.full_url} says {e.code}: {e.read().decode(errors='replace')[:1000]}") from e
+        return got
+
+    tokenizer, settings = tokenizer_of(o.model), o.model / "generation_config.json"
+    drawn = {key: value for key, value in (json.loads(settings.read_text()) if settings.exists() else {}).items() if key in ("temperature", "top_p", "top_k")}
+    name = ask("/v1/models")["data"][0]["id"]
+
+    def answer(one: dict[str, Any]) -> dict[str, Any]:
+        given = in_chat(tokenizer, one["text"])
+        said = ask("/v1/completions", {"model": name, "prompt": given, "max_tokens": o.length, "seed": o.seed, "return_token_ids": True, "skip_special_tokens": False, **drawn})["choices"][0]
+        return {"kind": one["kind"], "source": one["source"], "given": len(given), "words": given + (said.get("token_ids") or tokenizer(said["text"], add_special_tokens=False).input_ids)}
+
+    count = 0
+    with ThreadPoolExecutor(o.rows) as pool, o.out.open("w") as file:
+        for i, line in enumerate(pool.map(answer, asked), 1):
+            file.write(json.dumps(line) + "\n")
+            count += len(line["words"]) - line["given"]
+            print(f"{i} of {len(asked)} prompts, {count} words said", flush=True)
+
+
 @torch.inference_mode()
 def answers(o: argparse.Namespace) -> None:
-    """Drawn with the maker's own settings. The model must fit the device whole; for a larger one take the answers of the server that runs it."""
+    """Drawn with the maker's own settings. Without a server the model must fit the device whole."""
     from transformers import AutoModelForCausalLM
 
-    tokenizer = tokenizer_of(o.model)
-    model = AutoModelForCausalLM.from_pretrained(o.model, dtype=torch.float16 if o.fast else torch.float32, local_files_only=True, trust_remote_code=False).to(o.device).eval()
     asked = documents(o.documents, o.split, True)
     if not asked:
         raise ValueError(f"no prompts in the split {o.split}")
+    if o.server:
+        return served(o, asked)
+    tokenizer = tokenizer_of(o.model)
+    model = AutoModelForCausalLM.from_pretrained(o.model, dtype=torch.float16 if o.fast else torch.float32, local_files_only=True, trust_remote_code=False).to(o.device).eval()
     torch.manual_seed(o.seed)
     pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     ends = model.generation_config.eos_token_id
@@ -95,7 +133,7 @@ def answers(o: argparse.Namespace) -> None:
     with o.out.open("w") as file:
         for start in range(0, len(asked), o.rows):
             some = asked[start : start + o.rows]
-            words = [tokenizer.apply_chat_template([{"role": "user", "content": one["text"]}], add_generation_prompt=True, tokenize=True, return_dict=False) for one in some]
+            words = [in_chat(tokenizer, one["text"]) for one in some]
             wide = max(map(len, words))
             given = torch.tensor([[pad] * (wide - len(w)) + w for w in words], device=o.device)
             seen = torch.tensor([[0] * (wide - len(w)) + [1] * len(w) for w in words], device=o.device)
@@ -177,6 +215,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
         q.add_argument("--documents", type=Path, required=True)
         q.add_argument("--split", required=True)
     a.add_argument("--length", type=int, default=512, help="the longest answer in words")
+    a.add_argument("--server", help="the address of a server that runs the model, for one too large for a card")
     a.set_defaults(run=answers)
     r.add_argument("--length", type=int, default=1024)
     r.add_argument("--answers", type=Path)
