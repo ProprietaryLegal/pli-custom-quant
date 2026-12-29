@@ -293,6 +293,7 @@ class Walk:
         self.dyed: dict[tuple[str, ...], dict[Matrix, list[Part]]] = {}
         self.put(self.where[None], None)
         self.model.tie_weights()
+        self.model.requires_grad_(False)  # the loader makes new parameters
         self.head = self.model.get_output_embeddings()
         if fast:
             self.head.weight = nn.Parameter(self.head.weight.half(), requires_grad=False)
