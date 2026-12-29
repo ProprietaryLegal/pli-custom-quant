@@ -1,10 +1,13 @@
 # Price, round and judge any Transformers model
 
-`scripts/requant.py` turns original weights into NVFP4, MXFP4 or FP8. One layer is in memory at a time and the maker's own code runs, so dense models, fused expert banks and unusual attention all pass the same way. Install [requirements-models.txt](https://github.com/ProprietaryLegal/pli-custom-quant/blob/main/requirements-models.txt).
+`scripts/requant.py` turns original weights into NVFP4, MXFP4, FP8 or INT8. One layer is in memory at a time and the maker's own code runs, so dense models, fused expert banks and unusual attention all pass the same way. Install [requirements-models.txt](https://github.com/ProprietaryLegal/pli-custom-quant/blob/main/requirements-models.txt).
 
 ## The commands
 
+Save them as a script: with `set -e` no step starts without the one before it.
+
 ```sh
+set -e
 HF_HUB_DISABLE_XET=1 hf download ORG/MODEL --local-dir $MODEL                 # to the machine's own disk, in the background; look after a minute whether it grows
 nvcc -O3 -std=c++17 --shared -Xcompiler -fPIC -arch=all-major scripts/rounding.cu -o rounding.so     # once: rounding on a card many times faster
 
@@ -17,10 +20,12 @@ $R $T --split test --answers answers-test.jsonl --out test.safetensors
 cp templates/trials.json list.json                                            # then fill it in: the next section; "make": "--program rounding.so"
 $R rehearse list.json --out rehearsal                                         # minutes: what fails, how long the rest takes
 $R trials list.json                                                           # again after every change: it does only what is open
-$R checkpoint --model $MODEL --made work/quants/both --out public
+$R checkpoint --model $MODEL --made work/quants/ours --out public              # which form: see Publish
+$R engine loss  --texts test.safetensors --judged work/judged ours=http://localhost:8001       # does the engine read what was judged?
+$R engine speed --texts test.safetensors theirs=http://localhost:8002 ours=http://localhost:8001
 ```
 
-`fit` and `test` come from different collections; `texts` refuses a source that is in both. A model without a chat form has no `answers`. `trials` calls `prices`, `gauge`, `make` and `judge`; each also works alone.
+`fit` and `test` come from different collections; `texts` refuses a source that is in both. A model without a chat form has no `answers`. `trials` calls `prices`, `gauge`, `make` and `judge`; each also works alone. **For a model under 2 GB leave out `rehearse`:** the list itself takes minutes.
 
 ## The list
 
@@ -30,10 +35,15 @@ $R checkpoint --model $MODEL --made work/quants/both --out public
 |---|---|---|
 | searched | `--rule searched` | Cheap, and the yardstick of [the gauge](#the-damping) |
 | ours | `gauged` | Both sides, with the damping this model asks for: the best of all trials in the same bytes |
-| more | `gauged --forms nvfp4,fp8 --budget +3%` | The best buy, where the engine reads FP8 beside NVFP4 (T27, T36) |
-| theirs | `"folder"` in place of `"make"` | The maker's quant and the best of others: the bar |
+| head | `gauged --head int8` | Faster: [the head](#the-head) is read whole for every word |
+| more | `gauged --head int8 --forms nvfp4,int8 --budget +3%` | The best buy for closeness (T27, T36) |
+| theirs | `"folder"` in place of `"make"` | The maker's quant, and the one of others that [is not plain](others.md): the bar |
+
+INT8 and FP8 take the same room. [The engine and the card](#publish) say which it is.
 
 Write `expect` before the run: percent of KL against another quant of the list. The book sets what came out beside it. **Everything stands in `work/BOOK.md`**; `trials list.json --show` says at any time what has ended, runs, is silent, died or failed.
+
+The gauge runs once; `work/gauge.json` keeps its answer for every `gauged` quant. One list a card: a second beside it, or the rehearsal, and both may run out of memory.
 
 **If a step fails,** its log is named, what does not need it goes on, and the same command takes it up again. A step without a word for five minutes is asked where it stands, and the answer is in its log.
 
@@ -52,6 +62,18 @@ At every place a word is drawn from the original's own chances, and what it send
 
 `prices` prints the kinds of matrices, dearest first, by nats for each GB that four bits save. **Leave alone** the top of that list, as far as the budget allows. Routers, head and table of words are kept by default.
 
+Its last column says how many GB of each kind are **read for one word**. That bounds the speed of one chat; `make` prints the sum. An expert is read as seldom as it is chosen, the table of words never whole.
+
+### The head
+
+It is read whole for every word, and most published quants leave it in 16 bits. MEASURED, Qwen3-0.6B, both sides, RTX 3090: with the head in INT8 HEADSPEED at HEADKL ([T39](trials.md)). Where experts hold most of the model it weighs more: in Qwen4-35B-A3B it is 1.0 GB, the experts a word asks for 0.57 GB in NVFP4 (ESTIMATE, 248,320 × 2,048 × 2 bytes against 8 × 40 × 3 × 512 × 2,048 × 0.5625). Try it in every list: `--head int8`, or `fp8`, `nvfp4`.
+
+Many small models have no head of their own: the table of words serves as one. Give it one first, and take that copy as the original from then on, for pricing, rounding and judging:
+
+```sh
+$R untie --model $MODEL --out untied
+```
+
 Know its limits:
 
 - It is right for small errors. In our test on small random models it foretold the KL of a change within 15 percent on average, single matrices within a factor of two.
@@ -61,7 +83,7 @@ Know its limits:
 
 ## Choose
 
-`make --forms nvfp4,fp8 --budget +3%`, or a number of bytes, gives each lot of matrices one form, or keeps it, so that all weights fit and the nats are fewest. Matrices that engines join (queries, keys and values; gate and up) are one lot with one matrix scale. For several cards or time limits put the prices into [allocate.py](fit.md#choose-together).
+`make --forms nvfp4,int8 --budget +3%`, or a number of bytes, gives each lot of matrices one form, or keeps it, so that all weights fit and the nats are fewest. Matrices that engines join (queries, keys and values; gate and up) are one lot with one matrix scale. For several cards or time limits put the prices into [allocate.py](fit.md#choose-together).
 
 ## Round
 
@@ -69,7 +91,7 @@ A form with a scale for every small block leaves two choices: the scale, and whe
 
 | `--rule` | What it does |
 |---|---|
-| `plain` | The largest weight of a block sets its scale. Most published quants. |
+| `plain` | The largest weight of a block sets its scale. Most published quants ([T38](trials.md)). |
 | `searched` | Every scale that can win is tried; errors weigh by what the column reads. |
 | `one` | Searched, and each error is made good by the columns still to come (GPTQ). |
 | `both` | The same, and by the rows still to come, weighed by what the answers feel (YAQA). |
@@ -116,7 +138,7 @@ The original against itself gave 0 on both, and the judge saw the spoiled quant:
 - **The damping was chosen on the Qwen3 texts above.** On others that had no part in it, 32 learnt from and 32 judged, one side gave 0.054 and both sides 0.048 (0.043 to 0.053) (T28).
 - **More text helps the second side.** With 407,000 places both sides came to 0.058 on Qwen3-0.6B; one side stayed at 0.066 (T24).
 - **MXFP4** on the same model: plain 0.235, both sides 0.122 (T26).
-- **Two published NVFP4 quants** of Qwen3-0.6B, weights alone by this judge: 0.158 and 0.156. That is the plain rule (T23).
+- **Two published NVFP4 quants** of Qwen3-0.6B, weights alone by this judge: 0.158 and 0.156. That is the plain rule (T23), as in six of seven (T38).
 - **A budget of 0.900 GB** instead of 0.870 put 24 of 196 matrices in FP8 and gave 0.045 (0.040 to 0.050): a quarter less KL for 3 % more bytes (T27).
 
 ## Rare experts
@@ -137,13 +159,14 @@ So it helps where the layer is well known and the expert is not. It does not rep
 
 ## Publish
 
-`checkpoint` writes the original with its matrices exchanged, in NVIDIA Model Optimizer's form: `weight` with two codes a byte, `weight_scale` in E4M3, `weight_scale_2`, and in `config.json` a declaration that weights are rounded and activations are not. Every tensor is read back. `--like PUBLISHED_QUANT` holds names, types and shapes against a quant of the same model that is known to load.
+`checkpoint` writes the original with its matrices exchanged, and in `config.json` a declaration that weights are rounded and activations are not. Every tensor is read back. `--like PUBLISHED_QUANT` holds names, types and shapes against a quant of the same model that is known to load. A head that is only a copy of the table of words is left out, as published quants do.
 
-A head that is only a copy of the table of words is left out, as published quants do.
+| `--as` | Holds | Loaded so far (MEASURED, RTX 3090, vLLM 0.21) |
+|---|---|---|
+| `modelopt`, NVIDIA's | NVFP4, FP8 | NVFP4 yes: loss 2.180, by our judge 2.179. NVFP4 beside FP8 no: the card has no FP8 of its own |
+| `compressed-tensors`, llm-compressor's | NVFP4, INT8 | NVFP4 beside INT8 and an INT8 head yes: loss 2.1998, by our judge 2.1996 |
 
-MEASURED, Qwen3-0.6B rounded by one side: no difference from [a published NVFP4](https://huggingface.co/NVFP4/Qwen3-0.6B-FP4). vLLM 0.21 loaded it on an RTX 3090, answered, and gave a loss of 2.180 on the judge's texts where our judge says 2.179; the original has 2.129 in both.
-
-- **NVFP4 with FP8** is declared layer by layer. vLLM 0.36 reads that by its source, FP8 for dense layers only. We have not tried it. vLLM 0.21 refuses it on an RTX 3090.
+- **FP8 needs a card that has it,** from compute capability 8.9 up. vLLM 0.36 reads it beside NVFP4 by its source, for dense layers only; we have not tried it.
 - **MXFP4** is refused: we know no engine that reads a declaration of it with activations in full.
 
 ## Time and room

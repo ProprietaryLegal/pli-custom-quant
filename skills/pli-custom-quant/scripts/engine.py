@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What a running server makes of a quant: does it read the file as it was meant, and how fast is it? By OpenAI's /v1/completions as vLLM serves it, each server as
-NAME=http://HOST:PORT.
+"""What a running server makes of a quant: does it read the file as it was meant, are its answers still right, and how fast is it? By OpenAI's interface as vLLM serves it, each
+server as NAME=http://HOST:PORT.
 
     engine loss  --texts test.safetensors --judged WORK/judged ours=http://localhost:8001
                  the loss on the real next word at the judge's own places, beside what the judge found for the quant of that name
-    engine speed --texts test.safetensors theirs=http://localhost:8001 ours=http://localhost:8002
+    engine sums  --questions sums.jsonl original=http://localhost:8003 ours=http://localhost:8001
+                 school sums with one right answer, every server the same ones, each word the likeliest; which were right here and wrong with the first named. A line each,
+                 {"question", "answer"}, the number at its end: https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl (MIT)
+    engine speed --texts test.safetensors theirs=http://localhost:8002 ours=http://localhost:8001
                  the servers in turn, lap by lap, so that what others do on the card falls on all alike. The first named is the yardstick
 
 Servers side by side on one card: each gets the same room for its chats (vLLM: --kv-cache-memory-bytes, with a small --gpu-memory-utilization beside it) and no cache of
@@ -14,6 +17,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import re
 import time
 import urllib.error
 import urllib.request
@@ -90,6 +95,42 @@ def loss(o: argparse.Namespace) -> None:
             print(f"{server.name}: loss {np.nanmean(judged):.4f} by the judge, {np.nanmean(got) - np.nanmean(judged):+.4f} by the engine; of single texts at most {off[np.abs(off).argmax()]:+.4f}")
 
 
+def number(text: str) -> float | None:
+    """The last number in a text."""
+    found = re.findall(r"-?\d[\d,]*(?:\.\d+)?", text)
+    return float(found[-1].replace(",", "")) if found else None
+
+
+def by_chance(one: int, other: int) -> float:
+    """How often a fair coin parts `one` + `other` throws at least so unevenly."""
+    n = one + other
+    return min(1.0, 2 * sum(math.comb(n, k) for k in range(min(one, other) + 1)) / 2**n)
+
+
+def sums(o: argparse.Namespace) -> None:
+    asked = [json.loads(line) for line in o.questions.read_text().splitlines()[: o.first]]
+    want = [number(one["answer"]) for one in asked]
+    first: list[bool] = []
+    for server in map(Server.at, o.servers):
+        def said(one: dict[str, str]) -> dict[str, Any]:
+            words = [{"role": "user", "content": one["question"] + "\nReason step by step. End with: The answer is NUMBER."}]
+            body = {"model": server.model, "messages": words, "max_tokens": o.length, "temperature": 0, "chat_template_kwargs": {"enable_thinking": False}}
+            got: dict[str, Any] = ask(server.url, "/v1/chat/completions", body)["choices"][0]
+            return got
+
+        with ThreadPoolExecutor(o.chats) as pool:
+            answers = list(pool.map(said, asked))
+        right = [number(one["message"]["content"] or "") == is_ for one, is_ in zip(answers, want)]
+        cut = sum(one["finish_reason"] == "length" for one in answers)
+        beside = ""
+        if first:
+            won, lost = (sum(a and not b for a, b in zip(*pair)) for pair in ((right, first), (first, right)))
+            p = by_chance(won, lost)
+            beside = f"; {won} right that the first had wrong, {lost} the other way: " + ("no difference seen" if p > 0.05 else "a difference") + f" (by chance {100 * p:.0f} times in 100)"
+        first = first or right
+        print(f"{server.name}: {sum(right)} of {len(asked)} right, {cut} cut off{beside}", flush=True)
+
+
 @dataclass(frozen=True)
 class Work:
     chats: int
@@ -132,11 +173,12 @@ def speed(o: argparse.Namespace) -> None:
 
 
 def add(sub: Any) -> None:
-    p = sub.add_parser("engine", help="what a running server makes of a quant: its loss at the judge's places, its speed", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = sub.add_parser("engine", help="what a running server makes of a quant: loss, right answers, speed", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     what = p.add_subparsers(dest="what", required=True)
-    a, b = what.add_parser("loss"), what.add_parser("speed")
-    for one in (a, b):
+    a, b, c = what.add_parser("loss"), what.add_parser("speed"), what.add_parser("sums")
+    for one in (a, b, c):
         one.add_argument("servers", nargs="+", metavar="NAME=URL")
+    for one in (a, b):
         one.add_argument("--texts", type=Path, required=True, help="the set the judge has used")
     a.add_argument("--judged", type=Path, help="the folder `judged` of trials")
     a.add_argument("--chats", type=int, default=4, help="texts at once")
@@ -145,3 +187,8 @@ def add(sub: Any) -> None:
     b.add_argument("--read", type=int, default=3000, help="words of the long text")
     b.add_argument("--out", type=Path, help="every lap, in a file")
     b.set_defaults(run=speed)
+    c.add_argument("--questions", type=Path, required=True)
+    c.add_argument("--first", type=int, default=400, help="how many of them")
+    c.add_argument("--length", type=int, default=512, help="the longest answer in words")
+    c.add_argument("--chats", type=int, default=16, help="questions at once")
+    c.set_defaults(run=sums)

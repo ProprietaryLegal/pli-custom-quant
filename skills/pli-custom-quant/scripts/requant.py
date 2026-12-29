@@ -11,7 +11,7 @@
     judge       how far a quant's answers are from the original's, and whether the judge can see
     trials      a list of quants made, judged and compared one after another, with what was expected of each
     checkpoint  original and rounded matrices as one model that others can load
-    engine      what a running server makes of a quant: its loss at the judge's places, its speed beside another's
+    engine      what a running server makes of a quant: its loss at the judge's places, sums still right, its speed beside another's
     untie       a copy of a model whose head is its table of words, with a head of its own
 
 A run that stands still says where: kill -USR1 PROCESS writes it into the run's own output.

@@ -911,6 +911,10 @@ class Engine(InAFolder):
 
                 def do_POST(self) -> None:
                     asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                    if "messages" in asked:
+                        question = int(asked["messages"][0]["content"].split()[0])
+                        words = f"{question} and 1 make {question + 1:,}.00 in all." if question % (2 if wait > 0.003 else 10) else "I cannot"
+                        return self.answer(json.dumps({"choices": [{"message": {"content": words}, "finish_reason": "stop" if question else "length"}]}))
                     if not asked.get("stream"):
                         return self.answer(json.dumps({"choices": [{"prompt_logprobs": [None, *({str(w): {"logprob": -w / 10}} for w in asked["prompt"][1:])]}]}))
                     self.answer()
@@ -946,6 +950,10 @@ class Engine(InAFolder):
         laps = json.loads((self.at / "laps.json").read_text())
         self.assertEqual(list(laps), ["1 chat, 256 words each", "16 chats, 128 words each", "200 words read"])
         self.assertAlmostEqual(laps["1 chat, 256 words each"]["fast"][0] / laps["1 chat, 256 words each"]["slow"][0], 2, delta=0.5)
+        # Twenty sums, 0 + 1 to 19,000 + 1. The fast one fails at every tenth, the slow one at every second: eight that only one can, which a coin parts so 2 times in 256.
+        (self.at / "sums.jsonl").write_text("".join(json.dumps({"question": f"{i if i < 19 else 19001} and 1?", "answer": f"Add 1.\n#### {i + 1 if i < 19 else '19,002'}"}) + "\n" for i in range(20)))
+        said = self.do("engine", "sums", "--questions", self.at / "sums.jsonl", fast, slow).splitlines()
+        self.assertEqual(said, ["fast: 18 of 20 right, 1 cut off", "slow: 10 of 20 right, 1 cut off; 0 right that the first had wrong, 8 the other way: a difference (by chance 1 times in 100)"])
         # Two chats of five words: eight after the first ones, between second 1.0 and 3.5. A hundred words read before the first came after two seconds.
         times = mock.Mock(write=mock.Mock(side_effect=[(0.0, 1.0, 3.0), (0.5, 1.5, 3.5), (0.0, 2.0, 2.0)]))
         self.assertAlmostEqual(engine.Work(2, 10, 5).lap(times, lambda chat: []), 3.2)
