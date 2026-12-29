@@ -5,7 +5,7 @@
    "url": "https://huggingface.co/datasets/common-pile/usgpo_filtered/resolve/b150cc22211de4d57f1b7f570097a00e65042424/usgpo-0011.json.gz"},
   {"split": "fit", "kind": "code", "source": "common-pile/stackv2_edu_filtered", "licence": "each file its own permissive licence", "field": "text",
    "url": "https://huggingface.co/datasets/common-pile/stackv2_edu_filtered/resolve/c354dbe88469a1153e97c6a63ac50591849654de/stack-edu-0007.json.gz"},
-  {"split": "fit", "kind": "answers", "source": "databricks/databricks-dolly-15k", "licence": "CC BY-SA 3.0", "field": "instruction", "prompt": true,
+  {"split": "fit", "kind": "answers", "source": "databricks/databricks-dolly-15k", "licence": "CC BY-SA 3.0", "field": "instruction", "prompt": true, "times": 3,
    "url": "https://huggingface.co/datasets/databricks/databricks-dolly-15k/resolve/bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a/databricks-dolly-15k.jsonl"},
   {"split": "test", "kind": "prose", "source": "allenai/c4", "licence": "ODC-BY", "field": "text",
    "url": "https://huggingface.co/datasets/allenai/c4/resolve/1588ec454efa1a09f29cd18ddd04fe05fc8653a2/en/c4-validation.00000-of-00008.json.gz"},

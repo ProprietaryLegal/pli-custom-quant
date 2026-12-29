@@ -57,10 +57,11 @@ def fetch(o: argparse.Namespace) -> None:
         pool = [(i, one[place["field"]]) for i, one in enumerate(lines(place["url"] if isinstance(place["url"], list) else [place["url"]], o.most))
                 if all(one[key] == value for key, value in place.get("where", {}).items()) and fits(one[place["field"]])]
         random.Random(o.seed).shuffle(pool)
-        if len(pool) < o.each:
-            raise ValueError(f"{place['source']}: {len(pool)} texts that fit among the first {o.most}, {o.each} are wanted")
-        out += [{"split": place["split"], "kind": place["kind"], "source": f"{place['source']}#{i}", "text": text, "prompt": prompt} for i, text in pool[: o.each]]
-        print(f"{place['split']:5} {place['kind']:8} {o.each} of {len(pool)} from {place['source']} ({place['licence']})")
+        wanted = o.each * place.get("times", 1)
+        if len(pool) < wanted:
+            raise ValueError(f"{place['source']}: {len(pool)} texts that fit among the first {o.most}, {wanted} are wanted")
+        out += [{"split": place["split"], "kind": place["kind"], "source": f"{place['source']}#{i}", "text": text, "prompt": prompt} for i, text in pool[:wanted]]
+        print(f"{place['split']:5} {place['kind']:8} {wanted} of {len(pool)} from {place['source']} ({place['licence']})")
     o.out.write_text("".join(json.dumps(one, ensure_ascii=False) + "\n" for one in out), encoding="utf-8")
 
 
@@ -196,7 +197,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     what = p.add_subparsers(dest="what", required=True)
     f = what.add_parser("fetch", help="public texts and prompts")
     f.add_argument("--collections", type=Path, default=HERE)
-    f.add_argument("--each", type=int, default=32, help="texts from every collection")
+    f.add_argument("--each", type=int, default=32, help="texts from every collection; of the prompts to learn from three times as many, for the model's answers to be a quarter of all")
     f.add_argument("--characters", type=int, default=8000, help="the shortest text that is taken")
     f.add_argument("--most", type=int, default=3000, help="records read of every collection")
     f.set_defaults(run=fetch)
