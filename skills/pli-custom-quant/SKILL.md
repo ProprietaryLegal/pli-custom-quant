@@ -31,7 +31,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | | Do | With |
 |---|---|---|
 | 1 | **Look.** What others have made of the model and whether they retrained it. What the engine reads. Which cards, memory and disk are free. | [`others`](references/others.md), [machine](references/machine.md) |
-| 2 | **Fetch** the original to the machine's own disk, in the background. **Meanwhile the first list on a small model:** it tries every tool on this machine, and questions about rules are answered there, two minutes a trial. | [trials.json](templates/trials.json) |
+| 2 | **Fetch** the original to the machine's own disk, in the background. **Meanwhile the first list on a small model:** it tries every tool on this machine, and questions about rules are answered there, two minutes a trial. A model under 2 GB is its own small model. | [trials.json](templates/trials.json) |
 | 3 | **Texts:** one set to learn from, one from other sources to judge by, the model's own answers in both. | [`texts`](references/fit.md#texts-for-requantpy) |
 | 4 | **List** the quants worth making and the best of others, each with the change you expect. | [the list](references/prices.md#the-list) |
 | 5 | **Rehearse:** the first layers go through every step. It names what fails, and foretells time, memory and disk. | `rehearse` |
