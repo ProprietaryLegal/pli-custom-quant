@@ -43,24 +43,71 @@ A form with a scale for every small block leaves two choices: the scale, and whe
 | `one` | Searched, and each error is made good by the columns still to come (GPTQ). |
 | `both` | The same, and by the rows still to come, weighed by what the answers feel (YAQA). |
 
-@@MEASURED@@
+**Take `both`.** The rows' square is far less certain than the columns', so it is damped a hundred times more: 1 against 0.01. With 0.01 for both, two sides were worse than one on Qwen3-0.6B.
+
+### Measured
+
+2026-12-29, one run each. KL in nats a place against the original, with borders of 95 % when whole texts are drawn anew. Matrices in NVFP4; head, table of words and routers kept; activations in full. Fit and judge texts are public and come from different collections.
+
+**Qwen3-0.6B**, dense, one RTX 3090. Learnt from 113,000 places, judged on 121 texts, 122,000 places: prose, law, code and the model's own answers.
+
+| Rule | KL | Same first word | Foretold KL |
+|---|---|---|---|
+| plain | 0.158 (0.149 to 0.168) | 82.8 % | 0.154 |
+| searched | 0.093 (0.087 to 0.100) | 86.8 % | 0.079 |
+| one side | 0.066 (0.061 to 0.072) | 89.0 % | 0.040 |
+| **both sides** | **0.060** (0.055 to 0.067) | 89.8 % | 0.029 |
+| spoiled | 0.174 (0.164 to 0.185) | 82.0 % | 0.166 |
+
+**[tinymoe2m](run.md#trained-mixtral)**, a small trained Mixtral, on a processor. Learnt from 96 texts, 49,000 places, judged on 96 others: prose, law and code.
+
+| Rule | KL | Same first word | Foretold KL |
+|---|---|---|---|
+| plain | 0.230 (0.219 to 0.241) | 68.9 % | 0.177 |
+| searched | 0.164 (0.157 to 0.173) | 73.7 % | 0.117 |
+| one side | 0.102 (0.095 to 0.110) | 79.4 % | 0.063 |
+| **both sides** | **0.082** (0.076 to 0.088) | 81.7 % | 0.048 |
+| spoiled | 0.253 (0.241 to 0.266) | 67.8 % | 0.193 |
+
+The original against itself gave 0 on both, and the judge saw the spoiled quant: 10 % farther, 9 to 11.
+
+- **The damping was chosen on the Qwen3 texts above.** On others that had no part in it, 32 learnt from and 32 judged, one side gave 0.054 and both sides 0.048 (0.043 to 0.053).
+- **More text helps the second side.** With 407,000 places both sides came to 0.058 on Qwen3-0.6B; one side stayed at 0.066.
+- **MXFP4** on the same model: plain 0.235, both sides 0.122.
+- **Two published NVFP4 quants** of Qwen3-0.6B, weights alone by this judge: 0.158 and 0.156. That is the plain rule.
+- **A budget of 0.900 GB** instead of 0.870 put 24 of 196 matrices in FP8 and gave 0.045 (0.040 to 0.050): a quarter less loss for 3 % more bytes.
 
 ## Rare experts
 
-@@RARE@@
+An expert that few places reach has squares that mean little. `make` mixes in its layer's average expert, worth `--borrow` places (256). An expert with thousands of its own hardly notices.
+
+MEASURED on tinymoe2m, both sides, 256 borrowed against none:
+
+| Places an expert had | KL |
+|---|---|
+| 2 to 128, in a layer known from 49,000 | 38 % less (36 to 39) |
+| 115 to 1,477, in a layer known from 49,000 | 11 % less (8 to 13) |
+| 115 to 1,477, the whole fit from 3 texts | 4 % less (2 to 6) |
+| 426 to 5,892, the whole fit from 12 texts | no difference seen |
+| 2 to 128, the whole fit from one text of 128 words | **11 % more** (9 to 13) |
+
+So it helps where the layer is well known and the expert is not. It does not replace text.
 
 ## Publish
 
 `checkpoint` writes the original with its matrices exchanged, in NVIDIA Model Optimizer's form: `weight` with two codes a byte, `weight_scale` in E4M3, `weight_scale_2`, and in `config.json` a declaration that weights are rounded and activations are not. Every tensor is read back. `--like PUBLISHED_QUANT` holds names, types and shapes against a quant of the same model that is known to load.
 
-@@LIKE@@
+A head that is only a copy of the table of words is left out, as published quants do.
 
-FP8 matrices beside NVFP4 ones are declared layer by layer; vLLM reads that for dense layers, not for experts. MXFP4 has no declaration we could check, so `checkpoint` refuses it.
+MEASURED, Qwen3-0.6B rounded by one side: no difference from [a published NVFP4](https://huggingface.co/NVFP4/Qwen3-0.6B-FP4). vLLM 0.21 loaded it on an RTX 3090, answered, and gave a loss of 2.180 on the judge's texts where our judge says 2.179; the original has 2.129 in both.
+
+- **NVFP4 with FP8** is declared layer by layer. vLLM 0.36 reads that by its source, FP8 for dense layers only. We have not tried it. vLLM 0.21 refuses it on an RTX 3090.
+- **MXFP4** is refused: we know no engine that reads a declaration of it with activations in full.
 
 ## Time and room
 
 - **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares.
 - **Card:** one layer, twice that much for its squares, one batch. MEASURED: 2.4 GiB for Qwen3-0.6B.
 - **Host:** what every layer reads, 4 bytes × places × width × layers. `--every 6` keeps a sixth and walks forward twice.
-- **Rounding on a card:** compile [rounding.cu](../scripts/rounding.cu) as its head says and pass `--program`. @@SPEED@@
+- **Rounding on a card:** compile [rounding.cu](../scripts/rounding.cu) as its head says and pass `--program`. MEASURED on an RTX 3090: all of Qwen3-0.6B in 42 s for both sides, 22 s for one.
 - **Refused, loudly:** models whose layers share more than they hand on, weights in an unknown form, layers that are not in one list.

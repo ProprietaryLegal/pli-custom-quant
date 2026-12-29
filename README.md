@@ -7,11 +7,16 @@ Give your agent a model and a machine. You get a smaller model that fits, made f
 - **Fit this machine:** a byte budget with your longest chats already reserved, for cards, a DGX Spark or a Mac, and the forms your kernels read fastest.
 - **Good at this work:** what every matrix costs you in quality on your own texts, so that the dear ones keep their bits.
 
-It works on any causal Transformers model, mixtures of experts included, one layer in memory at a time. @@HEAD@@
+It works on any causal Transformers model, mixtures of experts included, one layer in memory at a time. On Qwen3-0.6B its NVFP4 loses **62 % less** than the usual rounding, in the same bytes and the same published form:
 
-@@TABLE@@
+| Rounding, all in NVFP4 | Distance from the original (KL) | Same first word |
+|---|---|---|
+| Usual: the largest weight sets the scale | 0.158 | 82.8 % |
+| Scales searched | 0.093 | 86.8 % |
+| Errors passed on, one side | 0.066 | 89.0 % |
+| **Errors passed on, both sides** | **0.060** | **89.8 %** |
 
-[How it was measured, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
+MEASURED 2026-12-29 on one RTX 3090, one run each, 121 public texts. [Borders, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
 
 ## Install
 
