@@ -57,6 +57,7 @@ FORMS = {form.name: form for form in (NVFP4, MXFP4)}
 
 
 class Rounded(Protocol):
+    def rows(self, start: int, stop: int) -> Rounded: ...
     def dense(self) -> Tensor: ...
     def published(self, name: str) -> dict[str, Tensor]: ...
 
@@ -102,13 +103,16 @@ class Eight:
     def dense(self) -> Tensor:
         return self.values.float() * self.matrix_scale
 
+    def rows(self, start: int, stop: int) -> Eight:
+        return Eight(self.values[start:stop], self.matrix_scale)
+
     def published(self, name: str) -> dict[str, Tensor]:
         return {f"{name}.weight": self.values.cpu(), f"{name}.weight_scale": torch.tensor(self.matrix_scale, dtype=torch.float)}
 
 
 def eight(weight: Tensor, scale: float | None = None) -> Eight:
     scale = float(weight.abs().max().clamp(min=1e-12)) / 448 if scale is None else scale
-    return Eight((weight.float() / scale).clamp(-448, 448).to(torch.float8_e4m3fn), scale)
+    return Eight(torch.cat([(some.float() / scale).clamp(-448, 448).to(torch.float8_e4m3fn) for some in weight.split(slices(weight.shape[1]))]), scale)
 
 
 def slices(columns: int) -> int:

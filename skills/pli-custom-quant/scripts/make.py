@@ -95,7 +95,7 @@ def run(o: argparse.Namespace) -> None:
     places = told["places"]
 
     def one_matrix(one: dict[str, Any], weight: Tensor, squares: Squares, form: str, scale: float | None) -> tuple[Blocks | Eight, dict[str, float]]:
-        nats = lambda made: squares.nats(weight - made.dense(), places)
+        nats = lambda made: squares.nats(weight, made, places)
         if form == "fp8":
             made: Blocks | Eight = eight(weight, scale)
             return made, {"made": nats(made)}
@@ -136,8 +136,7 @@ def run(o: argparse.Namespace) -> None:
                 got, nats = one_matrix(one, weight, squares, form, scale)
                 made.append(got)
                 for part, first, last in one["parts"]:
-                    rows = got.rows(first, last) if isinstance(got, Blocks) else Eight(got.values[first:last], got.matrix_scale)
-                    tensors |= rows.published(part.removesuffix(".weight"))
+                    tensors |= got.rows(first, last).published(part.removesuffix(".weight"))
                     costs[part] = {"form": form, "with": f"{number} {one['matrix']}", **nats}
             if form in (NVFP4.name, "fp8") and len({m.matrix_scale for m in made}) != 1:
                 raise ArithmeticError(f"{lot}: more than one matrix scale")

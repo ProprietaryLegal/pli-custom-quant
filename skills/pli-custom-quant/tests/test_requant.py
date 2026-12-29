@@ -265,20 +265,29 @@ class Prices(unittest.TestCase):
                             w += error
                             found += float((before.exp() * (before - chances())).sum(-1).mean())
                             w -= error
-                            foretold += squares.nats(error, told["places"])
+                            foretold += cost(error, squares.into, squares.out) / (2 * squares.mass * told["places"])
                         if kind == "qwen3" or layer == 1 and expert and squares.reads >= 200:
                             off.append(foretold / found)
                             self.assertTrue(0.5 < foretold / found < 2, (kind, key, layer, foretold, found))
                     self.assertAlmostEqual(float(np.exp(np.mean(np.log(off)))), 1, delta=0.15)
+
+    def test_rows_that_do_not_feel_each_other_are_priced_alike_in_slices(self) -> None:
+        weight, into, mass = torch.randn(64, 32), square(32, 4), torch.rand(64)
+        made = searched(weight)
+        whole, sliced = Squares(into, mass.diag(), 2.0), Squares(into, mass, 2.0)
+        with mock.patch("fourbit.AT_ONCE", 160):
+            self.assertAlmostEqual(whole.nats(weight, made, 9) / sliced.nats(weight, made, 9), 1, places=5)
 
     def test_a_rare_expert_borrows(self) -> None:
         x, d = torch.randn(50, 32), torch.randn(50, 16)
         busy, idle = Squares.blank(16, 32, torch.device("cpu")), Squares.blank(16, 32, torch.device("cpu"))
         busy.add(x, d)
         both = average([busy, idle])
-        self.assertEqual((idle.nats(torch.ones(16, 32), 50), both.reads), (0.0, 50))
-        lent, error = idle.with_average(both, 5), torch.randn(16, 32)
-        self.assertAlmostEqual(lent.nats(error, 50) / busy.nats(error, 50), 0.1, places=5)  # five reads instead of fifty
+        weight = torch.randn(16, 32)
+        made = searched(weight)
+        self.assertEqual((idle.nats(weight, made, 50), both.reads), (0.0, 50))
+        lent = idle.with_average(both, 5)
+        self.assertAlmostEqual(lent.nats(weight, made, 50) / busy.nats(weight, made, 50), 0.1, places=5)  # five reads instead of fifty
 
 
 class Whole(unittest.TestCase):

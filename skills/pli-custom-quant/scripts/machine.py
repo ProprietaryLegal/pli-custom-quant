@@ -44,6 +44,9 @@ def cards() -> list[Record]:
     devices: dict[str, Record] = {}
     for index, name, arch, driver, total, free in csv.reader(raw.splitlines(), skipinitialspace=True):
         key = f"GPU{int(index)}"
+        if (total, free) == ("[N/A]", "[N/A]") and key not in devices:  # as a DGX Spark answers: the card lives in the machine's own memory
+            devices[key] = dict(model=name, compute_cap=arch, driver=driver, memory="shared")
+            continue
         if key in devices or not 0 <= int(free) <= int(total) or int(total) == 0:
             raise Inconclusive("invalid device snapshot")
         devices[key] = dict(model=name, compute_cap=arch, driver=driver,
@@ -65,15 +68,32 @@ def cards() -> list[Record]:
     return [devices[key] for key in order]
 
 
+def mac_memory(sysctl: str, vm_stat: str) -> dict[str, int]:
+    """From `sysctl hw.memsize iogpu.wired_limit_mb` and `vm_stat`. Available: free, speculative and inactive pages. The limit is what the card may hold of the shared memory."""
+    told = {k: int(v) for k, v in (line.split(": ") for line in sysctl.splitlines())}
+    page = int(vm_stat.partition("page size of ")[2].split()[0])
+    pages = {k: int(v.strip().rstrip(".")) for k, _, v in (line.partition(":") for line in vm_stat.splitlines()[1:]) if v.strip()}
+    ram = {"MemTotal:": told["hw.memsize"],
+           "MemAvailable:": page * sum(pages[f"Pages {kind}"] for kind in ("free", "speculative", "inactive"))}
+    if limit := told.get("iogpu.wired_limit_mb"):  # 0: the system's own rule, which it does not tell
+        ram["card_limit"] = limit * MIB
+    return ram
+
+
 def inventory(drive: Path, nvidia: bool) -> Record:
-    ram = {p[0]: int(p[1]) * 1024 for line in Path("/proc/meminfo").read_text().splitlines()
-           if (p := line.split()) and p[0] in {"MemTotal:", "MemAvailable:"} and p[-1] == "kB"}
+    if sys.platform == "darwin":
+        ram = mac_memory(*(subprocess.check_output(call, text=True) for call in (["sysctl", "hw.memsize", "iogpu.wired_limit_mb"], ["vm_stat"])))
+    else:
+        ram = {p[0]: int(p[1]) * 1024 for line in Path("/proc/meminfo").read_text().splitlines()
+               if (p := line.split()) and p[0] in {"MemTotal:", "MemAvailable:"} and p[-1] == "kB"}
     disk = shutil.disk_usage(drive)
     result: Record = dict(
         utc=datetime.now(timezone.utc).isoformat(), logical_cpus=os.cpu_count(),
         total_ram_bytes=ram["MemTotal:"], available_ram_bytes=ram["MemAvailable:"],
         drive_total_bytes=disk.total, drive_free_bytes=disk.free,
     )
+    if "card_limit" in ram:
+        result["card_limit_bytes"] = ram["card_limit"]
     if nvidia:
         result["devices"] = cards()
     return result
@@ -152,20 +172,45 @@ def price(item: object) -> Record:
     return table
 
 
+def reserves(value: object, name: str, needed: set[str]) -> int:
+    held = fields(value)
+    if missing := needed - held.keys():
+        raise ValueError(f"{name} needs explicit reserves for {sorted(missing)}")
+    return sum(count(v, k, 0) for k, v in held.items())
+
+
+def table(spec: object) -> Record:
+    """A table of which a step reads a few rows, wherever it lies: its bytes, and the time of `reads` rows a step, `at_once` of them waiting together."""
+    t = fields(spec, "memory rows row_bytes reads at_once wait_us read_GB_s")
+    row, reads = count(t["row_bytes"], "row_bytes"), count(t["reads"], "reads", 0)
+    rounds = -(-reads // count(t["at_once"], "at_once"))
+    us = rounds * number(t["wait_us"], "wait_us", zero=True) + reads * row / (1000 * number(t["read_GB_s"], "read_GB_s"))
+    return dict(memory=label(t["memory"]), weight_bytes=count(t["rows"], "rows") * row, read_bytes=reads * row, read_us=us)
+
+
 def budget(data: object) -> Record:
-    a = fields(data, "source target_tokens_s tokens_per_step other_us devices")
+    a = fields(data, "source target_tokens_s tokens_per_step other_us devices", "memories tables")
     us = 1e6 * number(a["tokens_per_step"], "tokens_per_step") / number(a["target_tokens_s"], "target_tokens_s")
     other = number(a["other_us"], "other_us", zero=True)
+    # Memory that several share: the RAM a card has in common with the processor, the RAM or the drive beside a card.
+    memories: Record = {}
+    for name, spec in fields(a["memories"]).items() if "memories" in a else ():
+        m = fields(spec, "free_bytes reserve_bytes")
+        memories[name] = dict(slack_bytes=count(m["free_bytes"], "free_bytes", 0) - reserves(m["reserve_bytes"], name, {"system", "margin"}), holds={})
+
+    def put(memory: str, name: str, size: int) -> None:
+        if memory not in memories:
+            raise ValueError(f"{name} lies in {memory}, which is not among the memories")
+        memories[memory]["holds"][name] = size
+        memories[memory]["slack_bytes"] -= size
+
     stages: dict[str, float] = {}
     devices: Record = {}
     for name, spec in fields(a["devices"]).items():
-        d = fields(spec, "stage free_bytes reserve_bytes read_GB_s items")
+        shared = isinstance(spec, dict) and "memory" in spec
+        d = fields(spec, f"stage {'memory' if shared else 'free_bytes'} reserve_bytes read_GB_s items")
         stage = label(d["stage"])
-        reserve = fields(d["reserve_bytes"])
-        if missing := {"chats", "buffers", "drafter", "margin"} - reserve.keys():
-            raise ValueError(f"{name} needs explicit reserves for {sorted(missing)}")
-        available = count(d["free_bytes"], "free_bytes", 0) - sum(
-            count(v, k, 0) for k, v in reserve.items())
+        reserve = reserves(d["reserve_bytes"], name, {"chats", "buffers", "drafter", "margin"})
         items = fields(d["items"])
         tables = {k: price(v) for k, v in items.items()}
         chosen = [tables[k][v["use"]] for k, v in items.items()]
@@ -174,13 +219,24 @@ def budget(data: object) -> Record:
         read_us = reads / (1000 * number(d["read_GB_s"], "read_GB_s"))
         stages[stage] = max(stages.get(stage, 0.0), read_us)
         devices[name] = dict(stage=stage, use={k: v["use"] for k, v in items.items()},
-                             items=tables, weight_limit_bytes=available, weight_bytes=weights,
-                             slack_bytes=available - weights, read_bytes=reads, read_us=read_us)
-    serial = other + sum(stages.values())
-    fits = all(d["slack_bytes"] >= 0 for d in devices.values()) and serial <= us
-    return dict(source=label(a["source"]), estimate="serial stages with parallel ranks",
-                devices=devices, stage_read_us=stages, serial_us=serial, budget_us=us,
-                slack_us=us - serial, fits=fits)
+                             items=tables, weight_bytes=weights, read_bytes=reads, read_us=read_us)
+        if shared:
+            put(label(d["memory"]), name, weights + reserve)
+            devices[name]["memory"] = d["memory"]
+        else:
+            available = count(d["free_bytes"], "free_bytes", 0) - reserve
+            devices[name].update(weight_limit_bytes=available, slack_bytes=available - weights)
+    lookups = {name: table(spec) for name, spec in fields(a["tables"]).items()} if "tables" in a else {}
+    for name, held in lookups.items():
+        put(held["memory"], name, held["weight_bytes"])
+    serial = other + sum(stages.values()) + sum(held["read_us"] for held in lookups.values())
+    fits = all(d["slack_bytes"] >= 0 for d in (*memories.values(), *(d for d in devices.values() if "slack_bytes" in d))) and serial <= us
+    result = dict(source=label(a["source"]), estimate="serial stages with parallel ranks",
+                  devices=devices, stage_read_us=stages, serial_us=serial, budget_us=us,
+                  slack_us=us - serial, fits=fits)
+    if memories:
+        result.update(memories=memories, tables=lookups)
+    return result
 
 
 class Trial(NamedTuple):
@@ -332,6 +388,23 @@ def self_test() -> None:
         pass
     else:
         raise AssertionError("accepted a negative byte count")
+    # What a Mac of 16 GiB said on 2026-12-29: 5381 + 2981 + 307675 pages of 16384 bytes; its card may hold 12288 MiB.
+    mac = mac_memory("hw.memsize: 17179869184\niogpu.wired_limit_mb: 12288\n", "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+                     "Pages free:                                5381.\nPages inactive:                          307675.\nPages speculative:                         2981.\n")
+    if mac != {"MemTotal:": 17179869184, "MemAvailable:": 316037 * 16384, "card_limit": 12884901888}:
+        raise AssertionError(f"wrong reading of a Mac's memory: {mac}")
+    # A card and a table share 100 bytes: 10 + 5 reserved, 32 + 8 for the card, 4 rows of 10. 5 are left. Two rounds of 3 us and 20 bytes at 0.001 GB/s: 26 us.
+    plan: Record = dict(source="by hand", target_tokens_s=20000, tokens_per_step=1, other_us=0,
+                        memories=dict(ram=dict(free_bytes=100, reserve_bytes=dict(system=10, margin=5))),
+                        devices=dict(card=dict(stage="A", memory="ram", reserve_bytes=dict(chats=8, buffers=0, drafter=0, margin=0), read_GB_s=0.002,
+                                               items=dict(w=dict(count=2, reads=1, matrices=[[4, 4]], forms=dict(fp8=dict(tile=[1, 1, 1])), use="fp8")))),
+                        tables=dict(rows=dict(memory="ram", rows=4, row_bytes=10, reads=2, at_once=1, wait_us=3, read_GB_s=0.001)))
+    got = budget(plan)
+    if (got["memories"]["ram"]["slack_bytes"], got["serial_us"], got["fits"]) != (5, 8 + 26, True):
+        raise AssertionError(f"wrong budget of a shared memory: {got}")
+    plan["tables"]["rows"]["rows"] = 5
+    if budget(plan)["fits"]:
+        raise AssertionError("a shared memory was filled twice")
     # 3*2 + 4*1 = 10. A half-scale result must fail.
     x, w = np.array([[3, 4]]), np.array([[2, 1]])
     out = np.empty((1, 1), dtype=np.float64)

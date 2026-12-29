@@ -1,0 +1,35 @@
+{
+  "source": "ESTIMATE: DeepSeek-V4.1-Flash-1214 split over four DGX Sparks, one of them shown. Bytes from the maker's file heads: experts 288,777,830,400, Engram tables 202,758,032,400, all else 18,750,160,200. 273 GB/s UPSTREAM, NVIDIA's data sheet. Free memory, reserves, the drive's wait and speed are assumptions: measure yours. See references/machine.md",
+  "target_tokens_s": 100,
+  "tokens_per_step": 1,
+  "other_us": 0,
+  "memories": {
+    "ram": {"free_bytes": 120000000000, "reserve_bytes": {"system": 4000000000, "margin": 4000000000}},
+    "drive": {"free_bytes": 1000000000000, "reserve_bytes": {"system": 0, "margin": 50000000000}}
+  },
+  "devices": {
+    "spark": {
+      "stage": "A",
+      "memory": "ram",
+      "reserve_bytes": {"chats": 8000000000, "drafter": 0, "buffers": 4000000000, "margin": 0},
+      "read_GB_s": 273,
+      "items": {
+        "experts": {
+          "count": 15360, "reads": 240,
+          "matrices": [[576, 5120], [576, 5120], [5120, 576]],
+          "forms": {"mxfp4": {"tile": [1, 32, 17]}},
+          "use": "mxfp4"
+        },
+        "rest": {
+          "count": 1, "reads": 1,
+          "matrices": [[1, 1]],
+          "forms": {"as published": {"bytes": [4687540050]}},
+          "use": "as published"
+        }
+      }
+    }
+  },
+  "tables": {
+    "engram": {"memory": "drive", "rows": 192005713, "row_bytes": 264, "reads": 12, "at_once": 12, "wait_us": 100, "read_GB_s": 3}
+  }
+}

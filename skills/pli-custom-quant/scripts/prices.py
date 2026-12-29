@@ -22,7 +22,7 @@ import torch
 from safetensors.torch import load_file, save_file
 from torch import Tensor
 
-from fourbit import FORMS, eight, searched
+from fourbit import FORMS, Rounded, eight, searched, slices
 from rounding import cost
 from walk import Checkpoint, Matrix, Part, Walk, Watch, product
 
@@ -59,8 +59,14 @@ class Squares:
         share = borrow / max(average.reads, 1)
         return Squares(self.into + share * average.into, self.out + share * average.out, self.mass + share * average.mass, self.reads)
 
-    def nats(self, error: Tensor, places: int) -> float:
-        return cost(error, self.into, self.out) / (2 * self.mass * places) if self.mass else 0.0
+    def nats(self, weight: Tensor, made: Rounded, places: int) -> float:
+        """What `made` in the place of `weight` costs a place. Rows that do not feel each other are taken by slices: such a matrix is large."""
+        if not self.mass:
+            return 0.0
+        high = len(weight) if self.out.ndim == 2 else slices(weight.shape[1])
+        parts = (slice(at, min(at + high, len(weight))) for at in range(0, len(weight), high))
+        sum_of = sum(cost(weight[here].float() - made.rows(here.start, here.stop).dense(), self.into, self.out if self.out.ndim == 2 else self.out[here]) for here in parts)
+        return sum_of / (2 * self.mass * places)
 
     def packed(self, key: str) -> dict[str, Tensor]:
         out = {f"{key}|told": torch.tensor([self.mass, self.reads], dtype=torch.double)}
@@ -105,11 +111,11 @@ def average(squares: list[Squares]) -> Squares:
 
 def forms_of(weight: Tensor, squares: Squares, places: int) -> dict[str, float]:
     """Nats a place that each form would cost, the four-bit ones with plain and with searched scales."""
-    out = {"fp8": squares.nats(weight - eight(weight).dense(), places)}
+    out = {"fp8": squares.nats(weight, eight(weight), places)}
     for name, form in FORMS.items():
         if weight.shape[1] % form.group == 0:
-            out[f"{name} plain"] = squares.nats(weight - searched(weight, form=form, plain=True).dense(), places)
-            out[name] = squares.nats(weight - searched(weight, squares.into.diagonal(), form=form).dense(), places)
+            out[f"{name} plain"] = squares.nats(weight, searched(weight, form=form, plain=True), places)
+            out[name] = squares.nats(weight, searched(weight, squares.into.diagonal(), form=form), places)
     return out
 
 
@@ -174,7 +180,6 @@ def run(o: argparse.Namespace) -> None:
     matrices: list[dict[str, Any]] = []
 
     def price(matrix: Matrix, layer: int | None, parts: list[Part], weight: Tensor, squares: Squares, more: dict[str, float] | None = None) -> None:
-        weight = weight.float()
         nats = {form: value + (more or {}).get(form, 0.0) for form, value in forms_of(weight, squares, places).items()}
         matrices.append({"matrix": str(matrix), "layer": layer, "parts": [[p.name, p.start, p.stop] for p in parts], "rows": len(weight), "columns": weight.shape[1],
                          "reads": squares.reads, "nats": nats})
@@ -182,7 +187,7 @@ def run(o: argparse.Namespace) -> None:
     tied = walk.head.weight.data_ptr() == walk.table.weight.data_ptr() or bool(walk.model.config.get_text_config().tie_word_embeddings)
     head_name = next((name for name in walk.where[None] if name.endswith("lm_head.weight")), "lm_head.weight")
     table_name = next(name for name in walk.where[None] if re.search(r"(embed_tokens|word_embeddings|wte|tok_embeddings)\.weight$", name))
-    of_head = forms_of(walk.head.weight.float(), head, places)
+    of_head = forms_of(walk.head.weight, head, places)
     outside = head.packed(str(HEAD))
     say("the head is done")
 
