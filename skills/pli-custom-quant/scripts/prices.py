@@ -216,16 +216,18 @@ def spread(depth: int, count: int = 4) -> list[int]:
     return sorted({int((i + 0.5) * depth / count) for i in range(count)})
 
 
-def show_loud(matrices: list[dict[str, Any]], most: float) -> None:
-    """Of every matrix, the layers in order: how much of its mass a few places hold. Of a bank's experts the one with the loudest place."""
+def show_loud(matrices: list[dict[str, Any]], most: float, lines: int = 10) -> None:
+    """How much of a matrix's mass a few places hold: the matrices where a thousandth of them holds most. Of a bank's experts the loudest one speaks."""
     rows: dict[tuple[int, str], dict[str, float]] = {}
     for one in matrices:
         if one["loud"]:
             key = (-1 if one["layer"] is None else one["layer"], one["matrix"].partition("[")[0])
-            rows[key] = max(rows.get(key, one["loud"]), one["loud"], key=lambda loud: loud["place"])
-    print(f"{'share of the mass held by':60} {'the loudest place':>18} {'0.1 % of places':>16} {'1 %':>8} {f'taken by --most {most:g}':>22}")
-    for (layer, name), loud in sorted(rows.items()):
+            rows[key] = max(rows.get(key, one["loud"]), one["loud"], key=lambda loud: loud["thousandth"])
+    print(f"{f'the loudest {min(lines, len(rows))} of {len(rows)}: share of the mass held by':60} {'the loudest place':>18} {'0.1 % of places':>16} {'1 %':>8} {f'taken by --most {most:g}':>22}")
+    for (layer, name), loud in sorted(rows.items(), key=lambda row: -row[1]["thousandth"])[:lines]:
         print(f"{'' if layer < 0 else layer:>4} {name:55} {loud['place']:18.4f} {loud['thousandth']:16.4f} {loud['hundredth']:8.4f} {loud['taken']:22.4f}")
+    if len(rows) > lines:
+        print("     all of them: `loud` in prices.json")
 
 
 def run(o: argparse.Namespace) -> None:
@@ -353,6 +355,7 @@ def run(o: argparse.Namespace) -> None:
         square(table.into, walk.words(call.tokens, d).float().flatten(0, 1), False)
     table.mass, table.reads = float(tokens.numel()), tokens.numel()
     table.summed(share)
+    share.part()
     if not first:
         return
     whole = lambda name, weight: [Part(name, 0, len(weight))]

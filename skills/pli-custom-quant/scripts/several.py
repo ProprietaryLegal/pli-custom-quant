@@ -45,6 +45,11 @@ class Share:
             for tensor in tensors:
                 torch.distributed.all_reduce(tensor)
 
+    def part(self) -> None:
+        """After the last sum. A process that ends with the way still open can be aborted by its own helper threads, its work done."""
+        if self.of > 1:
+            torch.distributed.destroy_process_group()
+
 
 def tied() -> None:
     """Called in a process just begun: Linux ends it when the one that began it is gone, however that came. Nothing goes on working unseen."""
@@ -76,8 +81,8 @@ def run(devices: list[str]) -> None:
                 if worker.poll() is None:
                     worker.kill()
                 worker.wait()
-        for device, worker in zip(devices, workers):
-            if worker.returncode > 0:
-                raise SystemExit(f"the share on {device} failed with {worker.returncode}: see its words above")
-        if any(worker.returncode for worker in workers):
-            raise SystemExit(f"a share was killed from outside: {[worker.returncode for worker in workers]}. Too little memory is the usual cause")
+        # `codes` is from before the others were ended here. A signal comes first: when one share is gone, the rest fail for want of it.
+        for device, code in sorted(zip(devices, codes), key=lambda one: one[1] or 0):
+            if code:
+                raise SystemExit(f"the share on {device} failed with {code}: see its words above" if code > 0 else
+                                 f"the share on {device} was ended by {signal.Signals(-code).name}" + (". Too little memory is the usual cause" if code == -signal.SIGKILL else ""))
