@@ -12,6 +12,20 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **B** | tinymoe2m, experts, processor | 96 texts, 49,152 places: prose, law, code | 96 others, 49,152 places |
 | **C** | Muse Glimmer 1.5 30B, dense, RTX 3090 | see each trial | public: 72 texts, 147,456 places. Full: 63 of its own answers besides, 237,033 places |
 
+## T37. Should a place count for no more than it can really cost?
+- **Expected:** on A half of the mass in 1 % of the places, one place over 10 % in a few matrices. A limit of 0.1 nats a place: 8 % less KL with rows damped 0.1, 2 % with rows damped 1, one side unchanged. B: under 1 %.
+- **Found:** no place rules a matrix alone, the loudest holds 5.5 % on A and 1.1 % on B. But on A 0.1 % of the places, mostly the first word of each text, hold half of the mass of K and V. KL against no limit, on the usual texts and on 32 others:
+
+| Limit, nats | A, both, rows 0.1 | A, both, rows 1 | A, one side | B, both, rows 0.1 | B, both, rows 1 | B, one side |
+|---|---|---|---|---|---|---|
+| 10 | −2.8, −1.5 % | +0.3, +4.2 % | +0.1, −0.6 % | −1.1, −9.0 % | −1.7, −0.9 % | 0.0, −0.6 % |
+| 1 | −1.1, −1.5 % | +1.9, +1.4 % | −0.7, −1.7 % | −2.0, −6.0 % | −3.5, −0.2 % | 0.0, −1.2 % |
+| **0.1** | **−7.2, −8.2 %** | −0.6, −3.8 % | −0.4, −6.5 % | −3.8, −5.8 % | +0.3, −2.7 % | −0.9, −0.1 % |
+| 0.01 | −5.4, −3.1 % | +4.6, +12.4 % | +2.4, +1.9 % | −0.5, −2.2 % | +0.7, +2.0 % | −0.5, −4.6 % |
+
+- **Against the usual setting** (no limit, rows 1) a limit of 0.1 with rows 0.1 gives −1.3 % (−3.2 to +0.6) and −3.2 % (−6.4 to +0.4) on A, −7.9 % (−10.5 to −5.4) and −5.6 % (−8.6 to −2.5) on B.
+- **So:** a limit of 0.1 lets the rows be damped less. The usual setting stays until a model with a place that rules a matrix has been judged. 43 minutes, 30 quants, a busy card.
+
 ## T36. Do T23, T25 and T27 come out again, from one command?
 - **Expected**, written into the list: searched −50 to −30 % against plain, one side −35 to −20 % and both sides −42 to −28 % against searched, a published quant +60 to +80 %; 3 % more bytes −30 to −20 % against both.
 - **Found**, set A, squares from other draws of the words: −41.0, −27.5, −35.3, +69.5 and −23.2 %. KL 0.0931, 0.0675, 0.0602, 0.1577 and, with 0.896 GB for 0.870, 0.0462. Eleven minutes for the first six quants, with nobody at the keyboard.

@@ -8,6 +8,7 @@ import http.server
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -34,7 +35,7 @@ import trials
 from checkpoint import tied_heads
 from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, nearest_code, searched, spoiled
 from make import budget, choose, joined
-from prices import Squares, average, folded, limit_of, unfolded
+from prices import Squares, average, folded, limit_of, show_loud, unfolded
 from rounding import OnCard, cost, halves, in_torch, rounded
 from walk import Checkpoint, Walk
 
@@ -326,6 +327,16 @@ class Prices(unittest.TestCase):
         self.assertTrue(torch.equal(free.into, old.into) and torch.equal(free.out, old.out))
         self.assertEqual(free.loud()["taken"], 0.0)
 
+    def test_the_loudest_matrices_are_shown(self) -> None:
+        """Twelve layers, layer n with n / 100 in a thousandth of its places: ten lines, 11 to 2; and of two experts the louder."""
+        loud = lambda share: {"place": 0.01, "thousandth": share, "hundredth": 0.5, "taken": 0.0}
+        matrices = [{"layer": n, "matrix": f"bank[{e}]", "loud": loud(n / 100 / (e + 1))} for n in range(12) for e in (0, 1)] + [{"layer": None, "matrix": "table", "loud": {}}]
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            show_loud(matrices, 0.1)
+        lines = said.getvalue().splitlines()
+        self.assertEqual([(int(line.split()[0]), float(line.split()[3])) for line in lines[1:-1]], [(n, n / 100) for n in range(11, 1, -1)])
+        self.assertIn("prices.json", lines[-1])
+
     def test_a_rare_expert_borrows(self) -> None:
         x, d = torch.randn(50, 32), torch.randn(50, 16)
         busy, idle = Squares.blank(16, 32, torch.device("cpu")), Squares.blank(16, 32, torch.device("cpu"))
@@ -481,6 +492,23 @@ class Whole(InAFolder):
         ended = subprocess.run([sys.executable, "-W", "ignore", requant.__file__, *map(str, order)], capture_output=True, text=True, timeout=120)
         self.assertEqual(ended.returncode, 1)
         self.assertIn("the share on cuda:99 failed with 1", ended.stderr)
+
+    @unittest.skipUnless(sys.platform == "linux", "reads /proc")
+    def test_a_share_ended_by_a_signal_is_named_with_it(self) -> None:
+        """The second of two is aborted as it starts. The first, ended because of that, is not the one to be named, and memory is not blamed."""
+        model = model_in(self.at, "qwen3")
+        order = ("prices", "--model", model, "--texts", texts_in(self.at / "fit.safetensors", words(4)), "--out", self.at / "squares", "--device", "cpu,cpu:0")
+        begun = subprocess.Popen([sys.executable, "-W", "ignore", requant.__file__, *map(str, order)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(begun.kill)
+        children = Path(f"/proc/{begun.pid}/task/{begun.pid}/children")
+        while len(shares := children.read_text().split()) < 2:
+            self.assertIsNone(begun.poll())
+            time.sleep(0.05)
+        os.kill(int(shares[1]), signal.SIGABRT)
+        said = begun.communicate(timeout=120)[1]
+        self.assertEqual(begun.returncode, 1)
+        self.assertIn("the share on cpu:0 was ended by SIGABRT", said)
+        self.assertNotIn("memory", said)
 
     def test_a_fault_in_one_process_ends_them_all(self) -> None:
         """Layer 1's squares are lost, and only the second of two processes needs them."""

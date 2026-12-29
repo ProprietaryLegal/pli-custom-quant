@@ -92,6 +92,7 @@ def run(o: argparse.Namespace) -> None:
         print(f"{time.time() - begin:6.0f} s layer {number}", flush=True)
     share.meet(device)
     share.add_up(nats)
+    share.part()
     if share.number:
         return
     sums = {way: (float(own), float(other)) for way, (own, other) in zip(ways, nats.sum(0).cpu())}
