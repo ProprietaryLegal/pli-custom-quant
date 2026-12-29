@@ -231,8 +231,7 @@ def tell(plan: Plan, place: Place, cut: Cut, texts: dict[str, int], counts: dict
         held = {"prices": lambda depth: sets(depth, every), "make": lambda depth: 0, "judge": lambda depth: 3}[step.kind]
         base = a.memory - held(cut.layers) * one_set[kind] * counts["few"][kind] // texts[kind]
         memory = max(a.memory, base + held(len(cut.kinds)) * one_set[kind])
-        words = step.words(place)
-        made = small / Path(words[words.index("--out") + 1]).name if step.kind == "prices" else small / "quants" / step.quant.name if step.kind == "make" and step.quant else None
+        made = small / Path(option(step.words(place), "--out", "")).name if step.kind == "prices" else small / "quants" / step.quant.name if step.kind == "make" and step.quant else None
         disk = files(made, gauged) if made else one_set["test"] if step.name == "original" else 0
         rows.append((step.name, seconds, max(a.card, b.card if b else 0), memory, disk))
 

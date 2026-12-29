@@ -739,8 +739,10 @@ class Rehearsal(InAFolder):
             model = model_in(self.at, "deepseek_v3")
         fit = texts_in(self.at / "fit.safetensors", words(24, 40, 3))
         texts_in(self.at / "test.safetensors", words(24, 40, 4), ["prose", "code"] * 12)
+        texts_in(self.at / "aside.safetensors", words(8, 40, 5))
         plan = self.at / "plan.json"
-        plan.write_text(json.dumps({"model": model.name, "fit": "fit.safetensors", "test": "test.safetensors", "work": "work", "quants": [{"name": "searched", "make": "--rule searched"}]}))
+        plan.write_text(json.dumps({"model": model.name, "fit": "fit.safetensors", "test": "test.safetensors", "aside": "aside.safetensors", "work": "work",
+                                    "quants": [{"name": "searched", "make": "--rule searched"}, {"name": "ours", "make": "gauged"}]}))
         said = self.do("rehearse", plan, "--out", self.at / "small", "--layers", 2)
         self.assertIn("2 of 6 layers, 2 kinds of them", said)
         self.assertIn("Every step went through", said)
