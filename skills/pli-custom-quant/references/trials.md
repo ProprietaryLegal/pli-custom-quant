@@ -33,7 +33,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 
 ## T30. What do the prices of a 30B model take?
 - **Expected:** 25 minutes on four V100 32 GB.
-- **Found:** 34 minutes for 142 texts, 233,157 places, 37 % of them in its own answers; 21.8 GiB on a card, 167 GB of squares. These were stored as correlations in FP16, which pushed small eigenvalues below zero: 978 of 6,656 in one matrix. `make` then stopped at its first Cholesky factor. Of the 208 squares of layers 0 to 12, damped 0.01, 57 had one as they were, 136 with 0.5 % of each column's own energy added, 15 with 1 %. Layer 29 needed none. In layer 8 half of the eigenvalues lie below what has to be added.
+- **Found:** 34 minutes for 142 texts, 233,157 places, 37 % of them in its own answers; 21.8 GiB on a card, 167 GB of squares. These were stored as correlations in FP16, which pushed small eigenvalues below zero: 978 of 6,656 in one matrix. `make` then stopped at its first Cholesky factor. Of the 208 squares of layers 0 to 12, damped 0.01, 57 had one as they were, 136 with 0.5 % of each column's own energy added, 15 with 1 %. Layer 29 needed none. In layer 8 half of the eigenvalues of Q and K, reading side, lie below what has to be added; in its other 11 squares looked at the middle one lies above.
 - **So:** store one triangle in FP32: the same room, no such noise. Factor the loudest layers before the long run, not after it.
 
 ## T29. Does an engine load what `checkpoint` writes?

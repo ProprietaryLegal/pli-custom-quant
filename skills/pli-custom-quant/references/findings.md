@@ -59,7 +59,7 @@
 
 **F12. Makers' tools follow the plain rule, so a rounding of your own is worth the hour.** Quants of A by Model Optimizer and by llm-compressor lie within 1 % of it (T23), and so do 97 to 99 % of the codes of the 30B maker's (T9). Whether it beats a retrained one is open (T32).
 
-**F13. Keep squares in FP32,** one triangle of them: the room of FP16. Twice the Cholesky factor failed, at 30B only after 34 minutes on four cards (T30). Adding 2 % of each column's own energy saves such squares for a first quant. In a loud layer half of the eigenvalues then lie below what was added.
+**F13. Keep squares in FP32,** one triangle of them: the room of FP16. Twice the Cholesky factor failed, at 30B only after 34 minutes on four cards (T30). Adding 2 % of each column's own energy saves such squares for a first quant. What it buries: in layer 8 half of the eigenvalues of Q and K on the reading side, less elsewhere.
 
 **F14. Two checks on the judge, two on the tools.** The original against itself led to two faults that every other test had passed (T20). A quant spoiled on purpose came out 8 to 12 % farther all five times: the judge sees. Trying every way by brute force showed that the search was too narrow (T11). Real squares broke what made-up ones never did (T30).
 
