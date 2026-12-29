@@ -2,48 +2,49 @@
 
 ![PLI Custom Quant: make the model fit. An agent skill for Claude Code and Codex](docs/img/banner.png)
 
-Make a model fit the machine you have. Start with memory left after the longest chats, measure the cost of smaller weights on your own work, then spend each card’s remaining bytes where they protect the most quality.
+Give your agent a model and a machine. You get a smaller model that fits, made from the original weights, and an honest account of what it lost.
 
-This is one skill for **Claude Code and Codex**. It grew out of PLI Labs’ [eight-card DeepSeek build](skills/pli-custom-quant/references/eight-card.md). It covers routed experts and dense matrices. The scripts run locally. No model or private calibration data comes with the skill.
+- **Fit this machine:** a byte budget with your longest chats already reserved, for cards, a DGX Spark or a Mac, and the forms your kernels read fastest.
+- **Good at this work:** what every matrix costs you in quality on your own texts, so that the dear ones keep their bits.
+
+It works on any causal Transformers model, mixtures of experts included, one layer in memory at a time. @@HEAD@@
+
+@@TABLE@@
+
+[How it was measured, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
 
 ## Install
 
-Use Bash and Python 3.10 or later for the core tools. Use Python 3.11 or later for the optional trained Mixtral example. In an environment for this project, run
+Bash and Python 3.10 or later. The skill serves **Claude Code and Codex**.
 
 ```sh
 git clone https://github.com/ProprietaryLegal/pli-custom-quant
 cd pli-custom-quant
-python3 -m pip install -r requirements.txt
-./install.sh --both
-./install.sh --check
-./check.sh
+python3 -m pip install -r requirements.txt          # budget, packs and scoring
+python3 -m pip install -r requirements-models.txt   # Transformers models too (Python 3.11)
+./install.sh --both                                 # or --claude, --codex
+./check.sh                                          # no card and no network needed
 ```
 
-Use `--claude` or `--codex` for one copy. The installer respects `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, otherwise using `~/.claude/skills` and `~/.codex/skills`. It refuses local edits. Reinstall from an updated clone to update an unchanged copy. Start a fresh session and invoke `/pli-custom-quant` or `$pli-custom-quant`.
+Start a fresh session, invoke `/pli-custom-quant` or `$pli-custom-quant` and say what you want:
 
 > Fit this model on my cards. Keep room for my longest chats and the drafter. Show me which formats you measured, what you kept, what got worse and what remains untested. Keep my examples and the pack local.
 
-## See a whole run
+The installer honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME` and refuses to overwrite local edits. To update, pull and install again. Everything runs on your machine; no model and no private text comes with the skill.
 
-```sh
-cd skills/pli-custom-quant
-RUN=$(mktemp -d)
-python3 scripts/quant.py run toy "$RUN" --bits 3,4,5,8 --budget 26000
-python3 scripts/quant.py verify "$RUN/pack"
-cat "$RUN/report.json"
-```
-
-The toy budget is a test case in bytes. The command fits on public excerpts, chooses widths on separate documents, checks every record, then runs the original, its repeat and the decoded pack on untouched texts. `./check.sh` from the clone also exercises a dense model, a restart, a corrupt record and an impossible budget. No GPU or network is needed after dependencies are installed.
-
-**For a trained model**, use [the live Mixtral recipe](skills/pli-custom-quant/references/run.md), including the small public checkpoint and CPU instructions. Run `./check.sh --mixtral /path/to/hf` with that local checkpoint and the optional dependencies to repeat the trained-model checks. The reference codec writes real compressed expert or dense records. For scoring it expands them into the original model in RAM. The [standalone Mixtral bundle](skills/pli-custom-quant/references/run.md#make-a-standalone-copy) can be expanded without retaining the base checkpoint. Packed weight bytes exclude runtime allocations. A serving kernel and full load test are required for a card speed or fit claim.
+## What is in it
 
 | Start here | What you get |
 |---|---|
-| [Skill](skills/pli-custom-quant/SKILL.md) | The steps, commands, prompts and stopping conditions |
-| [Measure](skills/pli-custom-quant/references/machine.md) | Per-card budget, checked timing and [Volta Builder](https://github.com/ProprietaryLegal/pli-volta-builder) handoff |
-| [Calibrate and choose](skills/pli-custom-quant/references/fit.md) | Text splits, routing, error, mixed widths and dense rounding |
-| [Encode](skills/pli-custom-quant/references/formats.md) | Adapters, large checkpoints, EXL3, GGUF, original weights and restart |
-| [Prove](skills/pli-custom-quant/references/proof.md) | Paired quality intervals, actual answers and speed |
-| [Decide](skills/pli-custom-quant/references/lessons.md) | What went wrong in earlier builds and what to try next |
+| [Skill](skills/pli-custom-quant/SKILL.md) | The steps for each of the two jobs, and when to stop |
+| [Others](skills/pli-custom-quant/references/others.md) | What has been made of this model already |
+| [Measure](skills/pli-custom-quant/references/machine.md) | Budget of cards or shared memory, kernel times, handoff to [Volta Builder](https://github.com/ProprietaryLegal/pli-volta-builder) |
+| [Price and round](skills/pli-custom-quant/references/prices.md) | The cost of every matrix, NVFP4 and MXFP4 with searched scales, a checkpoint others can load |
+| [Choose](skills/pli-custom-quant/references/fit.md) | Texts, routing, mixed widths |
+| [Other forms](skills/pli-custom-quant/references/formats.md) | EXL3, GGUF, 2 to 9 bits, large checkpoints |
+| [Prove](skills/pli-custom-quant/references/proof.md) | A judge that has been tried, then real answers and speed |
+| [Decide](skills/pli-custom-quant/references/lessons.md) | What went wrong before and what to try next |
+
+[A whole run in one minute](skills/pli-custom-quant/references/run.md) needs no model. [One whole build](skills/pli-custom-quant/references/eight-card.md) is PLI Labs' DeepSeek on eight cards. This skill makes weights; speed needs a kernel that reads them.
 
 [Apache-2.0](LICENSE) covers our code. See [credits and separate upstream terms](CREDITS.md).

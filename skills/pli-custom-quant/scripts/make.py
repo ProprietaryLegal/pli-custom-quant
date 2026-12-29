@@ -167,7 +167,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--keep", default="", help="a pattern: matrices left as they are, beside routers, head and table of words")
     p.add_argument("--only-keep", action="store_true", help="keep what --keep names and nothing else")
     p.add_argument("--damp", type=float, default=0.01, help="share of the mean added to every column's energy")
-    p.add_argument("--damp-out", type=float, default=0.01, help="the same for the rows")
+    p.add_argument("--damp-out", type=float, default=1.0, help="the same for the rows, whose square is far less certain")
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
     p.add_argument("--program", type=Path, help="rounding.cu, compiled: the same on a card, many times faster")
     p.set_defaults(run=run)
