@@ -21,7 +21,7 @@
 
 | Tried | Came out | Why |
 |---|---|---|
-| Rows damped as lightly as columns | 7 % worse than one side (T23) | Likely their square fits chance: the less text, the more damping helps (T31) |
+| Rows damped as lightly as columns | 7 % worse than one side (T23) | Likely their square fits chance: the less text, the more damping it needs (T31) |
 | Choosing a setting by the tool's own forecast | Opposite order (T25) | It was made from the data that made the quant |
 | Four times the public text | Own answers 6 % worse (T24) | Their share fell from 13 to 4 % |
 | Values that need no lookup | 9 to 22 % worse (T10) | Not known. Their weight error was 14 % smaller |
@@ -39,11 +39,11 @@
 
 **F2. Search by what the column reads, not by weight error.** The latter gains half: 19 % against 41 % on the same texts (T10), 17 % at 30B (T13). Sure. The column's energy comes out of the same pass.
 
-**F3. Take both sides, and damp the rows by 1.** So damped, the second side won everywhere: 9 % on A, 11 % on other texts (T25, T28), 17 to 21 % on B from 3,000 places up (T31). Damped 0.01 it lost on A. The less text, the more it matters: after one short text heavy damping took KL from 0.349 to 0.208 (T22). Where light damping was better, it was by 6 % at most. Sure up to 0.6B. The columns' damping makes no difference from 0.001 to 0.05.
+**F3. Take both sides, and damp the rows by 1.** So damped, the second side won everywhere: 9 % on A, 11 % on other texts (T25, T28), 17 to 21 % on B from 3,000 places up (T31). Damped 0.01 it lost on A. The less text, the more it matters: after one short text heavy damping took KL from 0.349 to 0.208 (T22). Where light damping was better, it was by 6 % at most; with plenty of text try 0.1 beside it (T31). Sure up to 0.6B. The columns' damping makes no difference from 0.001 to 0.05.
 
 **F4. Never choose a setting by the KL that the rounding foretells for itself.** It favors the lightest damping, right or wrong (T25, T31). Found over foretold: plain 1.0 to 1.3, searched 1.2 to 1.4, one side 1.5 to 2.1, both 1.7 to 2.5, with light damping up to 3.8 (T21 to T31). The gap closes as the text grows: one side 2.1 at 3,000 places, 1.6 at 49,000. Sure. Let the judge choose: 45 s for a small model, 5 minutes for 30B.
 
-**F5. A few matrices at both ends of the model carry half the cost.** 3 % more bytes, as FP8 in layers 0 to 5 and the last, cut KL by 26 % (T27). Likely. The kinds differ: at 30B K and V stand out (T15), at 0.6B up projections cost as much a byte. **Price your own model, copy no list.** *Wrong if* the same bytes in middle layers do as well.
+**F5. A few matrices carry much of the cost: give them more bits.** On A layers 0 to 5 and the last hold half of it, and 3 % more bytes, as FP8, mostly there, cut KL by 26 % (T27). At 30B K and V hold a tenth with 0.7 % of the weights; left exact they took 9 % off (T13, T15). Sure. Which ones differs: on A up projections cost as much a byte as K and V. **Price your own model, copy no list.** *Wrong if* the same bytes in middle layers do as well.
 
 **F6. Judge a retrained quant on the model's own answers.** The maker's of the 30B model is 23 % closer than plain on public text, 48 % on its own answers (T14). Others' tests part the same way. UPSTREAM: another maker's rounding of the original is 29 % closer than the maker's quant on [68,096 places of text](https://huggingface.co/HawkBearPig/Muse-Glimmer-1.5-30B-NVFP4A16-Hybrid), and level with it on [322,164 places of the model's own answers](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Basalt/discussions/1). T13 compared on public text alone, which flattered ours. Sure for this model.
 
@@ -53,7 +53,7 @@
 
 **F9. A rare expert borrows from a layer that is well known:** 11 to 39 % less KL. From an unknown one it loses 11 % (T22). Likely, one small model.
 
-**F10. Price a form before anyone writes its reader, and count its bytes.** The price takes seconds, a reader an hour. On a V100 time follows bytes alone. Four-bit scales behind one base a row: 3 to 5 % faster for 0.3 % more error. Scales told by the codes: 11 to 13 % faster for 12 % (T18, T19). Likely. What these errors mean in KL nobody has judged.
+**F10. Price a form before anyone writes its reader, and count its bytes.** The price takes seconds, a reader most of an hour. On a V100 time follows bytes alone. Four-bit scales behind one base a row: 3 to 5 % faster for 0.3 % more error. Scales told by the codes: 11 to 13 % faster for 12 % (T18, T19). Likely. What these errors mean in KL nobody has judged.
 
 **F11. Weight error may compare scales, never tables of values** (T10). Likely.
 

@@ -17,7 +17,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 - **Found:** four starts failed (T30 and [findings](findings.md#where-the-time-went)); under way with the squares repaired. To be judged on the public texts and on its own answers apart.
 
 ## T31. How much text do the rules need, and does the rows' damping depend on it?
-- **Expected:** yes: the less text, the more damping. Set B, learnt from 6, 12, 24, 48 and 96 of its texts.
+- **Expected:** yes: the less text, the more damping. Set B, learnt from 6, 12, 24, 48 and 96 of its texts, 29 minutes in all.
 - **Found:**
 
 | Places | Searched | One side | Both, rows damped 0.01 | 0.1 | 1 | 10 |
@@ -105,7 +105,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 ## T15. Which kind of matrix costs most?
 - **Expected:** K and V stand out (three other makers). C public, each kind alone in NVFP4, scales searched by weight error. 3 to 5 minutes each.
 - **Found:** gate and up 0.0147, down 0.0099, Q, gate and output 0.0097, K and V 0.0044 with 0.7 % of the weights, head 0.0015, table of words 0.0007. Sum 0.0408, all together 0.0380.
-- **So:** kinds add up within 7 %. K and V are the cheapest to spare. On set A up projections cost as much a byte as they: price your own model.
+- **So:** kinds add up within 7 %. K and V are the cheapest to spare (T13). On set A up projections cost as much a byte as they do: price your own model.
 
 ## T14. How good is a maker's retrained quant on the model's own answers?
 - **Expected:** not written. C full, 5 minutes a quant.
@@ -155,7 +155,7 @@ Ten experts, squared error of gate and up / down against 3/3 bits: 2/2 3.9, 2/3 
 Seven settings, 24 experts. Best: a quarter of the weight on rows routed to it, three quarters on all rows of the layer, damping 0.3. On unseen texts the error was 0.63 to 0.66 of another maker's at the same widths for law, 0.77 for science that was never fitted, 0.96 for reasoning.
 
 ## T3. Does keeping the most used experts exact bring the answers back? (2026-11-10)
-DeepSeek-V4.1-Flash-1017, eight V100. 6,087 of 15,360 experts, chosen by use for each byte, carried 79 to 85 % of the routes in NVFP4; the rest stayed at about two bits. Against all in NVFP4: same next word 95.1 % (94.4 to 95.7), KL 0.079 over the first 20 words, exam score not distinguishable. **So** the rare fifth still costs. Later builds priced use times error (T6).
+DeepSeek-V4.1-Flash-1017, eight V100. 6,087 of 15,360 experts, chosen by use for each byte, carried 79 to 85 % of the routes in NVFP4; the rest stayed at about two bits. Against all in NVFP4: same next word 95.1 % (94.4 to 95.7), KL at least 0.079 (over the 20 likeliest words), exam score 83.6 against 83.8. **So** the rare fifth still costs. Later builds priced use times error (T6).
 
 ## T2. Can two scales become one without loss? (2026-11-09)
 44,696,862,720 values of an NVFP4 file folded into MXFP4: every one the same. It works only because that file had been made from MXFP4.
