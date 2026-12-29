@@ -7,8 +7,10 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from typing import Any
@@ -20,9 +22,12 @@ from safetensors.torch import load_file, save_file
 from transformers import AutoConfig, AutoModelForCausalLM
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import judge
 import others
+import rehearse
 import requant
 import texts as sets
+import trials
 from checkpoint import tied_heads
 from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, nearest_code, searched, spoiled
 from make import choose, joined
@@ -303,9 +308,7 @@ class Prices(unittest.TestCase):
         self.assertAlmostEqual(lent.nats(weight, made, 50) / busy.nats(weight, made, 50), 0.1, places=5)  # five reads instead of fifty
 
 
-class Whole(unittest.TestCase):
-    """The way from a model to a checkpoint, as a person goes it."""
-
+class InAFolder(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
@@ -315,6 +318,10 @@ class Whole(unittest.TestCase):
         status, said = tool(*words_)
         self.assertEqual(status, 0, said)
         return said
+
+
+class Whole(InAFolder):
+    """The way from a model to a checkpoint, as a person goes it."""
 
     def test_from_model_to_checkpoint(self) -> None:
         for kind in ("qwen3", "mixtral"):
@@ -338,7 +345,8 @@ class Whole(unittest.TestCase):
             status, said = tool("judge", "quant", *judge, "--name", "spoiled-by-rule", "--quant", at / "spoiled", "--rule", rule)
             self.assertEqual((status, "FAIL" in said), (1, True))
             self.do("judge", "quant", *judge, "--name", "both", "--quant", at / "both")
-            said = self.do("judge", "compare", *judge, "--pair", "plain", "both").splitlines()
+            *said, enough = self.do("judge", "compare", *judge, "--pair", "plain", "both").splitlines()
+            self.assertIn("These 24 texts tell two such quants apart", enough)
             self.assertEqual([(line.split()[0], line.split()[-1]) for line in said], [(kind_, "closer") for kind_ in ("prose", "code", "all")])
 
             self.do("checkpoint", "--model", model, "--made", at / "both", "--out", at / "public")
@@ -412,6 +420,44 @@ class Whole(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "other options"):
             tool(*order, "both")
 
+    def test_several_processes_do_what_one_does(self) -> None:
+        """Three processes with a third of the texts each find the squares that one finds with all, experts included that one share never saw; two make the same files, byte by byte.
+        The draw of a word hangs on its text alone, so the sums can only differ by the order of adding."""
+        for kind in ("llama", "mixtral"):
+            model, texts = model_in(self.at, kind), texts_in(self.at / "fit.safetensors", words(7, 24))
+            for name, device in (("one", "cpu"), ("three", "cpu,cpu,cpu")):
+                self.do("prices", "--model", model, "--texts", texts, "--out", self.at / kind / name, "--device", device, "--rows", 2)
+            one, three = (json.loads((self.at / kind / name / "prices.json").read_text()) for name in ("one", "three"))
+            self.assertEqual([(m["matrix"], m["reads"]) for m in one["matrices"]], [(m["matrix"], m["reads"]) for m in three["matrices"]])
+            for path in sorted((self.at / kind / "one").glob("*.safetensors")):
+                a, b = load_file(path), load_file(self.at / kind / "three" / path.name)
+                self.assertEqual(a.keys(), b.keys())
+                for key, value in a.items():
+                    self.assertTrue(torch.allclose(value, b[key], rtol=1e-4, atol=1e-5 * float(value.nan_to_num().abs().max())), (path.name, key))
+            for name, device in (("alone", "cpu"), ("two", "cpu,cpu")):
+                self.do("make", "--model", model, "--squares", self.at / kind / "one", "--rule", "searched", "--out", self.at / kind / name, "--device", device)
+            alone, two = (sorted((self.at / kind / name).iterdir()) for name in ("alone", "two"))
+            self.assertEqual([path.name for path in alone], [path.name for path in two])
+            self.assertTrue(all(a.read_bytes() == b.read_bytes() for a, b in zip(alone, two)))
+
+    def test_a_fault_in_one_process_ends_them_all(self) -> None:
+        """Layer 1's squares are lost, and only the second of two processes needs them."""
+        model = model_in(self.at, "qwen3")
+        self.do("prices", "--model", model, "--texts", texts_in(self.at / "fit.safetensors", words(4)), "--out", self.at / "squares")
+        (self.at / "squares" / "layer-001.safetensors").unlink()
+        status, _ = tool("make", "--model", model, "--squares", self.at / "squares", "--out", self.at / "made", "--device", "cpu,cpu")
+        self.assertIn("the share on cpu failed with 1", str(status))
+        self.assertFalse((self.at / "made" / "made.json").exists())
+
+    def test_a_program_beside_you_is_found(self) -> None:
+        """A bare file name means the file in the folder you stand in, not a library of the system. The file here is no library, and that is what the loader says of it."""
+        here = os.getcwd()
+        os.chdir(self.at)
+        self.addCleanup(os.chdir, here)
+        Path("rounding.so").write_text("no program")
+        with self.assertRaisesRegex(OSError, "invalid ELF header|file too short"):
+            OnCard(Path("rounding.so"))
+
     def test_a_judge_that_was_never_tried_gives_no_verdict(self) -> None:
         model, test = model_in(self.at, "qwen3"), texts_in(self.at / "test.safetensors", words(4))
         judge = ("--model", model, "--texts", test, "--out", self.at / "judge")
@@ -420,6 +466,173 @@ class Whole(unittest.TestCase):
         status, said = tool("judge", "quant", *judge, "--name", "itself", "--quant", model, "--rule", rule)
         self.assertEqual(status, 3)
         self.assertIn("not been tried", said)
+
+
+class Gauge(InAFolder):
+    def test_it_says_what_other_texts_say(self) -> None:
+        """Each way's figure must be that of a quant really made that way, its errors held against the other texts' squares by the formula of the price page: trace(E' out E in) /
+        (2 mass places), summed over the matrices. And what it takes must be the least of them."""
+        model = model_in(self.at, "qwen3")
+        for name, seed in (("fit", 3), ("other", 5)):
+            self.do("prices", "--model", model, "--texts", texts_in(self.at / f"{name}.safetensors", words(24, 40, seed)), "--out", self.at / name, "--rows", 8)
+        ways = {"searched": ("searched",), "one": ("one",), "both,damp=0.05,damp-out=0.1": ("both", "--damp", 0.05, "--damp-out", 0.1)}
+        said = self.do("gauge", "--model", model, "--squares", self.at / "fit", "--other", self.at / "other", "--layers", "0,1", *list(ways)[1:])
+        told = json.loads((self.at / "other" / "prices.json").read_text())
+        found = {}
+        for way, rule in ways.items():
+            self.do("make", "--model", model, "--squares", self.at / "fit", "--out", self.at / way, "--rule", *rule)
+            made, original = Checkpoint(self.at / way), Checkpoint(model)
+            found[way] = 0.0
+            for one in told["matrices"]:
+                name = one["parts"][0][0]
+                if one["layer"] is None:
+                    continue
+                squares = Squares.unpacked(load_file(self.at / "other" / f"layer-{one['layer']:03}.safetensors"), one["matrix"], "cpu")
+                error, into, out = ((original.tensor(name) - made.tensor(name)).double().numpy(), squares.into.double().numpy(), squares.out.double().numpy())
+                found[way] += float(np.trace(error.T @ out @ error @ into)) / (2 * squares.mass * told["places"])
+        rows = {line[:44].strip(): float(line.split()[-3]) for line in said.splitlines() if line.startswith("--rule")}
+        for way, options in (("searched", "--rule searched"), ("one", "--rule one --damp 0.01"), ("both,damp=0.05,damp-out=0.1", "--rule both --damp 0.05 --damp-out 0.1")):
+            self.assertAlmostEqual(rows[options] / found[way], 1, places=2, msg=way)
+        self.assertIn(f"Take: make {min(rows, key=lambda options: rows[options])}\n", said + "\n")
+
+    def test_its_own_texts_are_no_other_texts(self) -> None:
+        model = model_in(self.at, "qwen3")
+        self.do("prices", "--model", model, "--texts", texts_in(self.at / "fit.safetensors", words(4)), "--out", self.at / "fit")
+        with self.assertRaisesRegex(ValueError, "never saw"):
+            tool("gauge", "--model", model, "--squares", self.at / "fit", "--other", self.at / "fit")
+
+
+class Trials(InAFolder):
+    def plan(self, **more: Any) -> Path:
+        model = model_in(self.at, "qwen3")
+        texts_in(self.at / "fit.safetensors", words(24, 40, 3))
+        texts_in(self.at / "test.safetensors", words(24, 40, 4), ["prose", "code"] * 12)
+        path = self.at / "plan.json"
+        path.write_text(json.dumps({"model": model.name, "fit": "fit.safetensors", "test": "test.safetensors", "work": "work", "options": {"all": "--rows 8"}} | more))
+        return path
+
+    def test_two_places_share_a_list(self) -> None:
+        """One place prices and makes, the other judges from copies on its own disk; both begin together. A quant whose form nobody knows fails and is not judged, the rest goes on.
+        The model itself must come out at 0, and the book's figure is the change of the mean KL as numpy finds it in the judge's files."""
+        quants = [{"name": "both", "make": "--rule both", "expect": [-99, -1], "why": "it did elsewhere"}, {"name": "worse", "make": "--rule plain", "expect": [5, 9]},
+                  {"name": "unknown", "make": "--forms nvfp5"}, {"name": "itself", "folder": "qwen3"}]
+        plan = self.plan(quants=quants, places={"cards": {"does": ["prices", "make"]}, "desk": {"does": ["judge"], "copy": "own"}})
+        entry = Path(requant.__file__)
+        judge_ = subprocess.Popen([sys.executable, "-W", "ignore", entry, "trials", plan, "--at", "desk"], stdout=subprocess.PIPE, text=True)
+        status, said = tool("trials", plan, "--at", "cards")
+        told = judge_.communicate()[0]
+        self.assertEqual((status, judge_.returncode), (1, 0), said + told)
+        steps = {path.stem: json.loads(path.read_text()) for path in (self.at / "work" / "steps").glob("*.json")}
+        self.assertEqual([one["place"] for name, one in sorted(steps.items()) if name.partition("-")[0] in ("judge", "original", "trial")], ["desk"] * 6)
+        self.assertEqual({one["place"] for name, one in steps.items() if name.startswith("make") or name == "prices"}, {"cards"})
+        self.assertNotIn("judge-unknown", steps)
+        self.assertEqual({name for name, one in steps.items() if one["code"]}, {"make-unknown"})
+        self.assertEqual(list((self.at / "own").iterdir()), [])
+        book = (self.at / "work" / "BOOK.md").read_text()
+        kl = {name: np.load(self.at / "work" / "judged" / "test" / f"{name}.npz")["kl"].mean() for name in ("plain", "both", "worse", "itself")}
+        self.assertIn("| both | --rule both |", book)
+        self.assertIn(f"Came out {100 * (kl['both'] / kl['plain'] - 1):+.1f} %: as expected", book)
+        self.assertIn("Came out +0.0 %: CLOSER than expected", book)
+        self.assertEqual(kl["itself"], 0)
+        self.assertIn("`make unknown` FAILED with 1: ValueError: no such form: nvfp5", book)
+        self.assertIn("The judge SEES", book)
+        # The plan is put right: only what was open is done.
+        before = {path: path.stat().st_mtime_ns for path in (self.at / "work" / "quants").rglob("*.safetensors")}
+        plan.write_text(plan.read_text().replace("--forms nvfp5", "--rule searched").replace("[-99, -1]", "[1, 2]"))
+        self.assertEqual(tool("trials", plan, "--at", "cards")[0], 0)
+        status, said = tool("trials", plan, "--at", "desk")
+        self.assertEqual([line.split(" UTC ")[1] for line in said.splitlines() if line.endswith(" begins")], ["judge unknown begins"])
+        self.assertTrue(all(path.stat().st_mtime_ns == then for path, then in before.items()))
+        self.assertIn("**both**, expected before the run: -99 to -1 %", said)  # as it was written before the run, whatever the plan says now
+
+    def test_a_silent_step_is_asked_and_a_dead_one_told(self) -> None:
+        """The program waits for texts that never come: a pipe nobody writes to. It is asked where it stands; then its runner is killed the hard way, and it must not live on."""
+        plan = self.plan(quants=[])
+        (self.at / "fit.safetensors").unlink()
+        os.mkfifo(self.at / "fit.safetensors")
+        runner = subprocess.Popen([sys.executable, "-W", "ignore", "-c", f"import sys; sys.path.insert(0, {str(Path(trials.__file__).parent)!r}); import requant, trials; trials.SILENT = 6.0; "
+                                   f"sys.argv = ['requant.py', 'trials', {str(plan)!r}]; requant.main()"], stdout=subprocess.PIPE, text=True)
+        assert runner.stdout
+        lines = [runner.stdout.readline(), runner.stdout.readline()]
+        self.assertIn("prices begins", lines[0])
+        self.assertIn("no word for", lines[1])
+        time.sleep(1)
+        log = (self.at / "work" / "steps" / "prices.log").read_text()
+        self.assertRegex(log, r'most recent call first[^$]*prices.py", line \d+ in load_texts')
+        desk = trials.Desk(self.at / "work")
+        state = desk.state("prices")
+        self.assertIsInstance(state, trials.Runs)
+        self.assertIn("SILENT", state.text)
+        child = int(next(path.name for path in Path("/proc").glob("[0-9]*") if (path / "stat").exists() and f") S {runner.pid} " in (path / "stat").read_text()))
+        runner.kill()
+        runner.communicate()
+        self.assertIsInstance(desk.state("prices"), trials.Dead)
+        time.sleep(0.5)
+        self.assertFalse(Path(f"/proc/{child}").exists())
+
+    def test_a_plan_says_what_is_wrong_with_it(self) -> None:
+        for wrong, says in ((dict(quants=[{"name": "a"}]), "one of the two"), (dict(quants=[{"name": "a", "make": "", "against": "b"}]), "b is not in it"), (dict(quants=[], model_="x"), "means nothing"),
+                            (dict(quants=[{"name": "a", "make": ""}] * 2), "name of its own")):
+            with self.assertRaisesRegex(ValueError, says):
+                trials.Plan.read(self.plan(**wrong))
+
+
+class Rehearsal(InAFolder):
+    def test_the_first_layers_of_a_model_with_two_kinds(self) -> None:
+        """Six layers, the first dense, five with experts. The cut model must be, for Transformers, the first layers of the whole; and the bytes foretold for the whole must be
+        those that the whole then takes."""
+        with mock.patch.dict(KINDS, {"deepseek_v3": KINDS["deepseek_v3"] | dict(num_hidden_layers=6)}):
+            model = model_in(self.at, "deepseek_v3")
+        fit = texts_in(self.at / "fit.safetensors", words(24, 40, 3))
+        texts_in(self.at / "test.safetensors", words(24, 40, 4), ["prose", "code"] * 12)
+        plan = self.at / "plan.json"
+        plan.write_text(json.dumps({"model": model.name, "fit": "fit.safetensors", "test": "test.safetensors", "work": "work", "quants": [{"name": "searched", "make": "--rule searched"}]}))
+        said = self.do("rehearse", plan, "--out", self.at / "small", "--layers", 2)
+        self.assertIn("2 of 6 layers, 2 kinds of them", said)
+        self.assertIn("Every step went through", said)
+        cut, all_ = (AutoModelForCausalLM.from_pretrained(at, dtype=torch.float32).state_dict() for at in (self.at / "small" / "here" / "model", model))
+        self.assertTrue(set(cut) < set(all_) and all(torch.equal(value, all_[name]) for name, value in cut.items()))
+        self.assertEqual({name.split(".")[2] for name in cut if ".layers." in name}, {"0", "1"})
+        self.assertFalse((self.at / "work").exists())
+        self.do("prices", "--model", model, "--texts", fit, "--out", self.at / "squares")
+        cut_ = rehearse.Cut([0, 1, 1, 1, 1, 1], 2)
+        sizes = {number: (self.at / "small" / "few" / "squares" / f"layer-{number:03}.safetensors").stat().st_size for number in range(2)}
+        real = sum(path.stat().st_size for path in (self.at / "squares").glob("layer-*.safetensors"))
+        self.assertAlmostEqual(rehearse.by_kind(sizes, cut_) / real, 1, places=2)
+
+    def test_times_by_hand(self) -> None:
+        """A layer of kind 0 takes 1 s and 0.1 s a text, one of kind 1 twice that, and 5 s and 0.2 s a text lie outside. Ten layers, 3 of kind 0; 100 texts: 5 + 20 + 3 x 11 + 7 x 22."""
+        kinds = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1]
+        def run(texts: int) -> rehearse.Took:
+            layers = {("back", 0): 1 + 0.1 * texts, ("back", 1): 1 + 0.1 * texts, ("back", 3): 2 + 0.2 * texts}
+            return rehearse.Took(texts, 5 + 0.2 * texts + sum(layers.values()), layers, 0, 0)
+        self.assertAlmostEqual(rehearse.whole(run(2), run(6), 100, kinds), 5 + 20 + 3 * 11 + 7 * 22, places=6)
+
+    def test_a_fault_is_told_before_the_long_run(self) -> None:
+        plan = Trials.plan(self, quants=[{"name": "unknown", "make": "--forms nvfp5"}])  # type: ignore[arg-type]
+        status, said = tool("rehearse", plan, "--out", self.at / "small")
+        self.assertEqual(status, 1)
+        self.assertIn("STOPPED at make unknown: ValueError: no such form: nvfp5", said)
+
+
+class HowManyTexts(unittest.TestCase):
+    def test_so_many_texts_tell_it_four_times_in_five(self) -> None:
+        """Two quants by chance, the second 6 % farther. `enough` reads from one set of 60 texts how many it takes; drawn 200 times, so many texts must tell it in about 80 %."""
+        dice = np.random.default_rng(3)
+
+        def pair(n: int) -> tuple[judge.Got, judge.Got, judge.Texts]:
+            of_text = dice.gamma(4, 0.02, (n, 1))
+            texts = judge.Texts.__new__(judge.Texts)
+            texts.kinds, texts.counted = ["prose"] * n, np.ones((n, 1), bool)
+            return {"kl": of_text}, {"kl": of_text * (1.06 + 0.2 * dice.standard_normal((n, 1)))}, texts
+
+        guesses = []
+        for _ in range(40):
+            _, low, high = judge.between(*pair(60), "all", laps=400)
+            guesses.append(judge.enough(low, high, 60, 0.06)[1])
+        many = int(np.median(guesses))
+        told = np.mean([judge.verdict(*judge.between(*pair(many), "all", laps=400)[1:]) == "farther" for _ in range(200)])
+        self.assertTrue(0.7 < told < 0.9, (many, told))
 
 
 class Texts(unittest.TestCase):

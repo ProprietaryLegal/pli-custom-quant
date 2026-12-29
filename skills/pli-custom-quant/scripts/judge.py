@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -117,6 +118,13 @@ def between(a: Got, b: Got, texts: Texts, kind: str, laps: int = 4000) -> tuple[
     return float(y.sum() / x.sum() - 1), float(low), float(high)
 
 
+def enough(low: float, high: float, texts: int, share: float = 0.01) -> tuple[float, int]:
+    """From the borders of one comparison: the smallest change that so many texts would tell four times in five, and how many texts it would take to tell a change of `share`."""
+    scatter = (high - low) / (2 * 1.96)
+    least = (1.96 + 0.84) * scatter  # both borders beyond zero, with four chances in five
+    return least, max(1, math.ceil(texts * (least / share) ** 2))
+
+
 def verdict(low: float, high: float) -> str:
     return "closer" if high < 0 else "farther" if low > 0 else "INCONCLUSIVE"
 
@@ -134,6 +142,8 @@ def run(o: argparse.Namespace) -> None:
         for kind in kinds:
             share, low, high = between(first, second, texts, kind)
             print(f"{kind:12} KL of {o.pair[1]} against {o.pair[0]}: {100 * share:+.1f} % ({100 * low:+.1f} to {100 * high:+.1f}), {verdict(low, high)}")
+        least, many = enough(low, high, len(texts.kinds))
+        print(f"These {len(texts.kinds)} texts tell two such quants apart from {100 * least:.1f} % up. For 1 % it would take about {many}.")
         return
     if o.model is None:
         raise ValueError(f"judge {o.what} needs --model")

@@ -11,6 +11,7 @@ import ctypes
 import json
 import re
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -249,6 +250,18 @@ class Call:
     beside: list[tuple[tuple[Any, ...], dict[str, Any]]] = field(default_factory=list)
 
 
+SPENT: dict[tuple[str, int | None], float] = {}  # seconds in each layer, by what was done there: rehearse.py asks for them
+
+
+@contextmanager
+def spent(what: str, number: int | None, device: torch.device) -> Iterator[None]:
+    begin = time.perf_counter()
+    yield
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    SPENT[what, number] = SPENT.get((what, number), 0.0) + time.perf_counter() - begin
+
+
 class Stop(Exception):
     """The last layer has been told what it needs; the rest of the model's forward is not wanted yet."""
 
@@ -266,10 +279,10 @@ def same(a: Any, b: Any) -> bool:
 class Walk:
     """The model on one device. Without a layer in it, it holds the words' table, the last norm and the head.
 
-    `fast` keeps the matrices in FP16 on a card and all sums in FP32.
+    `fast` keeps the matrices in FP16 on a card and all sums in FP32. `empty` reads no weight at all: only which there are, and to which layer each belongs.
     """
 
-    def __init__(self, folder: str | Path, source: Source, device: str = "cpu", fast: bool = False):
+    def __init__(self, folder: str | Path, source: Source, device: str = "cpu", fast: bool = False, empty: bool = False):
         self.device, self.fast, self.source = torch.device(device), fast, source
         if fast and self.device.type != "cuda":
             raise ValueError("--fast needs a card: only its tensor cores have products of FP16 with sums in FP32")
@@ -292,6 +305,8 @@ class Walk:
         self.forwards = [layer.forward for layer in self.layers]
         self.in_tuple = False
         self.where = self.sort_names()
+        if empty:
+            return
         self.dyed: dict[tuple[str, ...], dict[Matrix, list[Part]]] = {}
         self.put(self.where[None], None)
         self.model.tie_weights()
@@ -363,9 +378,10 @@ class Walk:
                     module._parameters[name] = nn.Parameter(p.to("meta"), requires_grad=False)
 
     @contextmanager
-    def layer(self, number: int) -> Iterator[dict[str, Tensor]]:
-        yield self.put(self.where[number], number)
-        self.take(number)
+    def layer(self, number: int, what: str = "forward") -> Iterator[dict[str, Tensor]]:
+        with spent(what, number, self.device):
+            yield self.put(self.where[number], number)
+            self.take(number)
 
     def parts(self, number: int) -> dict[Matrix, list[Part]]:
         """Which matrices of the files lie where in the live ones. Found with a dye: every weight is loaded as its own number, and read back. Once for all layers of a kind."""
@@ -502,7 +518,7 @@ class Walk:
 
         def lazy(number: int) -> Callable[..., Any]:
             def forward(*args: Any, **more: Any) -> Any:
-                with self.layer(number) as parameters, Watch(parameters, lambda matrix, weight: None):
+                with self.layer(number, "prove") as parameters, Watch(parameters, lambda matrix, weight: None):
                     out = self.forwards[number](*args, **more)
                 self.in_tuple = isinstance(out, tuple)
                 return out

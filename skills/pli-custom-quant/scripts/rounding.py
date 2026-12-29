@@ -83,7 +83,7 @@ class OnCard:
     """rounding.cu, compiled: what `in_torch` does, at every scale weight after weight, in one launch."""
 
     def __init__(self, library: Path):
-        self.call = ctypes.CDLL(str(library)).round_blocks
+        self.call = ctypes.CDLL(str(library.resolve())).round_blocks  # a bare name would be looked for among the system's libraries
 
     def __call__(self, target: Tensor, inner: Inner, which: Tensor, scale: float, form: Form) -> Found:
         n, card = len(target), target.device

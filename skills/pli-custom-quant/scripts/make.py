@@ -27,10 +27,13 @@ from torch import Tensor
 from allocate import Choice, select
 from fourbit import FORMS, NVFP4, Blocks, Eight, Form, eight, searched, spoiled
 from prices import Squares
-from rounding import OnCard, in_torch, rounded
-from walk import Checkpoint
+from rounding import Found, Inner, OnCard, in_torch, rounded
+from several import Share
+from several import run as on_all
+from walk import Checkpoint, spent
 
 RULES = ("plain", "searched", "one", "both", "spoiled")
+Program = Callable[[Tensor, Inner, Tensor, float, Form], Found]
 ALONE = r"(^|\.)(gate|router|lm_head|embed_tokens|word_embeddings|wte|tok_embeddings|embed_out)\.weight$"  # routers, the head and the words' table stay as they are
 BESIDES = {"w3": "w1", "up_proj": "gate_proj", "k_proj": "q_proj", "v_proj": "q_proj"}
 
@@ -76,6 +79,26 @@ def choose(source: Checkpoint, told: dict[str, Any], keep: re.Pattern[str], form
     return out
 
 
+def weights_of(source: Checkpoint, lot: list[dict[str, Any]], form: str, device: torch.device) -> tuple[list[Tensor], float | None]:
+    """The matrices of a lot, and the one matrix scale they share; None where each has its own."""
+    weights = [torch.cat([source.tensor(part[0]) for part in one["parts"]]).to(device).float() for one in lot]
+    largest = max(float(w.abs().max()) for w in weights)
+    return weights, largest / (6 * 448) if form == NVFP4.name else largest / 448 if form == "fp8" and len(weights) > 1 else None
+
+
+def squares_of(held: dict[str, Tensor], one: dict[str, Any], borrow: float, device: torch.device) -> Squares:
+    squares, bank = Squares.unpacked(held, one["matrix"], device), one["matrix"].partition("[")[0]
+    return squares.with_average(Squares.unpacked(held, f"{bank}[*]", device), borrow) if f"{bank}[*]|told" in held else squares
+
+
+def by_rule(rule: str, weight: Tensor, squares: Squares, form: Form, scale: float | None, damp: float = 0.01, damp_out: float = 1.0, by: Program = in_torch) -> Blocks:
+    """One matrix rounded by one of the rules above."""
+    if rule in ("one", "both"):
+        return rounded(weight, squares.into, squares.out if rule == "both" and squares.out.ndim == 2 else None, scale, form, damp, damp_out, by=by)
+    made = searched(weight, squares.into.diagonal() if rule == "searched" else None, scale, form, plain=rule != "searched")
+    return spoiled(made) if rule == "spoiled" else made
+
+
 def run(o: argparse.Namespace) -> None:
     begin = time.time()
     source, told = Checkpoint(o.model), json.loads((o.squares / "prices.json").read_text())
@@ -84,27 +107,26 @@ def run(o: argparse.Namespace) -> None:
     if unknown := set(forms) - {*FORMS, "fp8"}:
         raise ValueError(f"no such form: {', '.join(sorted(unknown))}")
     chosen = choose(source, told, keep, forms, o.budget)
-    device = torch.device(o.device)
+    devices, share = o.device.split(","), Share.mine()
+    device = torch.device(devices[0])
     by = OnCard(o.program) if o.program else in_torch
     options = {key: str(getattr(o, key)) for key in ("model", "squares", "rule", "forms", "keep", "only_keep", "budget", "damp", "damp_out", "borrow")} | {"chosen": chosen}
     o.out.mkdir(parents=True, exist_ok=True)
     start = o.out / "options.json"
     if start.exists() and json.loads(start.read_text()) != options:
         raise ValueError(f"{o.out} was begun with other options; take a new folder")
-    start.write_text(json.dumps(options, indent=0))
+    if share.of == 1:
+        start.write_text(json.dumps(options, indent=0))
     places = told["places"]
 
-    def one_matrix(one: dict[str, Any], weight: Tensor, squares: Squares, form: str, scale: float | None) -> tuple[Blocks | Eight, dict[str, float]]:
+    def one_matrix(weight: Tensor, squares: Squares, form: str, scale: float | None) -> tuple[Blocks | Eight, dict[str, float]]:
         nats = lambda made: squares.nats(weight, made, places)
         if form == "fp8":
             made: Blocks | Eight = eight(weight, scale)
             return made, {"made": nats(made)}
-        blocks: Form = FORMS[form]
-        plain, best = (searched(weight, heavy, scale, blocks, plain=heavy is None) for heavy in (None, squares.into.diagonal()))
-        if o.rule in ("one", "both"):
-            made = rounded(weight, squares.into, squares.out if o.rule == "both" and squares.out.ndim == 2 else None, scale, blocks, o.damp, o.damp_out, by=by)
-        else:
-            made = {"plain": plain, "searched": best, "spoiled": spoiled(plain)}[o.rule]
+        blocks = FORMS[form]
+        plain, best = (by_rule(rule, weight, squares, blocks, scale) for rule in ("plain", "searched"))
+        made = {"plain": plain, "searched": best}.get(o.rule) or by_rule(o.rule, weight, squares, blocks, scale, o.damp, o.damp_out, by)
         return made, {"plain": nats(plain), "searched": nats(best), "made": nats(made)}
 
     layers: dict[int | None, list[dict[str, Any]]] = {}
@@ -112,38 +134,37 @@ def run(o: argparse.Namespace) -> None:
         layers.setdefault(one["layer"], []).append(one)
     if told["tied"] and layers.get(None) and chosen.get(joined(layers[None][0]["parts"][0][0]), "kept") != "kept":
         raise ValueError("this model's table of words is its head as well; keep it")
-    for number, some in layers.items():
+    if len(devices) > 1:
+        on_all(devices)  # each card makes its share of the layers; below they are found made
+    for item, (number, some) in enumerate(layers.items()):
         name = "outside" if number is None else f"layer-{number:03}"
         done, note = o.out / f"{name}.safetensors", o.out / f"{name}.json"
-        if note.exists():
+        if note.exists() or not share.takes(item):
             continue
-        held = load_file(o.squares / done.name)
         tensors: dict[str, Tensor] = {}
         costs: dict[str, dict[str, Any]] = {}
-        for lot, members in lots(some).items():
-            form = chosen.get(lot, "kept")
-            if form == "kept":
-                continue
-            weights = [torch.cat([source.tensor(part[0]) for part in one["parts"]]).to(device).float() for one in members]
-            largest = max(float(w.abs().max()) for w in weights)
-            scale = largest / (6 * 448) if form == NVFP4.name else largest / 448 if form == "fp8" and len(weights) > 1 else None
-            made = []
-            for one, weight in zip(members, weights):
-                squares = Squares.unpacked(held, one["matrix"], device)
-                bank = one["matrix"].partition("[")[0]
-                if f"{bank}[*]|told" in held:
-                    squares = squares.with_average(Squares.unpacked(held, f"{bank}[*]", device), o.borrow)
-                got, nats = one_matrix(one, weight, squares, form, scale)
-                made.append(got)
-                for part, first, last in one["parts"]:
-                    tensors |= got.rows(first, last).published(part.removesuffix(".weight"))
-                    costs[part] = {"form": form, "with": f"{number} {one['matrix']}", **nats}
-            if form in (NVFP4.name, "fp8") and len({m.matrix_scale for m in made}) != 1:
-                raise ArithmeticError(f"{lot}: more than one matrix scale")
-        save_file({key: value.contiguous() for key, value in tensors.items()}, done)
+        with spent("make", number, device):
+            held = load_file(o.squares / done.name)
+            for lot, members in lots(some).items():
+                form = chosen.get(lot, "kept")
+                if form == "kept":
+                    continue
+                weights, scale = weights_of(source, members, form, device)
+                made = []
+                for one, weight in zip(members, weights):
+                    got, nats = one_matrix(weight, squares_of(held, one, o.borrow, device), form, scale)
+                    made.append(got)
+                    for part, first, last in one["parts"]:
+                        tensors |= got.rows(first, last).published(part.removesuffix(".weight"))
+                        costs[part] = {"form": form, "with": f"{number} {one['matrix']}", **nats}
+                if form in (NVFP4.name, "fp8") and len({m.matrix_scale for m in made}) != 1:
+                    raise ArithmeticError(f"{lot}: more than one matrix scale")
+            save_file({key: value.contiguous() for key, value in tensors.items()}, done)
         note.write_text(json.dumps(costs, indent=0))
         sums = {rule: sum({c["with"]: c.get(rule, c["made"]) for c in costs.values()}.values()) for rule in ("plain", "searched", "made")}
         print(f"{time.time() - begin:6.0f} s {name}: {len(costs)} matrices, nats foretold: plain {sums['plain']:.2e}, searched {sums['searched']:.2e}, {o.rule} {sums['made']:.2e}", flush=True)
+    if share.of > 1:
+        return
     every: dict[str, dict[str, Any]] = {}
     for note in sorted(o.out.glob("*.json")):
         if note.name not in ("options.json", "made.json"):
@@ -151,8 +172,9 @@ def run(o: argparse.Namespace) -> None:
     total = sum({c["with"]: c["made"] for c in every.values()}.values())
     plain = {name: size_in_file(source, name) for name in source.names if name not in every}
     with_scales = sum(p.stat().st_size for p in o.out.glob("*.safetensors"))
-    (o.out / "made.json").write_text(json.dumps({"options": options, "foretold": total, "matrices": every}, indent=0))
-    print(f"DONE {o.rule}: {dict(Counter(c['form'] for c in every.values()))} rounded, {len(plain)} weights kept; {(with_scales + sum(plain.values())) / 1e9:.3f} GB with them; "
+    size = with_scales + sum(plain.values())
+    (o.out / "made.json").write_text(json.dumps({"options": options, "foretold": total, "bytes": size, "matrices": every}, indent=0))
+    print(f"DONE {o.rule}: {dict(Counter(c['form'] for c in every.values()))} rounded, {len(plain)} weights kept; {size / 1e9:.3f} GB with them; "
           f"foretold KL {total:.4f}; {time.time() - begin:.0f} s")
 
 

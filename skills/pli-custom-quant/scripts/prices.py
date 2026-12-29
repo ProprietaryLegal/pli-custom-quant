@@ -5,7 +5,8 @@ One pass forward and one back. At every counted place a word is drawn from the o
 matrix that reads x and is sent back d at the same place, `in` is the sum of |d|^2 x x', `out` the sum of |x|^2 d d', `mass` the sum of |d|^2 |x|^2. An error E then costs about
 trace(E' out E in) / (2 mass places) nats a place (YAQA, arXiv 2505.22988, sketch A after its first round).
 
-The squares go into a file a layer, one triangle of each in FP32: about 2 x (rows^2 + columns^2) bytes a matrix. prices.json holds the prices.
+The squares go into a file a layer, one triangle of each in FP32: about 2 x (rows^2 + columns^2) bytes a matrix. prices.json holds the prices. With --device cuda:0,cuda:1 every
+card takes its share of the texts, and the squares are added up.
 """
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ from torch import Tensor
 
 from fourbit import FORMS, Rounded, eight, searched, slices
 from rounding import cost
+from several import Share
+from several import run as on_all
 from walk import Checkpoint, Matrix, Part, Walk, Watch, product
 
 LOUD = 100.0  # the largest number of a factor in FP16: far from its end, and what is a billionth of it is still held
@@ -53,6 +56,12 @@ class Squares:
             square(self.out, d * of_x.sqrt(), half)
         self.mass += float((of_d.double() * of_x).sum())
         self.reads += len(x)
+
+    def summed(self, share: Share) -> None:
+        """What all processes saw, each its share of the texts."""
+        told = torch.tensor([self.mass, self.reads], dtype=torch.double, device=self.into.device)
+        share.add_up(self.into, self.out, told)
+        self.mass, self.reads = float(told[0]), int(told[1])
 
     def with_average(self, average: Squares, borrow: float) -> Squares:
         """A rare expert's squares know too little. They are given what `borrow` reads of its layer's average expert would have added."""
@@ -158,14 +167,22 @@ def show(matrices: list[dict[str, Any]]) -> None:
 
 
 def run(o: argparse.Namespace) -> None:
-    begin = time.time()
-    say = lambda *words: print(f"{time.time() - begin:6.0f} s", *words, flush=True)
+    if len(devices := o.device.split(",")) > 1:
+        return on_all(devices)
+    begin, share = time.time(), Share.mine()
+    first = share.number == 0
+    say = lambda *words: print(f"{time.time() - begin:6.0f} s", *words, flush=True) if first else None
     tokens, counted = load_texts(o.texts, o.first)
+    if len(tokens) < share.of:
+        raise ValueError(f"{len(tokens)} texts for {share.of} cards")
     places = int(counted.sum())
+    dice = [torch.Generator(o.device).manual_seed(o.seed * 1_000_003 + text) for text in range(len(tokens)) if share.takes(text)]  # one a text: the draw does not depend on who draws
+    tokens, counted = tokens[share.number :: share.of], counted[share.number :: share.of]
     walk = Walk(o.model, Checkpoint(o.model), o.device, o.fast)
     say(f"layer by layer the scores are those of the whole model, within {walk.prove(tokens):.2g}; not read: {len(walk.unread)} weights")
-    o.out.mkdir(parents=True, exist_ok=False)
-    dice = torch.Generator(walk.device).manual_seed(o.seed)
+    share.meet(walk.device)
+    if first:
+        o.out.mkdir(parents=True, exist_ok=False)
     calls = walk.begin(tokens, o.rows)
     depth = len(walk.layers)
     kept: dict[int, list[Tensor]] = {}
@@ -180,16 +197,19 @@ def run(o: argparse.Namespace) -> None:
     head = Squares.blank(words, walk.head.weight.shape[1], walk.device)
     at_once = max(1, (1 << 26) // words)
     back = []
-    for call, mask in zip(calls, counted.split(o.rows)):
-        sent = torch.zeros_like(call.hidden).flatten(0, 1)
-        for to, some, counts in zip(sent.split(at_once), call.hidden.flatten(0, 1).split(at_once), mask.flatten().split(at_once)):
-            leaf = some.to(walk.device).detach().requires_grad_()
-            with torch.enable_grad():
-                score = walk.scores(leaf, lambda matrix, weight: head)
-                drawn = torch.multinomial(score.detach().softmax(-1), 1, generator=dice)[:, 0]
-                (torch.nn.functional.cross_entropy(score, drawn, reduction="none") * counts.to(walk.device)).sum().backward()
-            to.copy_(leaf.grad)
-        back.append(sent.view_as(call.hidden))
+    for call, masks in zip(calls, counted.split(o.rows)):
+        sent = torch.zeros_like(call.hidden)
+        for to_text, text, mask in zip(sent, call.hidden, masks):
+            die = dice.pop(0)
+            for to, some, counts in zip(to_text.split(at_once), text.split(at_once), mask.split(at_once)):
+                leaf = some.to(walk.device).detach().requires_grad_()
+                with torch.enable_grad():
+                    score = walk.scores(leaf, lambda matrix, weight: head)
+                    drawn = torch.multinomial(score.detach().softmax(-1), 1, generator=die)[:, 0]
+                    (torch.nn.functional.cross_entropy(score, drawn, reduction="none") * counts.to(walk.device)).sum().backward()
+                to.copy_(leaf.grad)
+        back.append(sent)
+    head.summed(share)
     matrices: list[dict[str, Any]] = []
 
     def price(matrix: Matrix, layer: int | None, parts: list[Part], weight: Tensor, squares: Squares, more: dict[str, float] | None = None) -> None:
@@ -200,8 +220,8 @@ def run(o: argparse.Namespace) -> None:
     tied = walk.head.weight.data_ptr() == walk.table.weight.data_ptr() or bool(walk.model.config.get_text_config().tie_word_embeddings)
     head_name = next((name for name in walk.where[None] if name.endswith("lm_head.weight")), "lm_head.weight")
     table_name = next(name for name in walk.where[None] if re.search(r"(embed_tokens|word_embeddings|wte|tok_embeddings)\.weight$", name))
-    of_head = forms_of(walk.head.weight, head, places)
-    outside = head.packed(str(HEAD))
+    of_head = forms_of(walk.head.weight, head, places) if first else {}
+    outside = head.packed(str(HEAD)) if first else {}
     say("the head is done")
 
     def layer_back(number: int, inputs: list[Tensor]) -> None:
@@ -213,12 +233,21 @@ def run(o: argparse.Namespace) -> None:
             return tapes[matrix]
 
         parts = walk.parts(number)
-        with walk.layer(number) as parameters, Watch(parameters, note):
+        with walk.layer(number, "back") as parameters, Watch(parameters, note):
             for call, x, d in zip(calls, inputs, back):
                 leaf = x.to(walk.device).detach().requires_grad_()
                 with torch.enable_grad():
                     (sent,) = torch.autograd.grad(walk.step(number, call, leaf), leaf, d.to(walk.device))
                 d.copy_(sent)
+            if share.of > 1:
+                for matrix in parts:  # what this share has not seen another may have
+                    note(matrix, parameters[matrix.parameter] if matrix.expert is None else parameters[matrix.parameter][matrix.expert])
+                for matrix in sorted(tapes, key=str):
+                    tapes[matrix].summed(share)
+                for matrix in [m for m, seen in tapes.items() if not seen.reads]:
+                    del tapes[matrix]
+            if not first:
+                return
             held: dict[str, Tensor] = {}
             for bank in {matrix.parameter for matrix in tapes if matrix.expert is not None}:
                 experts = {matrix: one for matrix, one in tapes.items() if matrix.parameter == bank}
@@ -257,6 +286,9 @@ def run(o: argparse.Namespace) -> None:
     for call, d in zip(calls, back):
         square(table.into, walk.words(call.tokens, d).float().flatten(0, 1), False)
     table.mass, table.reads = float(tokens.numel()), tokens.numel()
+    table.summed(share)
+    if not first:
+        return
     whole = lambda name, weight: [Part(name, 0, len(weight))]
     price(TABLE, None, whole(table_name, walk.table.weight), walk.table.weight, table, of_head if tied else None)
     if not tied:
