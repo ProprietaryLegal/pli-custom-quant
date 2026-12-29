@@ -1,10 +1,10 @@
 # What the trials say
 
-[The record](trials.md), T1 to T36, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
+[The record](trials.md), T1 to T42, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
 
 ## The answer
 
-**Two steps do nearly all the work:** choose every scale by what its weights do to the output, and let later weights make good the error of earlier ones. Together they take 56 to 66 % off the KL of the plain rule, which both published quants we could compare follow. With the second side of the matrix it is 62 to 69 %. The steps cost no byte, and minutes on a small model.
+**Two steps do nearly all the work:** choose every scale by what its weights do to the output, and let later weights make good the error of earlier ones. Together they take 56 to 66 % off the KL of the plain rule, which most published quants follow. With the second side of the matrix it is 62 to 69 %. The steps cost no byte, and minutes on a small model. **Two more buy speed and closeness:** the head in INT8, 7 % faster for next to no KL (F16), and 3 to 6 % more bytes where the prices say, a quarter to a third less KL (F5).
 
 | KL, and change against plain | B: 2M, experts | A: 0.6B, dense | A, other texts | C: 30B, dense |
 |---|---|---|---|---|
@@ -45,27 +45,29 @@
 
 **F4. Never choose a setting by the KL that the rounding foretells for itself.** It favors the lightest damping, right or wrong (T25, T31). Found over foretold: plain 1.0 to 1.3, searched 1.2 to 1.4, one side 1.5 to 2.1, both 1.7 to 2.5, with light damping up to 3.8 (T21 to T31). The gap closes as the text grows: one side 2.1 at 3,000 places, 1.6 at 49,000. Sure. **By the squares of eight other texts the forecast holds:** within 5 % of the judge for eight ways (T33). That is `gauge`; it tells large differences, the judge tells small ones. Likely, one model.
 
-**F5. A few matrices carry much of the cost: give them more bits.** On A layers 0 to 5 and the last hold half of it, and 3 % more bytes, as FP8, mostly there, cut KL by 26 % (T27) and 23 % (T36). At 30B K and V hold a tenth with 0.7 % of the weights; left exact they took 9 % off (T13, T15). Sure. Which ones differs: on A up projections cost as much a byte as K and V. **Price your own model, copy no list.** *Wrong if* the same bytes in middle layers do as well.
+**F5. A few matrices carry much of the cost: give them more bits.** On A layers 0 to 5 and the last hold half of it, and 3 % more bytes, mostly there, cut KL by 26 % (T27) and 23 % (T36) as FP8, by 21 to 24 % as INT8, 6 % more by 36 % (T42). At 30B K and V hold a tenth with 0.7 % of the weights; left exact they took 9 % off (T13, T15). Sure. Which ones differs: on A up projections cost as much a byte as K and V. **Price your own model, copy no list.** *Wrong if* the same bytes in middle layers do as well.
 
 **F6. Judge a retrained quant on the model's own answers.** The maker's of the 30B model is 23 % closer than plain on public text, 48 % on its own answers (T14). Others' tests part the same way. UPSTREAM: another maker's rounding of the original is 29 % closer than the maker's quant on [68,096 places of text](https://huggingface.co/HawkBearPig/Muse-Glimmer-1.5-30B-NVFP4A16-Hybrid), and level with it on [322,164 places of the model's own answers](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Basalt/discussions/1). T13 compared on public text alone, which flattered ours. Sure for this model.
 
 **F7. Give KL and loss.** Over 19 quants of A they rank alike (0.97). Yet a quant level with the maker's in KL lost 0.0073 more on the real next word (T13), and on B both sides won in KL and lost 0.012 in loss (0.003 to 0.020). In the second test under F6 it was the other way: level in KL, perplexity 1.4 % better for the rounding. Sure that they can part; why is not known.
 
-**F8. Little text is enough, if it is like the work.** On B search needs 3,000 places, one side has all but 2 % of its gain after 12,000, and four times as many bring both sides 5 % more (T31). On A four times the text gave one side nothing and both sides 4 % (T24). Likely. Spend the hour on texts like yours, not on more.
+**F8. Little text is enough, if it is like the work.** On B search needs 3,000 places, one side has all but 2 % of its gain after 12,000, and four times as many bring both sides 5 % more (T31). On A four times the text gave one side nothing and both sides 4 % (T24). Three times its own answers among the same public texts brought those 11 % closer, code 5 % farther, all together level (T41). Likely. Spend the hour on texts like yours, not on more.
 
 **F9. A rare expert borrows from a layer that is well known:** 11 to 39 % less KL. From an unknown one it loses 11 % (T22). Likely, one small model.
 
-**F10. Price a form before anyone writes its reader, and count its bytes.** The price takes seconds, a reader most of an hour. On a V100 time follows bytes alone. Four-bit scales behind one base a row: 3 to 5 % faster for 0.3 % more error. Scales told by the codes: 11 to 13 % faster for 12 % (T18, T19). Likely. What these errors mean in KL nobody has judged.
+**F10. Price a form before anyone writes its reader, and count its bytes.** The price takes seconds, a reader most of an hour. On a V100 time follows bytes alone; in a 0.6B model on an RTX 3090 a tenth more bytes did not show (T42). Four-bit scales behind one base a row: 3 to 5 % faster for 0.3 % more error. Scales told by the codes: 11 to 13 % faster for 12 % (T18, T19). Likely. What these errors mean in KL nobody has judged.
 
 **F11. Weight error may compare scales, never tables of values** (T10). Likely.
 
-**F12. Makers' tools follow the plain rule, so a rounding of your own is worth the hour.** Quants of A by Model Optimizer and by llm-compressor lie within 1 % of it (T23), and so do 97 to 99 % of the codes of the 30B maker's (T9). Whether it beats a retrained one is open (T32).
+**F12. Most published quants follow the plain rule, so a rounding of your own is worth the hour.** Six of seven of Qwen3-0.6B do by their codes (T38), two of them lie within 1 % of it by the judge (T23), and so do 97 to 99 % of the codes of the 30B maker's (T9). The seventh passes errors on, and both sides are still 41 % closer. The bar moves: look which is new. Whether a rounding beats a retrained one is open (T32).
 
 **F13. Keep squares in FP32,** one triangle of them: the room of FP16. Twice the Cholesky factor failed, at 30B only after 34 minutes on four cards (T30). Adding 2 % of each column's own energy saves such squares for a first quant. What it buries: in layer 8 half of the eigenvalues of Q and K on the reading side, less elsewhere.
 
 **F14. Two checks on the judge, two on the tools.** The original against itself led to two faults that every other test had passed (T20). A quant spoiled on purpose came out 8 to 12 % farther all five times: the judge sees. Trying every way by brute force showed that the search was too narrow (T11). Real squares broke what made-up ones never did (T30, T35).
 
 **F15. Under 3 % is nothing until compared in pairs.** The same quant made twice differs by 1 % (T21), one matrix by up to 1.4 % (T16).
+
+**F16. Round the head too.** It is read whole for every word. In INT8 it raised KL by 0.2 % and made a 0.6B model 6.8 % faster (T39). At 30B it is priced at 4 % of the cost in NVFP4 (T15). In a model of experts it can be most of what a word reads. Likely, one model.
 
 ## Forecasts and results
 
@@ -103,8 +105,9 @@ Helpers were quick where their order held numbered questions, kept others' claim
 2. **The drafter's accepted words.** UPSTREAM (second test under F6): on structured text the rounding of the original accepted 92.9 %, the maker's quant 96.3 %, and was 9 % slower. Count them before a quant goes into service.
 3. **Four-bit scales pay for FP8.** They free 5.6 % of the bytes (ESTIMATE, 4.25 for 4.5 bits); F5 needs 3 %. The quant would be smaller, faster and closer at once.
 4. **Tuned norms after both sides,** on A. No byte, no new reader (T17).
-5. **More of the model's own answers** among the texts, and tool calls: 0.3 % of the places so far.
-6. **A few loud places** may rule the squares. Weigh them down on A and let the judge say.
-7. **Values with a signed scale** with both sides: −16 % with one (T10). Needs its own kernel.
-8. **A second pass over all groups,** by the judge (T35).
-9. **The gauge on a second model** (T33).
+5. **The head of a model of experts** in INT8 or FP8: by its bytes the largest gain in speed that is left (F16).
+6. **Tool calls** among the texts: 0.3 % of the places so far.
+7. **A few loud places** may rule the squares. Weigh them down on A and let the judge say.
+8. **Values with a signed scale** with both sides: −16 % with one (T10). Needs its own kernel.
+9. **A second pass over all groups,** by the judge (T35).
+10. **The gauge on a second model** (T33).

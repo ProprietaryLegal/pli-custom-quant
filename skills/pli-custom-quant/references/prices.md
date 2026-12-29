@@ -64,16 +64,6 @@ At every place a word is drawn from the original's own chances, and what it send
 
 Its last column says how many GB of each kind are **read for one word**. That bounds the speed of one chat; `make` prints the sum. An expert is read as seldom as it is chosen, the table of words never whole.
 
-### The head
-
-It is read whole for every word, and most published quants leave it in 16 bits. MEASURED, Qwen3-0.6B, both sides, RTX 3090: with the head in INT8 HEADSPEED at HEADKL ([T39](trials.md)). Where experts hold most of the model it weighs more: in Qwen4-35B-A3B it is 1.0 GB, the experts a word asks for 0.57 GB in NVFP4 (ESTIMATE, 248,320 × 2,048 × 2 bytes against 8 × 40 × 3 × 512 × 2,048 × 0.5625). Try it in every list: `--head int8`, or `fp8`, `nvfp4`.
-
-Many small models have no head of their own: the table of words serves as one. Give it one first, and take that copy as the original from then on, for pricing, rounding and judging:
-
-```sh
-$R untie --model $MODEL --out untied
-```
-
 Know its limits:
 
 - It is right for small errors. In our test on small random models it foretold the KL of a change within 15 percent on average, single matrices within a factor of two.
@@ -85,6 +75,18 @@ Know its limits:
 ## Choose
 
 `make --forms nvfp4,int8 --budget +3%`, or a number of bytes, gives each lot of matrices one form, or keeps it, so that all weights fit and the nats are fewest. Matrices that engines join (queries, keys and values; gate and up) are one lot with one matrix scale. For several cards or time limits put the prices into [allocate.py](fit.md#choose-together).
+
+**How far?** On Qwen3-0.6B 3, 6 and 10 % more bytes took 24, 36 and 53 % off the KL ([T42](trials.md)): each step paid. Try them one after another, and stop where the engine is no longer faster than the best other, where the memory ends, or where the form that was ordered would no longer be the larger part.
+
+## The head
+
+It is read whole for every word, and most published quants leave it in 16 bits. MEASURED, Qwen3-0.6B, both sides, RTX 3090: with the head in INT8 one chat writes 6.8 % faster, and KL rises by 0.2 % ([T39](trials.md)). Where experts hold most of the model it weighs more: in Qwen4-35B-A3B it is 1.0 GB, the experts a word asks for 0.57 GB in NVFP4 (ESTIMATE, 248,320 × 2,048 × 2 bytes against 8 × 40 × 3 × 512 × 2,048 × 0.5625). Try it in every list: `--head int8`, or `fp8`, `nvfp4`.
+
+Many small models have no head of their own: the table of words serves as one. Then a rounded head makes the file larger, by 0.16 GB there, and the model faster all the same. Give it a head first, and take that copy as the original from then on, for pricing, rounding and judging:
+
+```sh
+$R untie --model $MODEL --out untied
+```
 
 ## Round
 

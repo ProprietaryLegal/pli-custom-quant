@@ -767,8 +767,10 @@ class Rehearsal(InAFolder):
             model = model_in(self.at, "deepseek_v3")
         fit = texts_in(self.at / "fit.safetensors", words(24, 40, 3))
         texts_in(self.at / "test.safetensors", words(24, 40, 4), ["prose", "code"] * 12)
+        texts_in(self.at / "aside.safetensors", words(8, 40, 5))
         plan = self.at / "plan.json"
-        plan.write_text(json.dumps({"model": model.name, "fit": "fit.safetensors", "test": "test.safetensors", "work": "work", "quants": [{"name": "searched", "make": "--rule searched"}]}))
+        plan.write_text(json.dumps({"model": model.name, "fit": "fit.safetensors", "test": "test.safetensors", "aside": "aside.safetensors", "work": "work",
+                                    "quants": [{"name": "searched", "make": "--rule searched"}, {"name": "ours", "make": "gauged"}]}))
         said = self.do("rehearse", plan, "--out", self.at / "small", "--layers", 2)
         self.assertIn("2 of 6 layers, 2 kinds of them", said)
         self.assertIn("Every step went through", said)
@@ -850,6 +852,16 @@ class Texts(unittest.TestCase):
             path.write_text("".join(json.dumps({"split": split, "kind": "prose", "source": f"one book#{i}", "text": "x"}) + "\n" for i, split in enumerate(("fit", "test"))))
             with self.assertRaisesRegex(ValueError, "splits"):
                 sets.documents(path, "fit", False)
+
+    def test_three_times_as_many_prompts_to_learn_from(self) -> None:
+        """Two texts of every public collection that the template names, and six prompts for the model to answer in what it learns from."""
+        pool = [{"text": "x" * 9000, "content": "x" * 9000, "instruction": f"What is {i} and {i}, please?", "parent_id": None, "lang": "en"} for i in range(9)]
+        asked = [one | {"text": one["instruction"]} for one in pool]
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "lines", side_effect=lambda urls, most: asked if "oasst" in urls[0] else pool), contextlib.redirect_stdout(io.StringIO()):
+            tool("texts", "fetch", "--each", 2, "--out", Path(folder, "documents.jsonl"))
+            got = [json.loads(line) for line in Path(folder, "documents.jsonl").read_text().splitlines()]
+        count = lambda split, prompt: sum(one["split"] == split and one["prompt"] == prompt for one in got)
+        self.assertEqual([count(split, prompt) for split in ("fit", "test") for prompt in (False, True)], [6, 6, 6, 2])
 
     def test_some_are_kept_aside(self) -> None:
         """Twelve texts of prose, then thirty of law: aside go the first four of each, the rest stays in order, none is lost or in both."""

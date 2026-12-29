@@ -1,6 +1,6 @@
 ---
 name: pli-custom-quant
-description: "Make our own quant of a model, closer to the original and faster than what exists: requantize from the original weights (NVFP4, MXFP4, FP8, EXL3, 2 to 9 bits), fit it to a machine, an engine or a kind of work, prove it, publish it. Use for 'quant', 'requant', 'quantize', 'better than the maker's NVFP4', 'make it fit', which matrices to leave alone, experts and their routing, calibration texts, comparing the quants of a model, or checking their quality and speed. Hand kernel work to pli-volta-builder."
+description: "Make our own quant of a model, closer to the original and faster than what exists: requantize from the original weights (NVFP4, MXFP4, FP8, INT8, EXL3, 2 to 9 bits), fit it to a machine, an engine or a kind of work, prove it, publish it. Use for 'quant', 'requant', 'quantize', 'better than the maker's NVFP4', 'make it fit', which matrices to leave alone, experts and their routing, calibration texts, comparing the quants of a model, or checking their quality and speed. Hand kernel work to pli-volta-builder."
 ---
 
 # PLI Custom Quant
@@ -13,7 +13,7 @@ It is short. Settle the rest yourself, write it into [the plan](templates/plan.m
 
 | Said | Means |
 |---|---|
-| "our own", "better" | Closer to the original than the best quant there is, the maker's included, in no more bytes: by one judge, on public texts **and** on the model's own answers, borders clear of zero. |
+| "our own", "better" | Closer to the original than the best quant there is, the maker's included: by one judge, on public texts **and** on the model's own answers, borders clear of zero. In no more bytes, or say how many more and what they buy. |
 | "faster" | Fewer bytes read for each word: [the head first](references/prices.md#the-head). Or a form the kernels read faster. Timed on the engine beside the best other. How well the values are rounded changes no speed. |
 | "for our engine" | [A form its loader reads](references/prices.md#publish) on that very card, today. Any other is [priced](references/formats.md) before someone writes a reader. |
 | "make it fit" | [Budget](references/machine.md) first, the longest chats and the drafter reserved. |
@@ -47,7 +47,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 
 | Choice | What we do | Rests on |
 |---|---|---|
-| Bits, where | More for the dearest matrices, by your own prices: 3 % more bytes first | [RCO](references/research.md#bits-where-they-pay-rco), [T27, T15](references/trials.md) |
+| Bits, where | More for the dearest matrices, by your own prices: 3 % more bytes first, then 6, while the engine is no slower | [RCO](references/research.md#bits-where-they-pay-rco), [T27, T42](references/trials.md) |
 | Head | INT8 or FP8, not 16 bits | T39 |
 | Scale | Searched by what the column reads | [H-Scale](references/research.md#scales-by-what-the-column-reads-h-scale), T10, T11 |
 | Rounding | Errors passed on | [GPTQ](references/research.md#errors-passed-on-gptq), T10, T23 |

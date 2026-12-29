@@ -8,7 +8,7 @@ Give your agent a model and a machine. You get a smaller model that fits, made f
 - **Good at this work:** what every matrix costs you in quality on your own texts, so that the dear ones keep their bits.
 - **From one list:** name the quants you want and what you expect of each. The first layers go through every step in minutes, and tell what fails and how long the rest takes. Then all are made, judged and compared, on one machine or several, and the book is written for you.
 
-It works on any causal Transformers model, mixtures of experts included, one layer in memory at a time. On Qwen3-0.6B its NVFP4 loses **62 % less** than the usual rounding, in the same bytes and the same published form:
+It works on any causal Transformers model, mixtures of experts included, one layer in memory at a time. On Qwen3-0.6B its NVFP4 loses **62 % less** than the usual rounding, in the same bytes and the same published form, and 41 % less than the best other we found:
 
 | Rounding, all in NVFP4 | Distance from the original (KL) | Same first word |
 |---|---|---|
@@ -16,6 +16,8 @@ It works on any causal Transformers model, mixtures of experts included, one lay
 | Scales searched | 0.093 | 86.8 % |
 | Errors passed on, one side | 0.066 | 89.0 % |
 | **Errors passed on, both sides** | **0.060** | **89.8 %** |
+| The same, head and dearest matrices in INT8 | 0.047 | 90.7 % |
+| [The best other](https://huggingface.co/Xylolabs/Qwen3-0.6B-NVFP4), December 2026 | 0.102 | 86.5 % |
 
 MEASURED 2026-12-29 on one RTX 3090, one run each, 121 public texts. [Borders, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
 
