@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """What have others made of this model? Before any work of your own.
 
-    others list ORG/MODEL                     its quants on Hugging Face: form, size, licence, use
-    others same ORG/MODEL ORG/QUANT           did they retrain it? holds the small weights that nobody rounds (norms, biases) against the original's, byte by byte
+    others list ORG/MODEL                     its quants on Hugging Face: form, last change, licence, use; those that name it as their base and those that only bear its name
+    others same ORG/MODEL ORG/QUANT           did they retrain it, and by which rule did they round it? A few megabytes of both are read, not the whole
 
-A retrained quant is a model of its own: never put its matrices beside the original's norms, or the other way round. Only the names of public models go over the network.
+Retrained: the small weights that nobody rounds (norms, biases) are not the original's, byte by byte. Such a quant is a model of its own: never put its matrices beside the
+original's norms, or the other way round. The rule: of four of its NVFP4 matrices, how many codes and scales are those that plain rounding gives. Nearly all: one such quant
+stands for all of them. Only the names of public models go over the network.
 """
 from __future__ import annotations
 
@@ -12,11 +14,19 @@ import argparse
 import json
 import re
 import struct
+import urllib.parse
 import urllib.request
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
+
+import torch
+from torch import Tensor
+
+from fourbit import NVFP4, Blocks, searched
+from walk import Checkpoint, plain_names
 
 HUB = "https://huggingface.co"
 FORMS = ("nvfp4", "mxfp4", "fp8", "gguf", "awq", "gptq", "exl3", "exl2", "mlx", "int4", "int8", "4-bit", "8-bit", "compressed-tensors", "bitsandbytes")
@@ -65,55 +75,95 @@ class Hub:
 
 
 Place = tuple[str, list[int], str, int, int]
+TYPES = {"BF16": torch.bfloat16, "F16": torch.half, "F32": torch.float, "F8_E4M3": torch.float8_e4m3fn, "U8": torch.uint8, "I8": torch.int8, "I32": torch.int32, "I64": torch.int64}
 
 
-def small(files: Files, most: int = 1 << 20) -> dict[str, Place]:
-    """Weights in plain floating point with one side, by name: type, shape, file, and where they lie in it."""
-    out: dict[str, Place] = {}
-    for name in files.names():
-        (size,) = struct.unpack("<Q", files.part(name, 0, 8))
-        for key, held in json.loads(files.part(name, 8, 8 + size)).items():
-            if key != "__metadata__" and len(held["shape"]) == 1 and held["dtype"] in ("BF16", "F16", "F32") and held["data_offsets"][1] - held["data_offsets"][0] <= most:
-                if not re.search(r"(_scale|scale_2|zero_point)$", key):
+class Far(Checkpoint):
+    """A checkpoint of which only the parts asked for are read. `at`: of every tensor its type, shape, file, and where it lies in it."""
+
+    def __init__(self, files: Files):
+        self.source, self.at = files, dict[str, Place]()
+        for file in files.names():
+            (size,) = struct.unpack("<Q", files.part(file, 0, 8))
+            for name, held in json.loads(files.part(file, 8, 8 + size)).items():
+                if name != "__metadata__":
                     start, stop = held["data_offsets"]
-                    out[key] = (held["dtype"], held["shape"], name, 8 + size + start, 8 + size + stop)
-    return out
+                    self.at[name] = (held["dtype"], held["shape"], file, 8 + size + start, 8 + size + stop)
+        self.places, self.names = {name: place[2] for name, place in self.at.items()}, plain_names(self.at)
+
+    def form(self, name: str) -> tuple[str, list[int]]:
+        return self.at[name][:2]
+
+    def bytes_of(self, name: str) -> bytes:
+        return self.source.part(*self.at[name][2:])
+
+    def raw(self, name: str) -> Tensor:
+        kind, shape = self.form(name)
+        return torch.frombuffer(bytearray(self.bytes_of(name)), dtype=TYPES[kind]).view(shape)
 
 
-def same(original: Files, quant: Files, most: int = 48) -> tuple[int, int, int]:
-    """How many of the small weights both have alike, how many were held against each other, how many there are. Evenly through the model if there are more than `most`."""
-    ours, theirs = small(original), small(quant)
-    both = [name for name in ours if name in theirs and ours[name][:2] == theirs[name][:2]]
-    some = both[:: max(1, -(-len(both) // most))]
-    alike = sum(original.part(*ours[name][2:]) == quant.part(*theirs[name][2:]) for name in some)
+def evenly(names: list[str], most: int) -> list[str]:
+    return names[:: max(1, -(-len(names) // most))]
+
+
+def same(original: Far, quant: Far, most: int = 48) -> tuple[int, int, int]:
+    """Of the small weights, those with one side: how many both have alike, how many were held against each other, how many there are. Evenly through the model if they are many."""
+    small = lambda name: name in quant.at and len(original.form(name)[1]) == 1 and original.form(name)[0] in ("BF16", "F16", "F32") and original.form(name) == quant.form(name)
+    both = [name for name in original.names if name in original.at and small(name)]
+    some = evenly(both, most)
+    with ThreadPoolExecutor(8) as pool:
+        alike = sum(pool.map(lambda name: original.bytes_of(name) == quant.bytes_of(name), some))
     return alike, len(some), len(both)
 
 
+def like_plain(original: Far, quant: Far, count: int = 4) -> tuple[float, float] | None:
+    """The share of codes and of scales that the makers' plain rule gives as well, with the quant's own matrix scales. Of the smallest NVFP4 matrices, evenly through the model."""
+    fours = [name for name in quant.names if name in original.at and any(name + end in quant.at for end in ("_scale_2", "_global_scale"))]
+    if not fours:
+        return None
+    size = lambda name: torch.Size(original.form(name)[1]).numel()
+    least, codes, scales = min(map(size, fours)), [], []
+    for name in evenly([name for name in fours if size(name) == least], count):
+        made = quant.rounded(name)
+        if not isinstance(made, Blocks) or made.form is not NVFP4:
+            raise ValueError(f"{name} is no NVFP4")
+        plain = searched(original.tensor(name), scale=made.matrix_scale, plain=True)
+        codes.append(float((made.codes == plain.codes).float().mean()))
+        scales.append(float((made.scales == plain.scales).float().mean()))
+    return sum(codes) / len(codes), sum(scales) / len(scales)
+
+
 def run_list(o: argparse.Namespace) -> None:
-    found = json.loads(get(f"{HUB}/api/models?filter=base_model:quantized:{o.model}&sort=downloads&direction=-1&limit=1000&full=true"))
-    if not found:
-        print(f"No quant names {o.model} as its base. Quants that do not say so are not found here: search by name as well.")
-        return
+    ask = lambda what: json.loads(get(f"{HUB}/api/models?{what}&sort=downloads&direction=-1&limit=1000&full=true"))
+    found = ask(f"filter=base_model:quantized:{o.model}")
+    named = {one["id"] for one in found} | {o.model}
+    by_name = [one for one in ask("search=" + urllib.parse.quote(f"{o.model.partition('/')[2]} {o.form or ''}".strip())) if one["id"] not in named]
     forms: Counter[str] = Counter()
-    for one in found:
+    for one in found + by_name:
         words = f"{one['id']} {' '.join(one.get('tags', []))}".lower()
         one["forms"] = [form for form in FORMS if form in words] or ["?"]
-        forms.update(one["forms"][:1])
-    print(f"{len(found)}{' or more' if len(found) == 1000 else ''} quants of {o.model}, by form: {', '.join(f'{form} {n}' for form, n in forms.most_common())}\n")
-    shown = [one for one in found if not o.form or o.form in one["forms"]][: o.most]
+    by_name = [one for one in by_name if one["forms"] != ["?"]]
+    forms.update(one["forms"][0] for one in found)
+    print(f"{len(found)}{' or more' if len(found) == 1000 else ''} quants name {o.model} as their base, by form: {', '.join(f'{form} {n}' for form, n in forms.most_common()) or 'none'}. "
+          f"{len(by_name)} more only bear its name\n")
+    shown = sorted((one for one in found + by_name if not o.form or o.form in one["forms"]), key=lambda one: -one.get("downloads", 0))[: o.most]
     for one in shown:
         licence = next((tag.removeprefix("license:") for tag in one.get("tags", []) if tag.startswith("license:")), "no licence named")
-        print(f"{one.get('downloads', 0):>9} a month  {one.get('lastModified', '')[:10]}  {'/'.join(one['forms'][:2]):16} {licence:14} {HUB}/{one['id']}")
+        beside = "" if one["id"] in named else "  (by its name only)"
+        print(f"{one.get('downloads', 0):>9} a month  {one.get('lastModified', '')[:10]}  {'/'.join(one['forms'][:2]):16} {licence:14} {HUB}/{one['id']}{beside}")
 
 
 def run_same(o: argparse.Namespace) -> None:
-    original, quant = (Folder(Path(place)) if Path(place).is_dir() else Hub.newest(place) for place in (o.original, o.quant))
+    original, quant = (Far(Folder(Path(place)) if Path(place).is_dir() else Hub.newest(place)) for place in (o.original, o.quant))
     alike, looked, there = same(original, quant)
     if not looked:
         print("INCONCLUSIVE: the two have no small weights of the same name, type and shape")
         raise SystemExit(3)
     told = "rounded from the original" if alike == looked else "RETRAINED or changed: its matrices and the original's norms do not belong together"
     print(f"{alike} of {looked} small weights are the original's, byte by byte ({there} in both): {told}")
+    if alike == looked and (like := like_plain(original, quant)):
+        told = "the makers' plain rule" if min(like) > 0.9 else "scales searched, errors passed on, or both: judge it"
+        print(f"{100 * like[0]:.0f} % of its codes and {100 * like[1]:.0f} % of its scales are those of plain rounding: {told}")
 
 
 def add(sub: Any) -> None:

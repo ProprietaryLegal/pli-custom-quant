@@ -9,7 +9,7 @@ Read the book of `trials` in this order:
 2. **KL against the best there is,** paired, with its borders. Borders that hold 0: no difference. Under 3 % is a tie even then; the same quant made twice differs by 1 % ([F15](findings.md#findings)). Of two that tie take the one that is smaller, faster or simpler.
 3. **By kind of text.** A mean hides a loss. On the model's own answers a retrained quant is far ahead of what public text shows ([F6](findings.md#findings)).
 4. **Loss on the real next word.** It can part from KL ([F7](findings.md#findings)). Give both.
-5. **Speed on the engine,** with the approved file. Bytes foretell it, kernels decide it.
+5. **Speed on the engine,** beside the best other. Bytes read for each word foretell it, kernels decide it.
 
 **Better** is a quant that wins 2 and loses none of 3 to 5. Say of anything else what it wins and what it loses.
 
@@ -37,20 +37,30 @@ python3 scripts/requant.py judge compare $J --pair plain both
 
 Without a trial the rule gives no verdict. [What we measured](prices.md#measured).
 
-## Check answers next
+## Then the engine
 
-Closeness cannot establish correctness. Generate paired answers with matched
-settings. Blind and shuffle them. Apply the frozen rubric and executable
-checks. Report wins, ties, losses, critical errors and truncations by kind
-with uncertainty across tasks. Hold the pack until the answer rule passes.
+Start the quant in the engine that will serve it, and the best other beside it, with the same room for their chats and no cache of prompts:
 
-## Measure speed last
+```sh
+vllm serve public --served-model-name m --port 8001 --kv-cache-memory-bytes 600000000 --gpu-memory-utilization 0.1 --no-enable-prefix-caching --max-model-len 4096
+$R engine loss  --texts test.safetensors --judged work/judged ours=http://localhost:8001
+$R engine speed --texts test.safetensors --out speed.json theirs=http://localhost:8002 ours=http://localhost:8001
+```
 
-Alternate the approved pack and baseline on the same machine. Match lengths,
-concurrency, cache state, warm-up and draft settings. Report latency to the initial
-token, prefill and decode rates separately, wall time, peak memory and
-spread across repeats. Count only delivered output. Check every planned
-workload against its target. Repeat the proof if a speed change can alter answers.
+- **On a card that others use** vLLM needs both limits: with the first alone it still asks for 90 % of the card. Two minutes from start to first answer is usual.
+- **`loss`: does the engine read what was judged?** The loss on the real next word at the judge's own places. MEASURED in three quants: within 0.001 of the judge's. More than that is another file, another form or a fault of the reader.
+- **`speed`: the servers in turn, lap by lap,** so that what others do on the card falls on all alike: one chat and sixteen, writing, then a long text read. Judge by the change lap by lap, not by two medians. A drafter is a test of its own: count its accepted words with each quant.
+
+## Right answers
+
+Closeness cannot establish correctness. School sums can, for a start: each has one right answer, and anybody understands the figure. The original is the first server:
+
+```sh
+curl -Lo sums.jsonl https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl
+$R engine sums --questions sums.jsonl original=http://localhost:8003 ours=http://localhost:8001
+```
+
+400 sums tell only large differences: where the two part on forty, 27 to 13 is the least that is not chance. KL is far keener. For answers of your own work: pair them with matched settings, blind and shuffle, apply a rubric written before, and report wins, ties, losses, grave errors and cut-off answers by kind.
 
 ## Another runtime
 

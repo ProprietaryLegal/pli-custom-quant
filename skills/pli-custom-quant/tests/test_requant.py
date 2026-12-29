@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """python3 -m unittest test_requant    On a processor alone, without network. What is expected comes from the forms' definitions, from trying every way there is, from
-Transformers' own whole model, from a published file and from changing a model and measuring. A card's program is tried if ROUNDING_SO names it."""
+Transformers' own whole model, from a published file and from changing a model and measuring. A card's program is tried if ROUNDING_SO names it, the whole way on a card if REQUANT_CARD
+names that."""
 from __future__ import annotations
 
 import contextlib
@@ -25,6 +26,7 @@ from safetensors.torch import load_file, save_file
 from transformers import AutoConfig, AutoModelForCausalLM
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import engine
 import gauge
 import judge
 import others
@@ -33,7 +35,7 @@ import requant
 import texts as sets
 import trials
 from checkpoint import tied_heads
-from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, nearest_code, searched, spoiled
+from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, int8, nearest_code, searched, spoiled
 from make import budget, choose, joined
 from prices import Squares, average, folded, limit_of, show_loud, unfolded
 from rounding import OnCard, cost, halves, in_torch, rounded
@@ -151,6 +153,26 @@ class Forms(unittest.TestCase):
             save_file({"d.weight": torch.zeros(4, 4, dtype=torch.uint8), "d.weight_scale": torch.ones(4)}, f"{folder}/model.safetensors")
             with self.assertRaisesRegex(ValueError, "does not know"):
                 Checkpoint(folder).tensor("d.weight")
+
+    def test_whole_numbers(self) -> None:
+        """The plain rule: the largest weight of a row is 127 or -127, and no weight is farther off than half a step. The search leaves no more error than any of its scales. A file has them
+        as whole numbers, or as compressed-tensors packs them: four in 32 bits, the first lowest, each with 128 added."""
+        weight, heavy = torch.randn(6, 32) * torch.rand(6, 1), torch.rand(32)
+        plain, best = int8(weight, plain=True), int8(weight, heavy)
+        self.assertEqual(plain.values.abs().amax(1).tolist(), [127] * 6)
+        self.assertTrue(bool(((plain.dense() - weight).abs() <= plain.scales.float() * 0.505).all()))  # BF16 has the scale within a two hundred and fiftieth
+        error = lambda dense: ((dense - weight).square() * heavy).sum(1)
+        for share in (0.7, 0.8, 0.9, 1.0):
+            scale = (weight.abs().amax(1, keepdim=True) / 127 * share).bfloat16().float()
+            self.assertTrue(bool((error(best.dense()) <= error((weight / scale).round().clamp(-127, 127) * scale) * (1 + 1e-5)).all()))
+        packed = {"a.weight_packed": torch.tensor([129 + 127 * 256 + 255 * 65536 + 1 * 2**24, 128 + 128 * 256 + 128 * 65536 + 193 * 2**24], dtype=torch.long).to(torch.uint32).view(torch.int32).view(1, 2),
+                  "a.weight_scale": torch.tensor([[0.5]], dtype=torch.bfloat16), "a.weight_shape": torch.tensor([1, 8])}
+        with tempfile.TemporaryDirectory() as folder:
+            save_file(packed | best.published("b"), f"{folder}/model.safetensors")
+            held = Checkpoint(folder)
+            self.assertEqual(sorted(held.names), ["a.weight", "b.weight"])
+            self.assertEqual(held.tensor("a.weight").tolist(), [[0.5, -0.5, 63.5, -63.5, 0, 0, 0, 32.5]])
+            self.assertTrue(torch.equal(held.tensor("b.weight"), best.dense()))
 
     def test_llm_compressor_divides_by_the_matrix_scale(self) -> None:
         """compressed-tensors, nvfp4-pack-quantized: weight = code x scale / weight_global_scale. Code 7 is 6, byte 0x38 is 1.0."""
@@ -411,6 +433,61 @@ class Whole(InAFolder):
             told = json.loads((at / "public" / "config.json").read_text())["quantization_config"]
             self.assertEqual((told["quant_method"], told["quant_algo"], told["group_size"]), ("modelopt", "W4A16_NVFP4", 16))
             self.assertEqual("lm_head" in told["ignore"], True)
+
+    def test_a_head_of_its_own_in_the_form_of_llm_compressor(self) -> None:
+        """A model whose head is its table of words cannot have the head rounded; its untied copy can. The copy is the same model, and so is a tied quant held against it. Written as
+        compressed-tensors the head and the dearest matrices are INT8 with a scale a row, all others NVFP4; read again they are what was judged."""
+        tied, model = model_in(self.at, "llama"), self.at / "untied"
+        fit, test = texts_in(self.at / "fit.safetensors", words(12, 32, 3)), texts_in(self.at / "test.safetensors", words(8, 32, 4))
+        self.do("prices", "--model", tied, "--texts", fit, "--out", self.at / "tied-squares")
+        with self.assertRaisesRegex(ValueError, "`untie` gives it one of its own"):
+            tool("make", "--model", tied, "--squares", self.at / "tied-squares", "--head", "int8", "--out", self.at / "none")
+        self.do("untie", "--model", tied, "--out", model)
+        judge = ("--model", model, "--texts", test, "--out", self.at / "judge")
+        self.do("judge", "original", *judge)
+        self.assertIn("all          KL 0.00000", self.do("judge", "quant", *judge, "--name", "tied", "--quant", tied))
+        self.do("prices", "--model", model, "--texts", fit, "--out", self.at / "squares")
+        make = ("make", "--model", model, "--squares", self.at / "squares", "--rule", "searched")
+        self.do(*make, "--head", "int8", "--forms", "nvfp4,int8", "--budget", "+15%", "--out", self.at / "made")
+        self.do(*make, "--out", self.at / "kept")
+        made, kept = (json.loads((self.at / name / "made.json").read_text()) for name in ("made", "kept"))
+        forms = {name: one["form"] for name, one in made["matrices"].items()}
+        self.assertEqual((forms["lm_head.weight"], set(forms.values()), "lm_head.weight" in kept["matrices"]), ("int8", {"nvfp4", "int8"}, False))
+        # Read for each word, by hand: head and layers whole, the table not at all. The model's files are in FP32; norms are 64 numbers each, five of them.
+        shapes = {name: Checkpoint(model).form(name)[1] for name in forms}
+        by_hand = 5 * 64 * 4 + sum(NVFP4.size(*shape) if forms[name] == "nvfp4" else shape[0] * shape[1] + 2 * shape[0] for name, shape in shapes.items())
+        self.assertEqual(made["read"], by_hand)
+        self.assertEqual(kept["read"], 5 * 64 * 4 + 96 * 64 * 4 + sum(NVFP4.size(*shape) for name, shape in shapes.items() if name != "lm_head.weight"))
+        with self.assertRaisesRegex(ValueError, "form of modelopt"):
+            tool("checkpoint", "--model", model, "--made", self.at / "made", "--out", self.at / "none")
+        self.do("checkpoint", "--model", model, "--made", self.at / "made", "--as", "compressed-tensors", "--out", self.at / "public")
+        public, config = Checkpoint(self.at / "public"), json.loads((self.at / "public" / "config.json").read_text())
+        for name, (rows, columns) in shapes.items():
+            want = {"_packed": ("U8", [rows, columns // 2]), "_scale": ("F8_E4M3", [rows, columns // 16]), "_global_scale": ("F32", [1])} if forms[name] == "nvfp4" else {
+                "_packed": ("I32", [rows, columns // 4]), "_scale": ("BF16", [rows, 1]), "_shape": ("I64", [2])}
+            self.assertEqual({end: public.form(name + end) for end in want}, want, name)
+            self.assertNotIn(name, public.places)
+        groups = config["quantization_config"]["config_groups"]
+        self.assertFalse(config["tie_word_embeddings"])
+        self.assertEqual({(target + ".weight", group["weights"]["num_bits"]) for group in groups.values() for target in group["targets"]}, {(name, 4 if form == "nvfp4" else 8) for name, form in forms.items()})
+        self.assertEqual(config["quantization_config"]["ignore"], [])
+        for name in ("made", "public"):
+            self.do("judge", "quant", *judge, "--name", name, "--quant", self.at / name)
+        one, other = (np.load(self.at / "judge" / "test" / f"{name}.npz")["kl"] for name in ("made", "public"))
+        self.assertTrue(np.allclose(one, other, rtol=1e-3, atol=1e-7))
+        self.assertGreater(one.mean(), 1e-5)
+
+    def test_an_expert_is_read_as_often_as_it_is_asked(self) -> None:
+        """Each word asks two of four experts of the same size: half of their bytes. Everything else is read whole, but for the table of words."""
+        model = model_in(self.at, "mixtral")
+        self.do("prices", "--model", model, "--texts", texts_in(self.at / "fit.safetensors", words(8, 32)), "--out", self.at / "squares")
+        self.do("make", "--model", model, "--squares", self.at / "squares", "--rule", "plain", "--out", self.at / "made")
+        source, by_hand = Checkpoint(model), 0.0
+        for name in source.names:
+            shape = source.form(name)[1]
+            whole = 4 * float(np.prod(shape)) if len(shape) == 1 or "gate." in name or "lm_head" in name else NVFP4.size(*shape)
+            by_hand += 0 if "embed" in name else whole / 2 if "experts" in name else whole
+        self.assertAlmostEqual(json.loads((self.at / "made" / "made.json").read_text())["read"] / by_hand, 1, places=6)
 
     def test_a_tied_head_is_left_out_only_when_it_is_the_table(self) -> None:
         table, tied = torch.randn(9, 4), {"tie_word_embeddings": True}
@@ -721,6 +798,31 @@ class Rehearsal(InAFolder):
         self.assertIn("STOPPED at make unknown: ValueError: no such form: nvfp5", said)
 
 
+@unittest.skipUnless(os.environ.get("REQUANT_CARD") and os.environ.get("ROUNDING_SO"), "REQUANT_CARD=cuda:0 beside ROUNDING_SO tries the whole way on a card")
+class OnACard(InAFolder):
+    def test_a_card_finds_what_a_processor_finds(self) -> None:
+        """Prices, the four layers of texts kept aside, gauge, make and judge: by two processes on a card with FP16 factors, and by one on the processor. Each draws the words by its own
+        dice, and with 960 places two draws differ by about 3 %: so the two may differ by three times that."""
+        card = os.environ["REQUANT_CARD"]
+        with mock.patch.dict(KINDS, {"qwen3": KINDS["qwen3"] | dict(num_hidden_layers=6)}):
+            model = model_in(self.at, "qwen3")
+        fit, aside, test = (texts_in(self.at / f"{name}.safetensors", words(24, 40, seed)) for name, seed in (("fit", 3), ("aside", 5), ("test", 7)))
+        gauged, judged, program = [], [], ("--program", os.environ["ROUNDING_SO"])
+        for name, devices, device, fast in (("one", "cpu", "cpu", ()), ("card", f"{card},{card}", card, ("--fast",))):
+            at = self.at / name
+            self.do("prices", "--model", model, "--texts", fit, "--out", at / "squares", "--device", devices, *fast)
+            self.do("prices", "--model", model, "--texts", aside, "--few", "--out", at / "aside", "--device", devices, *fast)
+            self.do("gauge", "--model", model, "--squares", at / "squares", "--other", at / "aside", "--out", at / "gauge.json", "--device", devices, *(program if fast else ()), "one", "both")
+            self.do("make", "--model", model, "--squares", at / "squares", "--out", at / "both", "--device", devices, *(program if fast else ()))
+            for more in (("original",), ("quant", "--name", "both", "--quant", at / "both")):
+                self.do("judge", more[0], "--model", model, "--texts", test, "--out", at / "judge", "--device", device, *fast, *more[1:])
+            gauged.append(json.loads((at / "gauge.json").read_text())["nats"])
+            judged.append(float(np.load(at / "judge" / "test" / "both.npz")["kl"].mean()))
+        for way, nats in gauged[0].items():
+            np.testing.assert_allclose(np.sum(gauged[1][way], 0), np.sum(nats, 0), rtol=0.1, err_msg=way)
+        self.assertAlmostEqual(judged[1] / judged[0], 1, delta=0.1)
+
+
 class HowManyTexts(unittest.TestCase):
     def test_so_many_texts_tell_it_four_times_in_five(self) -> None:
         """Two quants by chance, the second 6 % farther. `enough` reads from one set of 60 texts how many it takes; drawn 200 times, so many texts must tell it in about 80 %."""
@@ -820,14 +922,107 @@ class Texts(unittest.TestCase):
             self.assertEqual([(w, c) for _, w, c, _ in sets.packed(path, 8)], [([1, 2, 3, 4, 5, 6, 1, 2], [0, 0, 1, 1, 1, 0, 0, 0])])
 
 
+class Engine(InAFolder):
+    def test_loss_and_speed_of_a_server(self) -> None:
+        """A server that gives the word w a chance of e^(-w/10), and takes 2 or 4 thousandths of a second for a word: so the loss is a tenth of the mean of the words that follow, and the
+        slow one writes half as fast."""
+        def server(wait: float) -> str:
+            class Server(http.server.BaseHTTPRequestHandler):
+                def do_GET(self) -> None:
+                    self.answer(json.dumps({"data": [{"id": "it"}]}))
+
+                def answer(self, *lines: str) -> None:
+                    self.send_response(200)
+                    self.end_headers()
+                    for line in lines:
+                        self.wfile.write(line.encode())
+
+                def do_POST(self) -> None:
+                    asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                    if "messages" in asked:
+                        question = int(asked["messages"][0]["content"].split()[0])
+                        words = f"{question} and 1 make {question + 1:,}.00 in all." if question % (2 if wait > 0.003 else 10) else "I cannot"
+                        return self.answer(json.dumps({"choices": [{"message": {"content": words}, "finish_reason": "stop" if question else "length"}]}))
+                    if not asked.get("stream"):
+                        return self.answer(json.dumps({"choices": [{"prompt_logprobs": [None, *({str(w): {"logprob": -w / 10}} for w in asked["prompt"][1:])]}]}))
+                    self.answer()
+                    for _ in range(asked["max_tokens"]):
+                        time.sleep(wait)
+                        self.wfile.write(b'data: {"choices": []}\n\n')
+                    self.wfile.write(b"data: [DONE]\n\n")
+
+                def log_message(self, *_: Any) -> None:
+                    pass
+
+            here = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+            threading.Thread(target=here.serve_forever, daemon=True).start()
+            self.addCleanup(here.server_close)
+            self.addCleanup(here.shutdown)
+            return f"http://127.0.0.1:{here.server_port}"
+
+        tokens, counted = words(4, 300), torch.ones(4, 300, dtype=torch.uint8)
+        counted[1, :150] = 0
+        test = self.at / "test.safetensors"
+        save_file({"tokens": tokens.int(), "counted": counted}, test)
+        test.with_suffix(".json").write_text(json.dumps({"kinds": ["prose", "code", "prose", "code"]}))
+        follow = tokens[:, 1:].double() / 10
+        want = {"prose": float(follow[[0, 2]].mean()), "code": float(torch.cat((follow[1, 150:], follow[3])).mean())}
+        judged = self.at / "judged" / "test"
+        judged.mkdir(parents=True)
+        np.savez(judged / "fast.npz", loss=np.concatenate((follow.numpy() - 0.25, np.full((4, 1), np.nan)), 1))
+        fast, slow = f"fast={server(0.002)}", f"slow={server(0.004)}"
+        said = self.do("engine", "loss", "--texts", test, "--judged", self.at / "judged", fast)
+        self.assertIn(f"over {4 * 299 - 150} places; prose {want['prose']:.4f}, code {want['code']:.4f}", said)
+        self.assertIn("+0.2500 by the engine; of single texts at most +0.2500", said)
+        self.do("engine", "speed", "--texts", test, "--laps", 1, "--read", 200, "--out", self.at / "laps.json", slow, fast)
+        laps = json.loads((self.at / "laps.json").read_text())
+        self.assertEqual(list(laps), ["1 chat, 256 words each", "16 chats, 128 words each", "200 words read"])
+        self.assertAlmostEqual(laps["1 chat, 256 words each"]["fast"][0] / laps["1 chat, 256 words each"]["slow"][0], 2, delta=0.5)
+        # Twenty sums, 0 + 1 to 19,000 + 1. The fast one fails at every tenth, the slow one at every second: eight that only one can, which a coin parts so 2 times in 256.
+        (self.at / "sums.jsonl").write_text("".join(json.dumps({"question": f"{i if i < 19 else 19001} and 1?", "answer": f"Add 1.\n#### {i + 1 if i < 19 else '19,002'}"}) + "\n" for i in range(20)))
+        said = self.do("engine", "sums", "--questions", self.at / "sums.jsonl", fast, slow).splitlines()
+        self.assertEqual(said, ["fast: 18 of 20 right, 1 cut off", "slow: 10 of 20 right, 1 cut off; 0 right that the first had wrong, 8 the other way: a difference (by chance 1 times in 100)"])
+        # Two chats of five words: eight after the first ones, between second 1.0 and 3.5. A hundred words read before the first came after two seconds.
+        times = mock.Mock(write=mock.Mock(side_effect=[(0.0, 1.0, 3.0), (0.5, 1.5, 3.5), (0.0, 2.0, 2.0)]))
+        self.assertAlmostEqual(engine.Work(2, 10, 5).lap(times, lambda chat: []), 3.2)
+        self.assertAlmostEqual(engine.Work(1, 100, 1).lap(times, lambda chat: []), 50)
+
+
 class Others(unittest.TestCase):
+    def test_quants_that_do_not_name_their_base_are_found_by_their_name(self) -> None:
+        """Two calls to the hub: one by the base, one by the name. A finetune that is no quant, and the model itself, are not listed; the most used comes first."""
+        one = lambda name, uses, *tags: {"id": name, "downloads": uses, "tags": list(tags), "lastModified": "2026-12-22T00:00:00"}
+        hub = {"filter=base_model:quantized:maker/M-1": [one("a/M-1-NVFP4", 5, "license:mit")], "search=M-1%20nvfp4": [one("maker/M-1", 99), one("a/M-1-NVFP4", 5), one("b/M-1-tuned", 50), one("c/M-1-round-NVFP4", 7)]}
+        with mock.patch.object(others, "get", side_effect=lambda url: json.dumps(next(got for ask, got in hub.items() if ask in url)).encode()):
+            _, said = tool("others", "list", "maker/M-1", "--form", "nvfp4")
+        self.assertEqual([line.split("huggingface.co/")[1] for line in said.splitlines() if "huggingface.co/" in line], ["c/M-1-round-NVFP4  (by its name only)", "a/M-1-NVFP4"])
+        self.assertIn("1 quants name maker/M-1 as their base, by form: nvfp4 1. 1 more only bear its name", said)
+
     def test_a_retrained_quant_is_told(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             for name, more in (("a", 0.0), ("b", 0.0), ("c", 1e-3)):
                 Path(folder, name).mkdir()
                 save_file({"norm.weight": torch.ones(8), "x.input_layernorm.weight": torch.ones(8) + more, "x.weight_scale_2": torch.tensor([more])}, f"{folder}/{name}/model.safetensors")
-            of = lambda name: others.Folder(Path(folder, name))
+            of = lambda name: others.Far(others.Folder(Path(folder, name)))
             self.assertEqual((others.same(of("a"), of("b")), others.same(of("a"), of("c"))), ((2, 2, 2), (1, 2, 2)))
+
+    def test_plain_rounding_is_told_from_better(self) -> None:
+        """Quants of one matrix by hand: plain by a makers' tool that rounds a fiftieth of the codes otherwise, in llm-compressor's names, and one with searched scales."""
+        torch.manual_seed(3)
+        weight = torch.randn(64, 256) * 0.02 * torch.rand(64, 1).exp()
+        plain, better = searched(weight, plain=True), searched(weight)
+        codes = plain.codes.clone()
+        codes.view(-1)[::50] ^= 1
+        packed = {"q.weight_packed": codes[:, 0::2] | codes[:, 1::2] << 4, "q.weight_scale": plain.scales.view(torch.float8_e4m3fn), "q.weight_global_scale": torch.tensor([1 / plain.matrix_scale])}
+        norm = {"norm.weight": torch.ones(8)}
+        with tempfile.TemporaryDirectory() as folder:
+            for name, held in (("original", {"q.weight": weight}), ("theirs", packed), ("better", better.published("q")), ("full", {"q.weight": weight.half()})):
+                Path(folder, name).mkdir()
+                save_file({key: value.contiguous() for key, value in (held | norm).items()}, f"{folder}/{name}/model.safetensors")
+            said = {name: tool("others", "same", f"{folder}/original", f"{folder}/{name}")[1] for name in ("theirs", "better", "full")}
+        self.assertIn("98 % of its codes and 100 % of its scales are those of plain rounding: the makers' plain rule", said["theirs"])
+        self.assertIn("judge it", said["better"])
+        self.assertNotIn("plain rounding", said["full"])
 
 
 if __name__ == "__main__":

@@ -288,10 +288,12 @@ class Desk:
         return next((line.strip()[:300] for line in reversed(lines) if line.strip()), "nothing")
 
     def result(self, step: Step) -> str:
-        """The one line that tells what came of a step: for a judged quant that of all texts, else the last."""
+        """The one line that tells what came of a step: the error if there is one, for a judged quant the line of all texts, else the last."""
         head = f"{step.name.removeprefix('judge ')} "
-        lines = self.log(step.name).read_text(errors="replace").splitlines() if step.name.startswith("judge ") else []
-        return next((" ".join(line.split()) for line in lines if line.startswith(head) and line[len(head) :].split()[0] == "all"), self.last(step.name))
+        lines = self.log(step.name).read_text(errors="replace").splitlines()
+        error = next((line[:300] for line in reversed(lines) if re.match(r"(\[rank\d+\]: )?[\w.]+(Error|Exception|Interrupt)\b", line)), None)
+        judged = [" ".join(line.split()) for line in lines if step.name.startswith("judge ") and line.startswith(head) and line[len(head) :].split()[0] == "all"]
+        return judged[0] if judged else error or self.last(step.name)
 
     def held(self, step: str) -> dict[str, Any] | None:
         try:

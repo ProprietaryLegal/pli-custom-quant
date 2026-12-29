@@ -14,8 +14,8 @@ It is short. Settle the rest yourself, write it into [the plan](templates/plan.m
 | Said | Means |
 |---|---|
 | "our own", "better" | Closer to the original than the best quant there is, the maker's included, in no more bytes: by one judge, on public texts **and** on the model's own answers, borders clear of zero. |
-| "faster" | Fewer bytes, or a form the kernels read faster, timed on the engine. Rounding alone changes no speed. |
-| "for our engine" | A form its loader reads today. Any other is [priced](references/formats.md) before someone writes a reader. |
+| "faster" | Fewer bytes read for each word: [the head first](references/prices.md#the-head). Or a form the kernels read faster. Timed on the engine beside the best other. How well the values are rounded changes no speed. |
+| "for our engine" | [A form its loader reads](references/prices.md#publish) on that very card, today. Any other is [priced](references/formats.md) before someone writes a reader. |
 | "make it fit" | [Budget](references/machine.md) first, the longest chats and the drafter reserved. |
 | "good at my work" | [Texts](references/fit.md) of that work. They stay on the owner's machine. |
 | "use X if needed" | Do without it first. If it is needed, say what stops there and for how long. |
@@ -30,14 +30,14 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 
 | | Do | With |
 |---|---|---|
-| 1 | **Look.** What others have made of the model and whether they retrained it. What the engine reads. Which cards, memory and disk are free. | [`others`](references/others.md), [machine](references/machine.md) |
-| 2 | **Fetch** the original to the machine's own disk, in the background. **Meanwhile the first list on a small model:** it tries every tool on this machine, and questions about rules are answered there, two minutes a trial. | [trials.json](templates/trials.json) |
+| 1 | **Look.** What others have made of the model, whether they retrained it, and which of them did better than plain rounding. What the engine reads. Which cards, memory and disk are free. | [`others`](references/others.md), [machine](references/machine.md) |
+| 2 | **Fetch** the original to the machine's own disk, in the background. **Meanwhile the first list on a small model:** it tries every tool on this machine, and questions about rules are answered there, two minutes a trial. A model under 2 GB is its own small model. | [trials.json](templates/trials.json) |
 | 3 | **Texts:** one set to learn from, one from other sources to judge by, the model's own answers in both. | [`texts`](references/fit.md#texts-for-requantpy) |
 | 4 | **List** the quants worth making and the best of others, each with the change you expect. | [the list](references/prices.md#the-list) |
-| 5 | **Rehearse:** the first layers go through every step. It names what fails, and foretells time, memory and disk. | `rehearse` |
+| 5 | **Rehearse,** from 2 GB up: the first layers go through every step. It names what fails, and foretells time, memory and disk. | `rehearse` |
 | 6 | **Run the list:** prices, damping, rounding, judge, one after another, on one machine or several. | `trials` |
 | 7 | **Decide** by the judge, never by a forecast. | [What decides](references/proof.md#what-decides) |
-| 8 | **Deliver:** write it as others can load it, load it in the engine, time it there. | `checkpoint` |
+| 8 | **Deliver:** write it as others can load it, start it in the engine, see that it reads what was judged, time it beside the best other. | `checkpoint`, [`engine`](references/proof.md#then-the-engine) |
 | 9 | **Publish** with its [card](templates/model-card.md), then start it from the card alone, as a stranger would. | |
 | 10 | **Learn:** what is new goes into [the record](references/trials.md), and rules it contradicts are changed. | |
 
@@ -48,6 +48,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | Choice | What we do | Rests on |
 |---|---|---|
 | Bits, where | More for the dearest matrices, by your own prices: 3 % more bytes first | [RCO](references/research.md#bits-where-they-pay-rco), [T27, T15](references/trials.md) |
+| Head | INT8 or FP8, not 16 bits | T39 |
 | Scale | Searched by what the column reads | [H-Scale](references/research.md#scales-by-what-the-column-reads-h-scale), T10, T11 |
 | Rounding | Errors passed on | [GPTQ](references/research.md#errors-passed-on-gptq), T10, T23 |
 | One side or both | Both, rows damped by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T33 |

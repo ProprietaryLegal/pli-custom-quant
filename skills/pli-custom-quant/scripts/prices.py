@@ -18,7 +18,6 @@ import json
 import re
 import time
 from collections.abc import Callable
-from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -27,7 +26,7 @@ import torch
 from safetensors.torch import load_file, save_file
 from torch import Tensor
 
-from fourbit import FORMS, Rounded, eight, searched, slices
+from fourbit import FORMS, Rounded, eight, int8, searched, size_of, slices
 from rounding import cost
 from several import Share
 from several import run as on_all
@@ -172,7 +171,7 @@ def limit_of(weight: Tensor, most: float) -> float:
 
 def forms_of(weight: Tensor, squares: Squares, places: int) -> dict[str, float]:
     """Nats a place that each form would cost, the four-bit ones with plain and with searched scales."""
-    out = {"fp8": squares.nats(weight, eight(weight), places)}
+    out = {"fp8": squares.nats(weight, eight(weight), places), "int8": squares.nats(weight, int8(weight, squares.into.diagonal()), places)}
     for name, form in FORMS.items():
         if weight.shape[1] % form.group == 0:
             out[f"{name} plain"] = squares.nats(weight, searched(weight, form=form, plain=True), places)
@@ -189,20 +188,27 @@ def kind(name: str) -> str:
     return re.sub(r"\.\d+(?=\.|$)", ".*", name.removesuffix(".weight"))
 
 
-def show(matrices: list[dict[str, Any]]) -> None:
-    """The kinds of matrices, the dearest first: what four bits cost there, and what a megabyte saved costs."""
+def reads_of(told: dict[str, Any]) -> dict[str, float]:
+    """How often a matrix of the files is read whole for one word: once in a dense layer, more seldom in an expert, never where it is only the table of words."""
+    said = next(one["reads"] for one in told["matrices"] if one["matrix"] == str(TABLE))
+    return {name: float(told["tied"]) if one["matrix"] == str(TABLE) else one["reads"] / said for one in told["matrices"] for name, _, _ in one["parts"]}
+
+
+def show(told: dict[str, Any]) -> None:
+    """The kinds of matrices, the dearest first: what four bits cost there, what a gigabyte saved costs, and how much of it is read for each word."""
     rows: dict[str, list[float]] = {}
-    for one in matrices:
+    read = reads_of(told)
+    for one in told["matrices"]:
         form = next((f for f in FORMS if f in one["nats"]), None)
         name = " + ".join(dict.fromkeys(kind(part[0]) for part in one["parts"]))
-        row = rows.setdefault(name, [0, 0, 0, 0, 0])
+        row = rows.setdefault(name, [0, 0, 0, 0, 0, 0])
         size = one["rows"] * one["columns"]
-        saved = 2 * size - FORMS[form].size(one["rows"], one["columns"]) if form else size
-        for i, value in enumerate((1, size, one["nats"][form] if form else one["nats"]["fp8"], one["nats"]["fp8"], saved)):
+        saved = 2 * size - size_of(form or "fp8", one["rows"], one["columns"])
+        for i, value in enumerate((1, size, one["nats"][form or "fp8"], one["nats"]["fp8"], saved, 2 * size * read[one["parts"][0][0]])):
             row[i] += value
-    print(f"{'matrices':68} {'count':>5} {'million weights':>15} {'nats, 4 bits':>12} {'nats, FP8':>10} {'nats a GB saved':>15}")
-    for name, (count, size, four, fp8, saved) in sorted(rows.items(), key=lambda item: -item[1][2] / item[1][4]):
-        print(f"{name:68} {count:5.0f} {size / 1e6:15.1f} {four:12.5f} {fp8:10.6f} {four / saved * 1e9:15.4f}")
+    print(f"{'matrices':60} {'count':>5} {'million weights':>15} {'nats, 4 bits':>12} {'nats, FP8':>10} {'nats a GB saved':>15} {'GB read a word':>14}")
+    for name, (count, size, four, fp8, saved, a_word) in sorted(rows.items(), key=lambda item: -item[1][2] / item[1][4]):
+        print(f"{name:60} {count:5.0f} {size / 1e6:15.1f} {four:12.5f} {fp8:10.6f} {four / saved * 1e9:15.4f} {a_word / 1e9:14.4f}")
 
 
 def spread(depth: int, count: int = 4) -> list[int]:
@@ -292,7 +298,7 @@ def run(o: argparse.Namespace) -> None:
             return tapes[matrix]
 
         parts = walk.parts(number)
-        with walk.layer(number, "back") as parameters, Watch(parameters, note) if number in priced else nullcontext():
+        with walk.layer(number, "back") as parameters, Watch(parameters, note if number in priced else lambda *_: None):
             for call, x, d in zip(calls, inputs, back):
                 leaf = x.to(walk.device).detach().requires_grad_()
                 with torch.enable_grad():
@@ -360,7 +366,7 @@ def run(o: argparse.Namespace) -> None:
     told = {"places": places, "borrow": o.borrow, "most": o.most, "tied": tied, "texts": str(o.texts), "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
     (o.out / "prices.json").write_text(json.dumps(told, indent=0))
     show_loud(matrices, o.most)
-    show(matrices)
+    show(told)
     card = f", at most {torch.cuda.max_memory_allocated(walk.device) / 2**30:.1f} GiB of the card" if walk.device.type == "cuda" else ""
     say(f"DONE {places} places, {len(matrices)} matrices{card}")
 

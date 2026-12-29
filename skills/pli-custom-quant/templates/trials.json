@@ -9,7 +9,8 @@
   "quants": [
     {"name": "searched", "make": "--rule searched", "against": "plain", "expect": [-45, -20], "why": "T21 -29 %, T23 -41 %"},
     {"name": "ours", "make": "gauged", "against": "searched", "expect": [-55, -25], "why": "T25 -35 %, T31 -50 %"},
-    {"name": "more", "make": "gauged --forms nvfp4,fp8 --budget +3%", "expect": [-30, -10], "why": "T27 -26 %, T36 -23 %; only where the engine reads FP8 beside NVFP4"},
-    {"name": "theirs", "folder": "published-quant", "expect": [20, 180], "why": "T23: published quants follow the plain rule; a retrained one may be ahead, T14"}
+    {"name": "head", "make": "gauged --head int8", "expect": [-1, 4], "why": "T39: faster, for next to nothing"},
+    {"name": "more", "make": "gauged --head int8 --forms nvfp4,int8 --budget +3%", "expect": [-30, -10], "why": "T27 -26 %, T36 -23 %. fp8 for int8 where card and engine have it"},
+    {"name": "theirs", "folder": "published-quant", "expect": [-10, 60], "why": "the best other: T23 plain is +160 %, errors passed on over one side +12 %, T36; a retrained one may be ahead, T14"}
   ]
 }

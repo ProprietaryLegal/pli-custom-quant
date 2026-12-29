@@ -26,8 +26,8 @@ from safetensors.torch import load_file, save_file
 from torch import Tensor
 
 from allocate import Choice, select
-from fourbit import FORMS, NVFP4, Blocks, Eight, Form, eight, searched, spoiled
-from prices import Squares
+from fourbit import EIGHTS, FORMS, NVFP4, Blocks, Eight, Form, Int8, eight, int8, searched, size_of, spoiled
+from prices import HEAD, Squares, reads_of
 from rounding import Found, Inner, OnCard, in_torch, rounded
 from several import Share
 from several import run as on_all
@@ -73,26 +73,34 @@ def size_in_file(source: Checkpoint, name: str) -> int:
     return {"F64": 8, "F32": 4, "F16": 2, "BF16": 2}[kind] * torch.Size(shape).numel()
 
 
-def choose(source: Checkpoint, told: dict[str, Any], keep: re.Pattern[str], forms: list[str], budget: int | More | None) -> dict[str, str]:
+def choose(source: Checkpoint, told: dict[str, Any], keep: re.Pattern[str], forms: list[str], budget: int | More | None, head: str = "") -> dict[str, str]:
     """The form of every matrix by its key and layer: the first of `forms`, or with a budget for all weights in bytes those that cost the fewest nats together."""
     out, options, fixed = {}, [], sum(size_in_file(source, name) for name in source.names)
-    every = lots(told["matrices"])
+    fits = lambda one, form: form in EIGHTS or one["columns"] % FORMS[form].group == 0
+    every, given = lots(told["matrices"]), {}
     for lot, some in every.items():
-        if any(keep.search(name) for one in some for name, _, _ in one["parts"]) or any(form not in one["nats"] for one in some for form in forms):
+        now = sum(size_in_file(source, name) for one in some for name, _, _ in one["parts"])
+        size = lambda form: sum(size_of(form, one["rows"], one["columns"]) for one in some)
+        if head and some[0]["matrix"] == str(HEAD):
+            given[lot] = head
+            fixed += size(head) - now
+            continue
+        if any(keep.search(name) for one in some for name, _, _ in one["parts"]) or not all(fits(one, form) for one in some for form in forms):
             continue
         out[lot] = forms[0]
-        now = sum(size_in_file(source, name) for one in some for name, _, _ in one["parts"])
         fixed -= now
         options.append(Choice(lot, "kept", (now,), 0.0))
-        for form in forms:
-            size = sum(FORMS[form].size(one["rows"], one["columns"]) if form in FORMS else one["rows"] * one["columns"] + 4 for one in some)
-            options.append(Choice(lot, form, (size,), sum(one["nats"][form] for one in some)))
+        if budget is not None and not all(form in one["nats"] for one in some for form in forms):
+            raise ValueError(f"these prices do not know all of {', '.join(forms)}: run prices again")
+        options += [Choice(lot, form, (size(form),), sum(one["nats"].get(form, 0.0) for one in some)) for form in forms]
+    if head and not given:
+        raise ValueError("this model's head is its table of words: `untie` gives it one of its own")
     if budget is not None:
         room = round((1 + budget.percent / 100) * (fixed + sum(one.resources[0] for one in options if one.form == forms[0]))) if isinstance(budget, More) else budget
         if room <= fixed:
             raise ValueError(f"infeasible: what is never rounded takes {fixed} bytes, the budget is {room}")
         out = {one.unit: one.form for one in select(options, (room - fixed,))}
-    return out
+    return out | given
 
 
 def weights_of(source: Checkpoint, lot: list[dict[str, Any]], form: str, device: torch.device) -> tuple[list[Tensor], float | None]:
@@ -120,13 +128,13 @@ def run(o: argparse.Namespace) -> None:
     source, told = Checkpoint(o.model), json.loads((o.squares / "prices.json").read_text())
     keep = re.compile(o.keep if o.only_keep else f"{ALONE}|{o.keep}" if o.keep else ALONE)
     forms = o.forms.split(",")
-    if unknown := set(forms) - {*FORMS, "fp8"}:
+    if unknown := {*forms, *filter(None, [o.head])} - {*FORMS, *EIGHTS}:
         raise ValueError(f"no such form: {', '.join(sorted(unknown))}")
-    chosen = choose(source, told, keep, forms, o.budget)
+    chosen = choose(source, told, keep, forms, o.budget, o.head)
     devices, share = o.device.split(","), Share.mine()
     device = torch.device(devices[0])
     by = OnCard(o.program) if o.program else in_torch
-    options = {key: str(getattr(o, key)) for key in ("model", "squares", "rule", "forms", "keep", "only_keep", "budget", "damp", "damp_out", "borrow")} | {"chosen": chosen}
+    options = {key: str(getattr(o, key)) for key in ("model", "squares", "rule", "forms", "head", "keep", "only_keep", "budget", "damp", "damp_out", "borrow")} | {"chosen": chosen}
     o.out.mkdir(parents=True, exist_ok=True)
     start = o.out / "options.json"
     if start.exists() and json.loads(start.read_text()) != options:
@@ -135,10 +143,10 @@ def run(o: argparse.Namespace) -> None:
         start.write_text(json.dumps(options, indent=0))
     places = told["places"]
 
-    def one_matrix(weight: Tensor, squares: Squares, form: str, scale: float | None) -> tuple[Blocks | Eight, dict[str, float]]:
+    def one_matrix(weight: Tensor, squares: Squares, form: str, scale: float | None) -> tuple[Blocks | Eight | Int8, dict[str, float]]:
         nats = lambda made: squares.nats(weight, made, places)
-        if form == "fp8":
-            made: Blocks | Eight = eight(weight, scale)
+        if form in EIGHTS:
+            made: Blocks | Eight | Int8 = eight(weight, scale) if form == "fp8" else int8(weight, squares.into.diagonal(), o.rule == "plain")
             return made, {"made": nats(made)}
         blocks = FORMS[form]
         plain, best = (by_rule(rule, weight, squares, blocks, scale) for rule in ("plain", "searched"))
@@ -173,7 +181,7 @@ def run(o: argparse.Namespace) -> None:
                     for part, first, last in one["parts"]:
                         tensors |= got.rows(first, last).published(part.removesuffix(".weight"))
                         costs[part] = {"form": form, "with": f"{number} {one['matrix']}", **nats}
-                if form in (NVFP4.name, "fp8") and len({m.matrix_scale for m in made}) != 1:
+                if form in (NVFP4.name, "fp8") and len({m.matrix_scale for m in made if not isinstance(m, Int8)}) != 1:
                     raise ArithmeticError(f"{lot}: more than one matrix scale")
             save_file({key: value.contiguous() for key, value in tensors.items()}, done)
         note.write_text(json.dumps(costs, indent=0))
@@ -189,8 +197,10 @@ def run(o: argparse.Namespace) -> None:
     plain = {name: size_in_file(source, name) for name in source.names if name not in every}
     with_scales = sum(p.stat().st_size for p in o.out.glob("*.safetensors"))
     size = with_scales + sum(plain.values())
-    (o.out / "made.json").write_text(json.dumps({"options": options, "foretold": total, "bytes": size, "matrices": every}, indent=0))
-    print(f"DONE {o.rule}: {dict(Counter(c['form'] for c in every.values()))} rounded, {len(plain)} weights kept; {size / 1e9:.3f} GB with them; "
+    read = reads_of(told)  # norms are read as well; what else is not in the prices, such as eyes, is not
+    a_word = sum(read.get(name, float(len(source.form(name)[1]) == 1)) * (size_of(every[name]["form"], *source.form(name)[1]) if name in every else plain[name]) for name in source.names)
+    (o.out / "made.json").write_text(json.dumps({"options": options, "foretold": total, "bytes": size, "read": a_word, "matrices": every}, indent=0))
+    print(f"DONE {o.rule}: {dict(Counter(c['form'] for c in every.values()))} rounded, {len(plain)} weights kept; {size / 1e9:.3f} GB with them, {a_word / 1e9:.3f} read for each word; "
           f"foretold KL {total:.4f}; {time.time() - begin:.0f} s")
 
 
@@ -200,7 +210,8 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--squares", type=Path, required=True, help="the folder that prices made")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--rule", choices=RULES, default="both")
-    p.add_argument("--forms", default="nvfp4", help="nvfp4, mxfp4, fp8. With --budget several, by commas: each lot of matrices gets one of them or stays as it is")
+    p.add_argument("--forms", default="nvfp4", help="nvfp4, mxfp4, fp8, int8. With --budget several, by commas: each lot of matrices gets one of them or stays as it is")
+    p.add_argument("--head", default="", help="a form for the head, which else stays as it is: it is read whole for every word")
     p.add_argument("--budget", type=budget, help="bytes for all weights together, or +3%%: so much more than with the first form everywhere")
     p.add_argument("--keep", default="", help="a pattern: matrices left as they are, beside routers, head and table of words")
     p.add_argument("--only-keep", action="store_true", help="keep what --keep names and nothing else")
