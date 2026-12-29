@@ -25,6 +25,7 @@ from numpy.typing import NDArray
 from safetensors.torch import load_file, save_file
 from torch import Tensor
 
+from checkpoint import HEAD, is_tied
 from quality import METRICS, Groups, judge_report, parse_rule, summarize
 from walk import Checkpoint, Over, Source, Walk
 
@@ -41,13 +42,25 @@ class Texts:
             raise ValueError(f"{path}: kinds and texts disagree")
 
 
+class Headed:
+    """A quant whose head is its table of words, for an original that was given a head of its own."""
+
+    def __init__(self, made: Source, head: str):
+        (self.table,) = [name for name in made.names if name.endswith("embed_tokens.weight")]
+        self.made, self.head, self.names = made, head, [*made.names, head]
+
+    def tensor(self, name: str) -> Tensor:
+        return self.made.tensor(self.table if name == self.head else name)
+
+
 def source_of(folder: Path, original: Source) -> Source:
     made = Checkpoint(folder)
     if (folder / "made.json").exists():
         return Over(made, original)
     if not (folder / "config.json").exists():
         raise ValueError(f"{folder} is neither a checkpoint nor finished by make")
-    return made
+    heads = [name for name in original.names if name.endswith(HEAD) and name not in made.names]
+    return Headed(made, heads[0]) if heads and is_tied(json.loads((folder / "config.json").read_text())) else made
 
 
 def read(walk: Walk, tokens: Tensor, rows: int) -> Tensor:

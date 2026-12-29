@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What a running server makes of a quant: does it read the file as it was meant, and how fast is it? By OpenAI's /v1/completions as vLLM serves it, each server as
+NAME=http://HOST:PORT.
+
+    engine loss  --texts test.safetensors --judged WORK/judged ours=http://localhost:8001
+                 the loss on the real next word at the judge's own places, beside what the judge found for the quant of that name
+    engine speed --texts test.safetensors theirs=http://localhost:8001 ours=http://localhost:8002
+                 the servers in turn, lap by lap, so that what others do on the card falls on all alike. The first named is the yardstick
+
+Servers side by side on one card: each gets the same room for its chats (vLLM: --kv-cache-memory-bytes, with a small --gpu-memory-utilization beside it) and no cache of
+prompts (--no-enable-prefix-caching).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from http.client import HTTPResponse
+from pathlib import Path
+from statistics import median
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+
+
+def opened(server: str, path: str, body: dict[str, Any] | None = None) -> HTTPResponse:
+    request = urllib.request.Request(server.rstrip("/") + path, json.dumps(body).encode() if body else None, {"Content-Type": "application/json"})
+    try:
+        answer: HTTPResponse = urllib.request.urlopen(request, timeout=1800)
+    except urllib.error.HTTPError as e:
+        raise ValueError(f"{request.full_url} says {e.code}: {e.read().decode(errors='replace')[:1000]}") from e
+    return answer
+
+
+def ask(server: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    with opened(server, path, body) as answer:
+        got: dict[str, Any] = json.loads(answer.read())
+    return got
+
+
+@dataclass(frozen=True)
+class Server:
+    name: str
+    url: str
+    model: str
+
+    @classmethod
+    def at(cls, words: str) -> Server:
+        name, mark, url = words.partition("=")
+        if not mark:
+            raise ValueError(f"{words}: a server is given as NAME=http://HOST:PORT")
+        return cls(name, url, ask(url, "/v1/models")["data"][0]["id"])
+
+    def losses(self, words: list[int]) -> NDArray[np.double]:
+        """At every place the loss on the word that follows; the last place has none."""
+        said = ask(self.url, "/v1/completions", {"model": self.model, "prompt": words, "max_tokens": 1, "temperature": 0, "prompt_logprobs": 0})["choices"][0]["prompt_logprobs"]
+        return np.array([-said[at][str(words[at])]["logprob"] for at in range(1, len(words))] + [np.nan])
+
+    def write(self, words: list[int], count: int) -> tuple[float, float, float]:
+        """`count` words after a prompt: when it was asked, when the first came, when the last."""
+        body = {"model": self.model, "prompt": words, "max_tokens": count, "min_tokens": count, "ignore_eos": True, "temperature": 0, "stream": True}
+        asked = time.perf_counter()
+        with opened(self.url, "/v1/completions", body) as answer:
+            came = [time.perf_counter() for line in answer if line.startswith(b"data: {")]
+        return asked, came[0], came[-1]
+
+
+def loss(o: argparse.Namespace) -> None:
+    from judge import Texts
+
+    texts = Texts(o.texts)
+    kinds = [*dict.fromkeys(texts.kinds), "all"]
+    for server in map(Server.at, o.servers):
+        with ThreadPoolExecutor(o.chats) as pool:
+            got = np.stack(list(pool.map(server.losses, texts.tokens.tolist())))
+        got[~texts.counted] = np.nan
+        by_kind = {kind: float(np.nanmean(got[[kind in (k, "all") for k in texts.kinds]])) for kind in kinds}
+        print(f"{server.name}: loss {by_kind['all']:.4f} by the engine over {int(np.isfinite(got).sum())} places; " + ", ".join(f"{kind} {by_kind[kind]:.4f}" for kind in kinds[:-1]))
+        if o.judged:
+            judged = np.load(o.judged / o.texts.stem / f"{server.name}.npz")["loss"]
+            judged[~texts.counted] = np.nan
+            some = texts.counted[:, :-1].any(1)
+            off = np.nanmean(got[some], 1) - np.nanmean(judged[some], 1)
+            print(f"{server.name}: loss {np.nanmean(judged):.4f} by the judge, {np.nanmean(got) - np.nanmean(judged):+.4f} by the engine; of single texts at most {off[np.abs(off).argmax()]:+.4f}")
+
+
+@dataclass(frozen=True)
+class Work:
+    chats: int
+    given: int
+    said: int
+
+    def __str__(self) -> str:
+        return f"{self.given} words read" if self.said == 1 else f"{self.chats} chat{'s' * (self.chats > 1)}, {self.said} words each"
+
+    def lap(self, server: Server, prompt: Callable[[int], list[int]]) -> float:
+        """Words a second: written, after the first of each chat; or read, until the first is written."""
+        with ThreadPoolExecutor(self.chats) as pool:
+            times = np.array(list(pool.map(lambda chat: server.write(prompt(chat), self.said), range(self.chats))))
+        asked, first, last = times.T
+        return float(self.chats * (self.said - 1) / (last.max() - first.min()) if self.said > 1 else self.chats * self.given / (first.max() - asked.min()))
+
+
+def speed(o: argparse.Namespace) -> None:
+    from judge import Texts
+
+    words = Texts(o.texts).tokens.flatten().tolist()
+    servers = [Server.at(one) for one in o.servers]
+    told: dict[str, dict[str, list[float]]] = {}
+    for number, work in enumerate((Work(1, 128, 256), Work(16, 128, 128), Work(1, o.read, 1))):
+        rows: dict[str, list[float]] = {server.name: [] for server in servers}
+        for lap in range(-1, o.laps):  # the first only warms up
+            for server in servers if lap % 2 else reversed(servers):
+                begin = lambda chat: (331 * number + 1009 * (chat + work.chats * (lap + 1))) % (len(words) - work.given)  # the same for all servers, never the same twice
+                rate = work.lap(server, lambda chat: words[begin(chat) : begin(chat) + work.given])
+                if lap >= 0:
+                    rows[server.name].append(rate)
+        told[str(work)] = rows
+        for server in servers:
+            mine, first = rows[server.name], rows[servers[0].name]
+            against = [100 * (a / b - 1) for a, b in zip(mine, first)]
+            beside = f"; against {servers[0].name}, lap by lap, {median(against):+.1f} % ({min(against):+.1f} to {max(against):+.1f})" if server is not servers[0] else ""
+            print(f"{work!s:26} {server.name:16} {median(mine):8.1f} words a second ({min(mine):.1f} to {max(mine):.1f}){beside}", flush=True)
+    if o.out:
+        o.out.write_text(json.dumps(told, indent=1))
+
+
+def add(sub: Any) -> None:
+    p = sub.add_parser("engine", help="what a running server makes of a quant: its loss at the judge's places, its speed", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    what = p.add_subparsers(dest="what", required=True)
+    a, b = what.add_parser("loss"), what.add_parser("speed")
+    for one in (a, b):
+        one.add_argument("servers", nargs="+", metavar="NAME=URL")
+        one.add_argument("--texts", type=Path, required=True, help="the set the judge has used")
+    a.add_argument("--judged", type=Path, help="the folder `judged` of trials")
+    a.add_argument("--chats", type=int, default=4, help="texts at once")
+    a.set_defaults(run=loss)
+    b.add_argument("--laps", type=int, default=5)
+    b.add_argument("--read", type=int, default=3000, help="words of the long text")
+    b.add_argument("--out", type=Path, help="every lap, in a file")
+    b.set_defaults(run=speed)

@@ -28,7 +28,7 @@ from transformers.core_model_loading import WeightConverter, WeightRenaming, con
 from transformers.modeling_utils import LoadStateDictConfig
 from transformers.utils import logging
 
-from fourbit import MXFP4, NVFP4, Blocks, Eight, codes_of
+from fourbit import MXFP4, NVFP4, Blocks, Eight, Int8, codes_of
 
 logging.disable_progress_bar()
 
@@ -41,7 +41,7 @@ class Source(Protocol):
     def tensor(self, name: str) -> Tensor: ...
 
 
-BESIDE = re.compile(r"\.(weight_scale|weight_scale_2|weight_global_scale|scale|weight_zero_point|(input|output|k|v|q|kv_cache)_(scale|zero_point|global_scale))$")
+BESIDE = re.compile(r"\.(weight_scale|weight_scale_2|weight_global_scale|weight_shape|scale|weight_zero_point|(input|output|k|v|q|kv_cache)_(scale|zero_point|global_scale))$")
 
 
 class Checkpoint:
@@ -78,13 +78,14 @@ class Checkpoint:
         held: Tensor = self.file(name).get_tensor(name)
         return held
 
-    def rounded(self, name: str) -> Blocks | Eight | None:
+    def rounded(self, name: str) -> Blocks | Eight | Int8 | None:
         """The matrix `name` (with `.weight`) as it was rounded; None if it is plain."""
         stem = name.removesuffix(".weight")
-        if f"{name}_packed" in self.places:  # llm-compressor: the matrix's scale divides
+        packed = f"{name}_packed" in self.places  # by llm-compressor
+        if packed and f"{stem}.weight_global_scale" in self.places:  # there the matrix's scale divides
             scales = self.raw(f"{stem}.weight_scale").view(torch.uint8)
             return Blocks(NVFP4, codes_of(self.raw(f"{name}_packed")), scales, 1 / float(self.raw(f"{stem}.weight_global_scale")))
-        kind = self.form(name)[0]
+        kind, shape = self.form(f"{name}_packed" if packed else name)
         if f"{stem}.weight_scale_2" in self.places and kind == "U8":
             return Blocks(NVFP4, codes_of(self.raw(name)), self.raw(f"{stem}.weight_scale").view(torch.uint8), float(self.raw(f"{stem}.weight_scale_2")))
         if f"{stem}.scale" in self.places and kind == "U8":
@@ -93,6 +94,13 @@ class Checkpoint:
                 return Blocks(MXFP4, codes, scales, 1.0)
         if kind == "F8_E4M3" and f"{stem}.weight_scale" in self.places and self.raw(f"{stem}.weight_scale").numel() == 1:
             return Eight(self.raw(name), float(self.raw(f"{stem}.weight_scale")))
+        if kind in ("I8", "I32") and f"{stem}.weight_zero_point" not in self.places and self.raw(f"{stem}.weight_scale").numel() == shape[0]:
+            scales = self.raw(f"{stem}.weight_scale").view(-1, 1)
+            if not packed:
+                return Int8(self.raw(name), scales)
+            whole = self.raw(f"{name}_packed").view(torch.uint8)
+            if whole.shape[1] == int(self.raw(f"{stem}.weight_shape")[1]):  # four numbers in 32 bits, each with 128 added
+                return Int8((whole ^ 128).view(torch.int8), scales)
         if kind not in ("F64", "F32", "F16", "BF16"):
             raise ValueError(f"{name} in {self.folder} has a form this reader does not know: {kind} with {[p for p in self.places if p.startswith(stem + '.')]}")
         return None

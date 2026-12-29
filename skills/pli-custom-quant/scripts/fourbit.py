@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Forms with a scale for each small block: NVFP4 (blocks of 16, a scale in E4M3 and one FP32 scale a matrix) and MXFP4 (blocks of 32, a power of two). FP8 beside them.
+"""Forms with a scale for each small block: NVFP4 (blocks of 16, a scale in E4M3 and one FP32 scale a matrix) and MXFP4 (blocks of 32, a power of two). FP8 and INT8 beside them.
 
 A matrix is [rows, columns]. Its blocks lie along the columns, as checkpoints and kernels have them. Both four-bit forms share one code, E2M1: a sign and the sizes in LEVELS.
 """
@@ -113,6 +113,48 @@ class Eight:
 def eight(weight: Tensor, scale: float | None = None) -> Eight:
     scale = float(weight.abs().max().clamp(min=1e-12)) / 448 if scale is None else scale
     return Eight(torch.cat([(some.float() / scale).clamp(-448, 448).to(torch.float8_e4m3fn) for some in weight.split(slices(weight.shape[1]))]), scale)
+
+
+@dataclass(frozen=True)
+class Int8:
+    """INT8: whole numbers from -127 to 127, one scale a row, in BF16 as engines hold it. For cards that have no FP8 of their own."""
+
+    values: Tensor  # int8 [rows, columns]
+    scales: Tensor  # bfloat16 [rows, 1]
+
+    def dense(self) -> Tensor:
+        return self.values.float() * self.scales.float()
+
+    def rows(self, start: int, stop: int) -> Int8:
+        return Int8(self.values[start:stop], self.scales[start:stop])
+
+    def published(self, name: str) -> dict[str, Tensor]:
+        return {f"{name}.weight": self.values.cpu(), f"{name}.weight_scale": self.scales.cpu()}
+
+
+def int8(weight: Tensor, heavy: Tensor | None = None, plain: bool = False) -> Int8:
+    """Each row gets the scale that leaves the smallest error, weighed by `heavy` (one number a column), of 16 from 0.7 of the plain one up to it. Plain: the largest weight is 127."""
+    weigh = torch.ones(weight.shape[1], device=weight.device) if heavy is None else heavy.float()
+    values, scales = [], []
+    for some in weight.split(slices(weight.shape[1])):
+        some = some.float()
+        top = some.abs().amax(1, keepdim=True).clamp(min=1e-12) / 127
+        best, chosen = torch.full_like(top, torch.inf), top.bfloat16()
+        for share in (1.0,) if plain else torch.linspace(0.7, 1, 16).tolist():
+            scale = (top * share).bfloat16()
+            error = ((some / scale.float()).round().clamp(-127, 127) * scale.float() - some).square() @ weigh[:, None]
+            chosen, best = torch.where(error < best, scale, chosen), torch.minimum(error, best)
+        values.append((some / chosen.float()).round().clamp(-127, 127).to(torch.int8))
+        scales.append(chosen)
+    return Int8(torch.cat(values), torch.cat(scales))
+
+
+EIGHTS = {"fp8": lambda rows, columns: rows * columns + 4, "int8": lambda rows, columns: rows * columns + 2 * rows}
+
+
+def size_of(form: str, rows: int, columns: int) -> int:
+    """Bytes of a matrix in a file, scales included."""
+    return FORMS[form].size(rows, columns) if form in FORMS else EIGHTS[form](rows, columns)
 
 
 def slices(columns: int) -> int:

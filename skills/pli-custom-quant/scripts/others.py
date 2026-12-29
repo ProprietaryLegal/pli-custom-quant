@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What have others made of this model? Before any work of your own.
 
-    others list ORG/MODEL                     its quants on Hugging Face: form, size, licence, use
+    others list ORG/MODEL                     its quants on Hugging Face: form, last change, licence, use; those that name it as their base and those that only bear its name
     others same ORG/MODEL ORG/QUANT           did they retrain it? holds the small weights that nobody rounds (norms, biases) against the original's, byte by byte
 
 A retrained quant is a model of its own: never put its matrices beside the original's norms, or the other way round. Only the names of public models go over the network.
@@ -12,6 +12,7 @@ import argparse
 import json
 import re
 import struct
+import urllib.parse
 import urllib.request
 from collections import Counter
 from dataclasses import dataclass
@@ -90,20 +91,23 @@ def same(original: Files, quant: Files, most: int = 48) -> tuple[int, int, int]:
 
 
 def run_list(o: argparse.Namespace) -> None:
-    found = json.loads(get(f"{HUB}/api/models?filter=base_model:quantized:{o.model}&sort=downloads&direction=-1&limit=1000&full=true"))
-    if not found:
-        print(f"No quant names {o.model} as its base. Quants that do not say so are not found here: search by name as well.")
-        return
+    ask = lambda what: json.loads(get(f"{HUB}/api/models?{what}&sort=downloads&direction=-1&limit=1000&full=true"))
+    found = ask(f"filter=base_model:quantized:{o.model}")
+    named = {one["id"] for one in found} | {o.model}
+    by_name = [one for one in ask("search=" + urllib.parse.quote(f"{o.model.partition('/')[2]} {o.form or ''}".strip())) if one["id"] not in named]
     forms: Counter[str] = Counter()
-    for one in found:
+    for one in found + by_name:
         words = f"{one['id']} {' '.join(one.get('tags', []))}".lower()
         one["forms"] = [form for form in FORMS if form in words] or ["?"]
-        forms.update(one["forms"][:1])
-    print(f"{len(found)}{' or more' if len(found) == 1000 else ''} quants of {o.model}, by form: {', '.join(f'{form} {n}' for form, n in forms.most_common())}\n")
-    shown = [one for one in found if not o.form or o.form in one["forms"]][: o.most]
+    by_name = [one for one in by_name if one["forms"] != ["?"]]
+    forms.update(one["forms"][0] for one in found)
+    print(f"{len(found)}{' or more' if len(found) == 1000 else ''} quants name {o.model} as their base, by form: {', '.join(f'{form} {n}' for form, n in forms.most_common()) or 'none'}. "
+          f"{len(by_name)} more only bear its name\n")
+    shown = sorted((one for one in found + by_name if not o.form or o.form in one["forms"]), key=lambda one: -one.get("downloads", 0))[: o.most]
     for one in shown:
         licence = next((tag.removeprefix("license:") for tag in one.get("tags", []) if tag.startswith("license:")), "no licence named")
-        print(f"{one.get('downloads', 0):>9} a month  {one.get('lastModified', '')[:10]}  {'/'.join(one['forms'][:2]):16} {licence:14} {HUB}/{one['id']}")
+        beside = "" if one["id"] in named else "  (by its name only)"
+        print(f"{one.get('downloads', 0):>9} a month  {one.get('lastModified', '')[:10]}  {'/'.join(one['forms'][:2]):16} {licence:14} {HUB}/{one['id']}{beside}")
 
 
 def run_same(o: argparse.Namespace) -> None:

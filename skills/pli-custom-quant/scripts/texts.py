@@ -20,7 +20,6 @@ import argparse
 import gzip
 import json
 import random
-import urllib.error
 import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -30,6 +29,8 @@ from typing import Any
 
 import torch
 from safetensors.torch import save_file
+
+from engine import ask
 
 HERE = Path(__file__).resolve().parents[1] / "templates" / "collections.json"
 ASIDE = 8
@@ -87,22 +88,13 @@ def in_chat(tokenizer: Any, text: str) -> list[int]:
 
 def served(o: argparse.Namespace, asked: list[dict[str, Any]]) -> None:
     """By OpenAI's /v1/completions, the prompt in words of the model. The words of the answer are the server's own where it tells them, else its text taken apart again."""
-    def ask(path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
-        request = urllib.request.Request(o.server.rstrip("/") + path, json.dumps(body).encode() if body else None, {"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(request, timeout=1800) as answer:
-                got: dict[str, Any] = json.loads(answer.read())
-        except urllib.error.HTTPError as e:
-            raise ValueError(f"{request.full_url} says {e.code}: {e.read().decode(errors='replace')[:1000]}") from e
-        return got
-
     tokenizer, settings = tokenizer_of(o.model), o.model / "generation_config.json"
     drawn = {key: value for key, value in (json.loads(settings.read_text()) if settings.exists() else {}).items() if key in ("temperature", "top_p", "top_k")}
-    name = ask("/v1/models")["data"][0]["id"]
+    name = ask(o.server, "/v1/models")["data"][0]["id"]
 
     def answer(one: dict[str, Any]) -> dict[str, Any]:
         given = in_chat(tokenizer, one["text"])
-        said = ask("/v1/completions", {"model": name, "prompt": given, "max_tokens": o.length, "seed": o.seed, "return_token_ids": True, "skip_special_tokens": False, **drawn})["choices"][0]
+        said = ask(o.server, "/v1/completions", {"model": name, "prompt": given, "max_tokens": o.length, "seed": o.seed, "return_token_ids": True, "skip_special_tokens": False, **drawn})["choices"][0]
         return {"kind": one["kind"], "source": one["source"], "given": len(given), "words": given + (said.get("token_ids") or tokenizer(said["text"], add_special_tokens=False).input_ids)}
 
     count = 0
