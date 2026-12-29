@@ -967,8 +967,26 @@ class Others(unittest.TestCase):
             for name, more in (("a", 0.0), ("b", 0.0), ("c", 1e-3)):
                 Path(folder, name).mkdir()
                 save_file({"norm.weight": torch.ones(8), "x.input_layernorm.weight": torch.ones(8) + more, "x.weight_scale_2": torch.tensor([more])}, f"{folder}/{name}/model.safetensors")
-            of = lambda name: others.Folder(Path(folder, name))
+            of = lambda name: others.Far(others.Folder(Path(folder, name)))
             self.assertEqual((others.same(of("a"), of("b")), others.same(of("a"), of("c"))), ((2, 2, 2), (1, 2, 2)))
+
+    def test_plain_rounding_is_told_from_better(self) -> None:
+        """Quants of one matrix by hand: plain by a makers' tool that rounds a fiftieth of the codes otherwise, in llm-compressor's names, and one with searched scales."""
+        torch.manual_seed(3)
+        weight = torch.randn(64, 256) * 0.02 * torch.rand(64, 1).exp()
+        plain, better = searched(weight, plain=True), searched(weight)
+        codes = plain.codes.clone()
+        codes.view(-1)[::50] ^= 1
+        packed = {"q.weight_packed": codes[:, 0::2] | codes[:, 1::2] << 4, "q.weight_scale": plain.scales.view(torch.float8_e4m3fn), "q.weight_global_scale": torch.tensor([1 / plain.matrix_scale])}
+        norm = {"norm.weight": torch.ones(8)}
+        with tempfile.TemporaryDirectory() as folder:
+            for name, held in (("original", {"q.weight": weight}), ("theirs", packed), ("better", better.published("q")), ("full", {"q.weight": weight.half()})):
+                Path(folder, name).mkdir()
+                save_file({key: value.contiguous() for key, value in (held | norm).items()}, f"{folder}/{name}/model.safetensors")
+            said = {name: tool("others", "same", f"{folder}/original", f"{folder}/{name}")[1] for name in ("theirs", "better", "full")}
+        self.assertIn("98 % of its codes and 100 % of its scales are those of plain rounding: the makers' plain rule", said["theirs"])
+        self.assertIn("judge it", said["better"])
+        self.assertNotIn("plain rounding", said["full"])
 
 
 if __name__ == "__main__":

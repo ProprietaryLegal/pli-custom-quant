@@ -12,7 +12,7 @@ import json
 import re
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +44,10 @@ class Source(Protocol):
 BESIDE = re.compile(r"\.(weight_scale|weight_scale_2|weight_global_scale|weight_shape|scale|weight_zero_point|(input|output|k|v|q|kv_cache)_(scale|zero_point|global_scale))$")
 
 
+def plain_names(places: Iterable[str]) -> list[str]:
+    return [name.removesuffix("_packed") for name in places if not BESIDE.search(name)]
+
+
 class Checkpoint:
     """A folder of safetensors files. `names` are those of the plain weights, whatever form they lie in; `tensor` gives them in full."""
 
@@ -61,7 +65,7 @@ class Checkpoint:
                 with safe_open(path, "pt") as file:
                     self.places |= dict.fromkeys(file.keys(), path.name)
         self.files: dict[str, Any] = {}
-        self.names = [name.removesuffix("_packed") for name in self.places if not BESIDE.search(name)]
+        self.names = plain_names(self.places)
 
     def file(self, name: str) -> Any:
         place = self.places[name]
