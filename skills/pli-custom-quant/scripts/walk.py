@@ -74,7 +74,8 @@ class Checkpoint:
         return held.get_dtype(), held.get_shape()
 
     def raw(self, name: str) -> Tensor:
-        return self.file(name).get_tensor(name)
+        held: Tensor = self.file(name).get_tensor(name)
+        return held
 
     def rounded(self, name: str) -> Blocks | Eight | None:
         """The matrix `name` (with `.weight`) as it was rounded; None if it is plain."""
@@ -220,7 +221,8 @@ class Watch(TorchFunctionMode):
     def __torch_function__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
         if func is not nn.functional.linear:
             return func(*args, **(kwargs or {}))
-        x, weight, bias = (*args, *(kwargs or {}).values(), None)[:3]
+        given: tuple[Any, ...] = (*args, *(kwargs or {}).values(), None)
+        x, weight, bias = given[:3]
         matrix = self.which(weight)
         y = Through.apply(x, weight, self.tape(matrix, weight) if matrix else None)
         return y if bias is None else y + bias
@@ -316,7 +318,7 @@ class Walk:
     def sort_names(self) -> dict[int | None, list[str]]:
         """Which weights of the files belong to which layer; those of the decoder and the head outside its layers under None. The rest (eyes, ears, drafters) is not read."""
         mapping, state = self.mapping(), self.model.state_dict()
-        renamings, converters = ([one for one in mapping if isinstance(one, kind)] for kind in (WeightRenaming, WeightConverter))
+        renamings, converters = [one for one in mapping if isinstance(one, WeightRenaming)], [one for one in mapping if isinstance(one, WeightConverter)]
         head = next(name for name, m in self.model.named_modules() if m is self.model.get_output_embeddings())
         where: dict[int | None, list[str]] = {number: [] for number in range(len(self.layers))} | {None: []}
         self.unread: list[str] = []
@@ -393,16 +395,16 @@ class Walk:
             module._parameters[name] = p
         out: dict[Matrix, list[Part]] = {}
         for name, (first, (rows, columns)) in dyes.items():
-            for parameter, p in live.items():
-                bank = p if p.ndim == 3 else p[None]
-                if p.ndim not in (2, 3) or bank.shape[-1] != columns:
+            for parameter, whole in live.items():
+                bank = whole if whole.ndim == 3 else whole[None]
+                if whole.ndim not in (2, 3) or bank.shape[-1] != columns:
                     continue
                 at = (bank[..., 0] == first).nonzero()
                 if len(at) == 1:
                     expert, row = at[0].tolist()
                     there = bank[expert, row : row + rows]
                     if there.numel() == rows * columns and torch.equal(there.flatten(), torch.arange(first, first + rows * columns, dtype=torch.double)):
-                        out.setdefault(Matrix(parameter, expert if p.ndim == 3 else None), []).append(Part(name, row, row + rows))
+                        out.setdefault(Matrix(parameter, expert if whole.ndim == 3 else None), []).append(Part(name, row, row + rows))
         return {matrix: sorted(some, key=lambda part: part.start) for matrix, some in out.items()}
 
     # ------------------------------------------------------------------------------------------------------------------------------------------------------------- walking
@@ -446,8 +448,8 @@ class Walk:
 
     def step(self, number: int, call: Call, hidden: Tensor) -> Tensor:
         args, more = call.beside[number]
-        out = self.forwards[number](hidden, *args, **more)
-        out = out[0] if isinstance(out, tuple) else out
+        made = self.forwards[number](hidden, *args, **more)
+        out: Tensor = made[0] if isinstance(made, tuple) else made
         if not bool(out.isfinite().all()):
             raise ArithmeticError(f"layer {number} gives what is no number" + (": try without --fast" if self.fast else ""))
         return out
@@ -464,7 +466,8 @@ class Walk:
         hidden = hidden.to(self.device)[None]
         give = lambda number: lambda x, *args, **more: (hidden,) if self.in_tuple else hidden
         with self.instead(give), Watch({"head": self.head.weight}, watch):
-            return self.model(input_ids=torch.zeros(hidden.shape[:2], dtype=torch.long, device=self.device), use_cache=False).logits[0].float()
+            logits: Tensor = self.model(input_ids=torch.zeros(hidden.shape[:2], dtype=torch.long, device=self.device), use_cache=False).logits[0]
+        return logits.float()
 
     def words(self, tokens: Tensor, back: Tensor) -> Tensor:
         """What is sent back to the rows of the words' table [texts, length, wide], if `back` is sent back to what the first layer reads."""

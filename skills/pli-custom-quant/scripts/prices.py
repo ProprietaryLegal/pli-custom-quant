@@ -206,13 +206,19 @@ def run(o: argparse.Namespace) -> None:
 
     def layer_back(number: int, inputs: list[Tensor]) -> None:
         tapes: dict[Matrix, Squares] = {}
+
+        def note(matrix: Matrix, weight: Tensor) -> Squares:
+            if matrix not in tapes:
+                tapes[matrix] = Squares.blank(weight.shape[0], weight.shape[1], walk.device)
+            return tapes[matrix]
+
         parts = walk.parts(number)
-        with walk.layer(number) as parameters, Watch(parameters, lambda matrix, weight: tapes.setdefault(matrix, Squares.blank(*weight.shape, walk.device))):
+        with walk.layer(number) as parameters, Watch(parameters, note):
             for call, x, d in zip(calls, inputs, back):
                 leaf = x.to(walk.device).detach().requires_grad_()
                 with torch.enable_grad():
-                    walk.step(number, call, leaf).backward(d.to(walk.device))
-                d.copy_(leaf.grad)
+                    (sent,) = torch.autograd.grad(walk.step(number, call, leaf), leaf, d.to(walk.device))
+                d.copy_(sent)
             held: dict[str, Tensor] = {}
             for bank in {matrix.parameter for matrix in tapes if matrix.expert is not None}:
                 experts = {matrix: one for matrix, one in tapes.items() if matrix.parameter == bank}
@@ -232,8 +238,8 @@ def run(o: argparse.Namespace) -> None:
                     price(matrix, number, parts[matrix], weight if matrix.expert is None else weight[matrix.expert], squares)
             silent = [str(matrix) for matrix in parts if matrix not in tapes]
         save_file(held, o.out / f"layer-{number:03}.safetensors")
-        note = f"; no product seen with {silent}" if silent else ""
-        say(f"back {number}: {len(tapes)} matrices, {sum(one['nats'].get('nvfp4', 0) for one in matrices if one['layer'] == number):.2e} nats in NVFP4 with searched scales{note}")
+        unseen = f"; no product seen with {silent}" if silent else ""
+        say(f"back {number}: {len(tapes)} matrices, {sum(one['nats'].get('nvfp4', 0) for one in matrices if one['layer'] == number):.2e} nats in NVFP4 with searched scales{unseen}")
 
     for start in reversed(range(0, depth, o.every)):
         few = range(start, min(start + o.every, depth))

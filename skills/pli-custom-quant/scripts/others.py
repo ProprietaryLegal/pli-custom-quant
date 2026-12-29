@@ -64,15 +64,19 @@ class Hub:
         return get(f"{HUB}/{self.model}/resolve/{self.revision}/{name}", start, stop)
 
 
-def small(files: Files, most: int = 1 << 20) -> dict[str, tuple[str, list[int], str, int, int]]:
+Place = tuple[str, list[int], str, int, int]
+
+
+def small(files: Files, most: int = 1 << 20) -> dict[str, Place]:
     """Weights in plain floating point with one side, by name: type, shape, file, and where they lie in it."""
-    out = {}
+    out: dict[str, Place] = {}
     for name in files.names():
         (size,) = struct.unpack("<Q", files.part(name, 0, 8))
         for key, held in json.loads(files.part(name, 8, 8 + size)).items():
             if key != "__metadata__" and len(held["shape"]) == 1 and held["dtype"] in ("BF16", "F16", "F32") and held["data_offsets"][1] - held["data_offsets"][0] <= most:
                 if not re.search(r"(_scale|scale_2|zero_point)$", key):
-                    out[key] = (held["dtype"], held["shape"], name, *(8 + size + at for at in held["data_offsets"]))
+                    start, stop = held["data_offsets"]
+                    out[key] = (held["dtype"], held["shape"], name, 8 + size + start, 8 + size + stop)
     return out
 
 

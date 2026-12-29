@@ -4,7 +4,14 @@ cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 work=$(mktemp -d)
 trap 'python3 -c "import shutil,sys;shutil.rmtree(sys.argv[1])" "$work"' EXIT
-for tool in scripts/*.py; do python3 "$tool" --self-test; done
+for tool in adapters allocate calibrate layer machine pack precision quality quant; do python3 "scripts/$tool.py" --self-test; done
+python3 scripts/machine.py budget templates/shared-memory.json > "$work/shared"
+grep -q '"fits": true' "$work/shared"
+if python3 -c 'import torch, transformers, safetensors' 2>"$work/error"; then
+    (cd tests && python3 -W ignore -m unittest test_requant)
+else
+    echo "NOT RUN: the tests of requant.py. $(tail -n 1 "$work/error"). python3 -m pip install -r requirements-models.txt" >&2
+fi
 python3 scripts/quant.py run toy "$work/moe" --budget 26000 --bits 3,4,5,8 --worker 0/2 --save-rows
 test ! -e "$work/moe/pack/manifest.json"
 python3 scripts/quant.py run toy "$work/moe" --budget 26000 --bits 3,4,5,8
@@ -52,7 +59,7 @@ status=0
 test "$status" = 3
 grep -q 'prose has too few texts' "$work/proof/report.json"
 grep -q 'verse has too few texts' "$work/proof/report.json"
-echo "CPU acceptance passed for both models, restart, damaged pack and impossible budget"
+echo "CPU acceptance passed for both toy models, restart, damaged pack and impossible budget"
 if [[ $# -eq 0 ]]; then exit 0; fi
 [[ $# == 2 && $1 == --mixtral ]]
 model=$2

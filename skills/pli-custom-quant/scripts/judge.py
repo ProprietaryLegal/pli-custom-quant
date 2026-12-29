@@ -126,7 +126,7 @@ def run(o: argparse.Namespace) -> None:
     folder = o.out / o.texts.stem
     folder.mkdir(parents=True, exist_ok=True)
     kinds = [*dict.fromkeys(texts.kinds), "all"]
-    load = lambda name: dict(np.load(folder / f"{name}.npz"))
+    load: Callable[[str], Got] = lambda name: dict(np.load(folder / f"{name}.npz"))
     if o.what == "compare":
         first, second = map(load, o.pair)
         for kind in kinds:
@@ -147,7 +147,7 @@ def run(o: argparse.Namespace) -> None:
         """Against the original; `None` is the original once more."""
         other = original if quant is None else Walk(o.model, quant, o.device, o.fast)
         got = distance(original, last, other, read(other, texts.tokens, o.rows), texts)
-        np.savez(folder / f"{name}.npz", **got)
+        np.savez(folder / f"{name}.npz", **got)  # type: ignore[arg-type]
         return got
 
     if o.what == "trial":
@@ -167,16 +167,17 @@ def run(o: argparse.Namespace) -> None:
     if len(o.quant) != 1 or not o.name:
         raise ValueError("judge quant needs --name and one folder with --quant")
     got = judged(o.name, source_of(o.quant[0], source))
-    again = load("repeat") if (folder / "repeat.npz").exists() else None
-    told = report(got, again, texts)
+    tried = load("repeat") if (folder / "repeat.npz").exists() else None
+    told = report(got, tried, texts)
     show(o.name, told["by_kind"])
     status = 0
     if o.rule:
         rule = parse_rule(o.rule.read_bytes())
-        if again is None:
+        if tried is None:
             told |= {"verdict": "inconclusive", "issues": ["this judge has not been tried: run judge trial"]}
         else:
-            told["verdict"], told["issues"] = judge_report({key: {k: row for k, row in told[key].items() if k != "all"} for key in ("by_kind", "floor", "delta")}, rule)  # type: ignore[typeddict-item]
+            by_kind, floor, delta = ({k: row for k, row in told[key].items() if k != "all"} for key in ("by_kind", "floor", "delta"))
+            told["verdict"], told["issues"] = judge_report({"by_kind": by_kind, "floor": floor, "delta": delta}, rule)
         print(told["verdict"].upper(), "; ".join(told["issues"]))
         status = {"pass": 0, "fail": 1, "inconclusive": 3}[told["verdict"]]
     (folder / f"{o.name}.json").write_text(json.dumps({"quant": str(o.quant[0]), "fast": o.fast, "metrics": METRICS, **told}, indent=1))

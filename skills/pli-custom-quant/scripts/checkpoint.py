@@ -21,7 +21,7 @@ from safetensors.torch import save_file
 
 from walk import BESIDE, Checkpoint
 
-ALGO = {"nvfp4": {"quant_algo": "W4A16_NVFP4", "group_size": 16}, "fp8": {"quant_algo": "W8A16_FP8"}}
+ALGO: dict[str, dict[str, Any]] = {"nvfp4": {"quant_algo": "W4A16_NVFP4", "group_size": 16}, "fp8": {"quant_algo": "W8A16_FP8"}}
 WIDTH = {"BOOL": 1, "U8": 1, "I8": 1, "F8_E4M3": 1, "F16": 2, "BF16": 2, "I32": 4, "F32": 4, "I64": 8, "F64": 8}
 LEFT = re.compile(r"(\.safetensors|\.bin|\.pt|\.pth|\.gguf|\.index\.json|^README\.md|^config\.json|^hf_quant_config\.json|^\..*)$", re.I)
 OF_ACTIVATIONS = re.compile(r"\.(input|output|k|v|q)_scale$")
@@ -75,7 +75,7 @@ def run(o: argparse.Namespace) -> None:
             room = o.file * 1e9
         files[-1].append((at, name))
         room -= size(at, name)
-    places = {}
+    places: dict[str, str] = {}
     for i, some in enumerate(files, 1):
         file = "model.safetensors" if len(files) == 1 else f"model-{i:05}-of-{len(files):05}.safetensors"
         save_file({name: at.raw(name).contiguous() for at, name in some}, o.out / file, metadata={"format": "pt"})
