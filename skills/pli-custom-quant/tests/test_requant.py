@@ -30,7 +30,7 @@ import texts as sets
 import trials
 from checkpoint import tied_heads
 from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, nearest_code, searched, spoiled
-from make import choose, joined
+from make import budget, choose, joined
 from prices import Squares, average, folded, unfolded
 from rounding import OnCard, cost, halves, in_torch, rounded
 from walk import Checkpoint, Walk
@@ -406,6 +406,10 @@ class Whole(InAFolder):
         self.assertAlmostEqual(sum(price[item] for item in some.items()) / best, 1, places=4)
         with self.assertRaisesRegex(ValueError, "infeasible"):
             choose(source, told, keep, ["nvfp4"], 100)
+        # In percent above all in the first form, whose bytes are counted here by hand: nothing more buys nothing, 40 % more buys what as many bytes buy.
+        smallest = rest + sum(bytes_[lot, "nvfp4"] for lot in lots)
+        self.assertEqual(set(choose(source, told, keep, ["nvfp4", "fp8"], budget("+0%")).values()), {"nvfp4"})
+        self.assertEqual(choose(source, told, keep, ["nvfp4", "fp8"], budget("+40%")), choose(source, told, keep, ["nvfp4", "fp8"], budget(str(round(1.4 * smallest)))))
 
     def test_a_broken_run_goes_on_and_another_does_not_mix_in(self) -> None:
         model = model_in(self.at, "qwen3")
@@ -493,7 +497,28 @@ class Gauge(InAFolder):
         rows = {line[:44].strip(): float(line.split()[-3]) for line in said.splitlines() if line.startswith("--rule")}
         for way, options in (("searched", "--rule searched"), ("one", "--rule one --damp 0.01"), ("both,damp=0.05,damp-out=0.1", "--rule both --damp 0.05 --damp-out 0.1")):
             self.assertAlmostEqual(rows[options] / found[way], 1, places=2, msg=way)
-        self.assertIn(f"Take: make {min(rows, key=lambda options: rows[options])}\n", said + "\n")
+        best = min(rows, key=lambda options: rows[options])
+        self.assertIn(f"Take: make {best}. Foretold against searched scales: {100 * (found[{'--rule one --damp 0.01': 'one', '--rule searched': 'searched'}.get(best, list(ways)[2])] / found['searched'] - 1):+.1f} %", said)
+
+    def test_four_layers_are_enough_and_two_processes_agree(self) -> None:
+        """Of six layers `prices --few` writes 0, 2, 3 and 5, as the full run gives them; the gauge finds the same with them as with all six files, and by two processes as by one."""
+        with mock.patch.dict(KINDS, {"qwen3": KINDS["qwen3"] | dict(num_hidden_layers=6)}):
+            model = model_in(self.at, "qwen3")
+        fit, aside = (texts_in(self.at / f"{name}.safetensors", words(8, 24, seed)) for name, seed in (("fit", 3), ("aside", 5)))
+        for name, texts, more in (("squares", fit, ()), ("full", aside, ()), ("few", aside, ("--few",))):
+            self.do("prices", "--model", model, "--texts", texts, "--out", self.at / name, "--rows", 8, *more)
+        few = sorted(path.name for path in (self.at / "few").glob("layer-*"))
+        self.assertEqual(few, [f"layer-00{number}.safetensors" for number in (0, 2, 3, 5)])
+        for name in (*few, "outside.safetensors"):
+            self.assertEqual((self.at / "few" / name).read_bytes(), (self.at / "full" / name).read_bytes(), name)
+        found = []
+        for other, device in (("full", "cpu"), ("few", "cpu"), ("few", "cpu,cpu")):
+            self.do("gauge", "--model", model, "--squares", self.at / "squares", "--other", self.at / other, "--out", self.at / "gauge.json", "--device", device, "one", "both")
+            found.append(json.loads((self.at / "gauge.json").read_text()))
+        self.assertEqual(found[0], found[1])
+        self.assertEqual((found[2]["take"], found[2]["layers"]), (found[0]["take"], [0, 2, 3, 5]))
+        for way, nats in found[0]["nats"].items():
+            np.testing.assert_allclose(found[2]["nats"][way], nats, rtol=1e-5)
 
     def test_its_own_texts_are_no_other_texts(self) -> None:
         model = model_in(self.at, "qwen3")
@@ -512,11 +537,12 @@ class Trials(InAFolder):
         return path
 
     def test_two_places_share_a_list(self) -> None:
-        """One place prices and makes, the other judges from copies on its own disk; both begin together. A quant whose form nobody knows fails and is not judged, the rest goes on.
-        The model itself must come out at 0, and the book's figure is the change of the mean KL as numpy finds it in the judge's files."""
-        quants = [{"name": "both", "make": "--rule both", "expect": [-99, -1], "why": "it did elsewhere"}, {"name": "worse", "make": "--rule plain", "expect": [5, 9]},
+        """One place prices, gauges and makes, the other judges from copies on its own disk; both begin together. A quant whose form nobody knows fails and is not judged, the rest
+        goes on. The model itself must come out at 0, and the book's figure is the change of the mean KL as numpy finds it in the judge's files."""
+        texts_in(self.at / "aside.safetensors", words(8, 40, 5))
+        quants = [{"name": "both", "make": "gauged --borrow 9", "expect": [-99, -1], "why": "it did elsewhere"}, {"name": "worse", "make": "--rule plain", "expect": [5, 9]},
                   {"name": "unknown", "make": "--forms nvfp5"}, {"name": "itself", "folder": "qwen3"}]
-        plan = self.plan(quants=quants, places={"cards": {"does": ["prices", "make"]}, "desk": {"does": ["judge"], "copy": "own"}})
+        plan = self.plan(aside="aside.safetensors", quants=quants, places={"cards": {"does": ["prices", "make"]}, "desk": {"does": ["judge"], "copy": "own"}})
         entry = Path(requant.__file__)
         judge_ = subprocess.Popen([sys.executable, "-W", "ignore", entry, "trials", plan, "--at", "desk"], stdout=subprocess.PIPE, text=True)
         status, said = tool("trials", plan, "--at", "cards")
@@ -524,13 +550,16 @@ class Trials(InAFolder):
         self.assertEqual((status, judge_.returncode), (1, 0), said + told)
         steps = {path.stem: json.loads(path.read_text()) for path in (self.at / "work" / "steps").glob("*.json")}
         self.assertEqual([one["place"] for name, one in sorted(steps.items()) if name.partition("-")[0] in ("judge", "original", "trial")], ["desk"] * 6)
-        self.assertEqual({one["place"] for name, one in steps.items() if name.startswith("make") or name == "prices"}, {"cards"})
+        self.assertEqual({one["place"] for name, one in steps.items() if name.startswith("make") or name in ("prices", "aside", "gauge")}, {"cards"})
         self.assertNotIn("judge-unknown", steps)
         self.assertEqual({name for name, one in steps.items() if one["code"]}, {"make-unknown"})
         self.assertEqual(list((self.at / "own").iterdir()), [])
         book = (self.at / "work" / "BOOK.md").read_text()
         kl = {name: np.load(self.at / "work" / "judged" / "test" / f"{name}.npz")["kl"].mean() for name in ("plain", "both", "worse", "itself")}
-        self.assertIn("| both | --rule both |", book)
+        took = json.loads((self.at / "work" / "gauge.json").read_text())["take"]
+        self.assertIn(f"| both | gauged: {took} --borrow 9 |", book)
+        self.assertIn(f"The gauge: Take: make {took}. Foretold", book)
+        self.assertEqual({key: str(json.loads((self.at / "work" / "quants" / "both" / "options.json").read_text())[key]) for key in ("rule", "borrow")}, {"rule": took.split()[1], "borrow": "9.0"})
         self.assertIn(f"Came out {100 * (kl['both'] / kl['plain'] - 1):+.1f} %: as expected", book)
         self.assertIn("Came out +0.0 %: CLOSER than expected", book)
         self.assertEqual(kl["itself"], 0)
@@ -572,6 +601,7 @@ class Trials(InAFolder):
 
     def test_a_plan_says_what_is_wrong_with_it(self) -> None:
         for wrong, says in ((dict(quants=[{"name": "a"}]), "one of the two"), (dict(quants=[{"name": "a", "make": "", "against": "b"}]), "b is not in it"), (dict(quants=[], model_="x"), "means nothing"),
+                            (dict(quants=[{"name": "a", "make": "gauged"}]), "needs `aside`"),
                             (dict(quants=[{"name": "a", "make": ""}] * 2), "name of its own")):
             with self.assertRaisesRegex(ValueError, says):
                 trials.Plan.read(self.plan(**wrong))
@@ -601,12 +631,13 @@ class Rehearsal(InAFolder):
         self.assertAlmostEqual(rehearse.by_kind(sizes, cut_) / real, 1, places=2)
 
     def test_times_by_hand(self) -> None:
-        """A layer of kind 0 takes 1 s and 0.1 s a text, one of kind 1 twice that, and 5 s and 0.2 s a text lie outside. Ten layers, 3 of kind 0; 100 texts: 5 + 20 + 3 x 11 + 7 x 22."""
+        """A layer of kind 0 takes 1 s and 0.1 s a text, one of kind 1 twice that, and 5 s and 0.2 s a text lie outside. The very first takes 4 s more, once, because everything is
+        loaded for it. Ten layers, 3 of kind 0; 100 texts: 5 + 20 + 4 + 3 x 11 + 7 x 22."""
         kinds = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1]
         def run(texts: int) -> rehearse.Took:
-            layers = {("back", 0): 1 + 0.1 * texts, ("back", 1): 1 + 0.1 * texts, ("back", 3): 2 + 0.2 * texts}
+            layers = {("back", 0): 5 + 0.1 * texts, ("back", 1): 1 + 0.1 * texts, ("back", 2): 1 + 0.1 * texts, ("back", 3): 2 + 0.2 * texts}
             return rehearse.Took(texts, 5 + 0.2 * texts + sum(layers.values()), layers, 0, 0)
-        self.assertAlmostEqual(rehearse.whole(run(2), run(6), 100, kinds), 5 + 20 + 3 * 11 + 7 * 22, places=6)
+        self.assertAlmostEqual(rehearse.whole(run(2), run(20), 100, kinds), 5 + 20 + 4 + 3 * 11 + 7 * 22, places=6)
 
     def test_a_fault_is_told_before_the_long_run(self) -> None:
         plan = Trials.plan(self, quants=[{"name": "unknown", "make": "--forms nvfp5"}])  # type: ignore[arg-type]
@@ -642,6 +673,21 @@ class Texts(unittest.TestCase):
             path.write_text("".join(json.dumps({"split": split, "kind": "prose", "source": f"one book#{i}", "text": "x"}) + "\n" for i, split in enumerate(("fit", "test"))))
             with self.assertRaisesRegex(ValueError, "splits"):
                 sets.documents(path, "fit", False)
+
+    def test_some_are_kept_aside(self) -> None:
+        """Twelve texts of prose, then thirty of law: aside go the first four of each, the rest stays in order, none is lost or in both."""
+        with tempfile.TemporaryDirectory() as folder:
+            at = Path(folder)
+            (at / "documents.jsonl").write_text("".join(json.dumps({"split": "fit", "kind": kind, "source": f"{kind}#{i}", "text": f"{kind} {i} " + "word " * 40}) + "\n"
+                                                        for kind, count in (("prose", 12), ("law", 30)) for i in range(count)))
+            by_letter = lambda text: mock.Mock(input_ids=[ord(letter) for letter in text])
+            with mock.patch.object(sets, "tokenizer_of", return_value=by_letter), contextlib.redirect_stdout(io.StringIO()):
+                tool("texts", "rows", "--model", at, "--documents", at / "documents.jsonl", "--split", "fit", "--length", 32, "--out", at / "fit.safetensors", "--aside", at / "aside.safetensors")
+            of = {name: json.loads((at / f"{name}.json").read_text())["from"] for name in ("fit", "aside")}
+            self.assertEqual(of["aside"], [f"prose#{i}" for i in range(4)] + [f"law#{i}" for i in range(4)])
+            self.assertEqual(of["fit"], [f"prose#{i}" for i in range(4, 12)] + [f"law#{i}" for i in range(4, 30)])
+            first = load_file(at / "aside.safetensors")["tokens"][5]
+            self.assertTrue("".join(map(chr, first.tolist())).startswith("law 1 word"))
 
     def test_only_what_the_model_says_counts(self) -> None:
         """Three words are given and three said: the places before the fourth, fifth and sixth word count. The last word of a conversation foretells nothing."""

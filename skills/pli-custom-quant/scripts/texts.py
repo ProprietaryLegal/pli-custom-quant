@@ -3,9 +3,10 @@
 
     texts fetch    --out documents.jsonl                                   public texts and prompts from the collections of templates/collections.json
     texts answers  --model M --documents documents.jsonl --split S --out answers.jsonl      the model's own answers to the prompts of a split, in its chat form
-    texts rows     --model M --documents documents.jsonl --split S --out S.safetensors [--answers answers.jsonl]
+    texts rows     --model M --documents documents.jsonl --split S --out S.safetensors [--answers answers.jsonl] [--aside aside.safetensors]
 
-`fit` is what a quant is calibrated on, `test` what it is judged on: from different collections, always. For your own work write documents.jsonl yourself: a line a text,
+`fit` is what a quant is calibrated on, `test` what it is judged on: from different collections, always. --aside keeps eight texts out of `fit`, every kind in turn: by them
+`gauge` chooses the damping. For your own work write documents.jsonl yourself: a line a text,
 {"split", "kind", "source", "text"}, and "prompt": true where the text is a question to the model. It stays on your machine; only `fetch` uses the network.
 
 A row is the beginning of one text; texts that are too short are left out, and a kind without a single row is an error. Answers of a kind fill rows one after another. The
@@ -28,6 +29,7 @@ import torch
 from safetensors.torch import save_file
 
 HERE = Path(__file__).resolve().parents[1] / "templates" / "collections.json"
+ASIDE = 8
 
 
 def lines(urls: list[str], most: int) -> Iterator[dict[str, Any]]:
@@ -124,6 +126,18 @@ def packed(path: Path, length: int) -> Iterator[Row]:
                 words, counted, first = words[length:], counted[length:], i
 
 
+def in_turn(kinds: list[str], count: int) -> list[int]:
+    """The places of `count` texts, every kind in turn."""
+    return sorted(range(len(kinds)), key=lambda i: (kinds[:i].count(kinds[i]), i))[:count]
+
+
+def written(got: list[Row], split: str, out: Path) -> None:
+    counted = torch.tensor([places for _, _, places, _ in got], dtype=torch.uint8)
+    save_file({"tokens": torch.tensor([words for _, words, _, _ in got], dtype=torch.int32), "counted": counted}, out)
+    out.with_suffix(".json").write_text(json.dumps({"split": split, "kinds": [kind for kind, *_ in got], "from": [where for *_, where in got]}, indent=0))
+    print(f"{out}: {dict(Counter(kind for kind, *_ in got))} rows of {len(got[0][1])} words, {int(counted.sum())} places that count")
+
+
 def rows(o: argparse.Namespace) -> None:
     tokenizer = tokenizer_of(o.model)
     got: list[Row] = []
@@ -134,15 +148,17 @@ def rows(o: argparse.Namespace) -> None:
             got.append((one["kind"], words, [1] * o.length, one["source"]))
     if o.answers:
         got += packed(o.answers, o.length)
-    kinds = Counter(kind for kind, *_ in got)
+    kinds = [kind for kind, *_ in got]
     if missing := {one["kind"] for one in wanted} - set(kinds):
         raise ValueError(f"no text of {o.length} words in {', '.join(sorted(missing))}")
     if not got:
         raise ValueError(f"no texts in the split {o.split}")
-    counted = torch.tensor([places for _, _, places, _ in got], dtype=torch.uint8)
-    save_file({"tokens": torch.tensor([words for _, words, _, _ in got], dtype=torch.int32), "counted": counted}, o.out)
-    o.out.with_suffix(".json").write_text(json.dumps({"split": o.split, "kinds": [kind for kind, *_ in got], "from": [where for *_, where in got]}, indent=0))
-    print(f"{o.out}: {dict(kinds)} rows of {o.length} words, {int(counted.sum())} places that count")
+    aside = set(in_turn(kinds, ASIDE)) if o.aside else set()
+    if len(got) < 4 * len(aside):
+        raise ValueError(f"{len(got)} texts are too few to keep {ASIDE} of them aside")
+    written([one for i, one in enumerate(got) if i not in aside], o.split, o.out)
+    if aside:
+        written([one for i, one in enumerate(got) if i in aside], f"{o.split}, aside", o.aside)
 
 
 def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
@@ -164,6 +180,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     a.set_defaults(run=answers)
     r.add_argument("--length", type=int, default=1024)
     r.add_argument("--answers", type=Path)
+    r.add_argument("--aside", type=Path, help=f"a second file, for {ASIDE} of the texts, which are then not in the first")
     r.set_defaults(run=rows)
     for q in (f, a, r):
         q.add_argument("--out", type=Path, required=True)

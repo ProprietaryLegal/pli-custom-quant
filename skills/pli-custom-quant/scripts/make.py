@@ -17,6 +17,7 @@ import re
 import time
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,20 @@ RULES = ("plain", "searched", "one", "both", "spoiled")
 Program = Callable[[Tensor, Inner, Tensor, float, Form], Found]
 ALONE = r"(^|\.)(gate|router|lm_head|embed_tokens|word_embeddings|wte|tok_embeddings|embed_out)\.weight$"  # routers, the head and the words' table stay as they are
 BESIDES = {"w3": "w1", "up_proj": "gate_proj", "k_proj": "q_proj", "v_proj": "q_proj"}
+
+
+@dataclass(frozen=True)
+class More:
+    """A budget: so many percent above what all weights take when the first form is everywhere."""
+
+    percent: float
+
+    def __str__(self) -> str:
+        return f"+{self.percent:g}%"
+
+
+def budget(words: str) -> int | More:
+    return More(float(words[1:-1])) if words.startswith("+") and words.endswith("%") else int(words)
 
 
 def joined(name: str) -> str:
@@ -58,7 +73,7 @@ def size_in_file(source: Checkpoint, name: str) -> int:
     return {"F64": 8, "F32": 4, "F16": 2, "BF16": 2}[kind] * torch.Size(shape).numel()
 
 
-def choose(source: Checkpoint, told: dict[str, Any], keep: re.Pattern[str], forms: list[str], budget: int | None) -> dict[str, str]:
+def choose(source: Checkpoint, told: dict[str, Any], keep: re.Pattern[str], forms: list[str], budget: int | More | None) -> dict[str, str]:
     """The form of every matrix by its key and layer: the first of `forms`, or with a budget for all weights in bytes those that cost the fewest nats together."""
     out, options, fixed = {}, [], sum(size_in_file(source, name) for name in source.names)
     every = lots(told["matrices"])
@@ -73,9 +88,10 @@ def choose(source: Checkpoint, told: dict[str, Any], keep: re.Pattern[str], form
             size = sum(FORMS[form].size(one["rows"], one["columns"]) if form in FORMS else one["rows"] * one["columns"] + 4 for one in some)
             options.append(Choice(lot, form, (size,), sum(one["nats"][form] for one in some)))
     if budget is not None:
-        if budget <= fixed:
-            raise ValueError(f"infeasible: what is never rounded takes {fixed} bytes, the budget is {budget}")
-        out = {one.unit: one.form for one in select(options, (budget - fixed,))}
+        room = round((1 + budget.percent / 100) * (fixed + sum(one.resources[0] for one in options if one.form == forms[0]))) if isinstance(budget, More) else budget
+        if room <= fixed:
+            raise ValueError(f"infeasible: what is never rounded takes {fixed} bytes, the budget is {room}")
+        out = {one.unit: one.form for one in select(options, (room - fixed,))}
     return out
 
 
@@ -185,7 +201,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--rule", choices=RULES, default="both")
     p.add_argument("--forms", default="nvfp4", help="nvfp4, mxfp4, fp8. With --budget several, by commas: each lot of matrices gets one of them or stays as it is")
-    p.add_argument("--budget", type=int, help="bytes for all weights together")
+    p.add_argument("--budget", type=budget, help="bytes for all weights together, or +3%%: so much more than with the first form everywhere")
     p.add_argument("--keep", default="", help="a pattern: matrices left as they are, beside routers, head and table of words")
     p.add_argument("--only-keep", action="store_true", help="keep what --keep names and nothing else")
     p.add_argument("--damp", type=float, default=0.01, help="share of the mean added to every column's energy")

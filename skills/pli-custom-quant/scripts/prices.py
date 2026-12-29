@@ -15,6 +15,7 @@ import json
 import re
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -166,6 +167,11 @@ def show(matrices: list[dict[str, Any]]) -> None:
         print(f"{name:68} {count:5.0f} {size / 1e6:15.1f} {four:12.5f} {fp8:10.6f} {four / saved * 1e9:15.4f}")
 
 
+def spread(depth: int, count: int = 4) -> list[int]:
+    """The first layer, the last, and those that part the way between them evenly."""
+    return sorted({round(i * (depth - 1) / (count - 1)) for i in range(count)})
+
+
 def run(o: argparse.Namespace) -> None:
     if len(devices := o.device.split(",")) > 1:
         return on_all(devices)
@@ -185,6 +191,7 @@ def run(o: argparse.Namespace) -> None:
         o.out.mkdir(parents=True, exist_ok=False)
     calls = walk.begin(tokens, o.rows)
     depth = len(walk.layers)
+    priced = spread(depth) if o.few else range(depth)
     kept: dict[int, list[Tensor]] = {}
     for number in range(depth):
         if number % o.every == 0:
@@ -233,12 +240,14 @@ def run(o: argparse.Namespace) -> None:
             return tapes[matrix]
 
         parts = walk.parts(number)
-        with walk.layer(number, "back") as parameters, Watch(parameters, note):
+        with walk.layer(number, "back") as parameters, Watch(parameters, note) if number in priced else nullcontext():
             for call, x, d in zip(calls, inputs, back):
                 leaf = x.to(walk.device).detach().requires_grad_()
                 with torch.enable_grad():
                     (sent,) = torch.autograd.grad(walk.step(number, call, leaf), leaf, d.to(walk.device))
                 d.copy_(sent)
+            if number not in priced:
+                return
             if share.of > 1:
                 for matrix in parts:  # what this share has not seen another may have
                     note(matrix, parameters[matrix.parameter] if matrix.expert is None else parameters[matrix.parameter][matrix.expert])
@@ -309,5 +318,6 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--every", type=int, default=1, help="keep what every so many layers read; more needs less memory and a second pass forward")
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
     p.add_argument("--first", type=int, help="only so many texts")
+    p.add_argument("--few", action="store_true", help="the squares of four layers only, the first, the last and two between: all that gauge needs of texts kept aside")
     p.add_argument("--seed", type=int, default=1229)
     p.set_defaults(run=run)

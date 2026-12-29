@@ -7,11 +7,12 @@
 
 PLAN.json (templates/trials.json is one to begin with; paths are read from its own folder):
 
-    "model", "fit", "test"    the original and two sets made by texts
+    "model", "fit", "test"    the original and two sets made by texts; "aside", the eight kept out of the first, if a quant is "gauged"
     "work"                    a folder for all that comes out: squares, quants, judged, steps, BOOK.md
     "options"                 for "all" steps, for "prices", "make" and "judge", written as on a command line
     "against"                 the quant the others are held against, "plain" if nothing else is said
-    "quants"                  a list: "name"; "make", its options, or "folder", a finished quant; "expect": [-40, -20], percent of KL against the other, and "why"
+    "quants"                  a list: "name"; "make", its options, or "folder", a finished quant; "expect": [-40, -20], percent of KL against the other, and "why".
+                              "make": "gauged" takes the rule and the damping that gauge finds, other options may follow the word
     "places"                  by name: what each "does" of prices, make and judge, whatever is different there, and "copy", a folder on its own disk to judge from
 
 `plain` and `spoiled` are always made: with them the judge is tried first. A step has ended only when its program said so with exit code 0; what needs a failed step is not begun.
@@ -33,7 +34,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import numpy as np
 
@@ -41,6 +42,7 @@ from judge import Texts, between, verdict
 from several import tied
 
 KINDS = ("prices", "make", "judge")
+GAUGED = "gauged"
 SILENT, BEAT, GONE = 300.0, 10.0, 120.0  # seconds: quiet for so long is worth a question; a step's runner shows a sign of life; without one it is gone
 
 
@@ -64,6 +66,15 @@ class Quant:
     against: str
     hope: Hope | None
 
+    @property
+    def gauged(self) -> bool:
+        return isinstance(self.source, str) and self.source.split()[:1] == [GAUGED]
+
+    def words(self, place: Place) -> list[str]:
+        """The options for make, with what the gauge took where the plan leaves it to the gauge."""
+        words = shlex.split(str(self.source))
+        return shlex.split(json.loads((place.work / "gauge.json").read_text())["take"]) + words[1:] if self.gauged else words
+
 
 @dataclass(frozen=True)
 class Place:
@@ -74,6 +85,7 @@ class Place:
     model: Path
     fit: Path
     test: Path
+    aside: Path | None
     work: Path
     copy: Path | None
     options: dict[str, list[str]]
@@ -92,7 +104,7 @@ class Plan:
     def read(cls, path: Path) -> Plan:
         raw = json.loads(path.read_text())
         at = lambda text: Path(os.path.normpath(path.resolve().parent / Path(text).expanduser()))
-        known = {"model", "fit", "test", "work", "options", "against", "quants", "places"}
+        known = {"model", "fit", "test", "aside", "work", "options", "against", "quants", "places"}
         if odd := raw.keys() - known:
             raise ValueError(f"{path}: {', '.join(sorted(odd))} means nothing here; a plan has {', '.join(sorted(known))}")
 
@@ -102,7 +114,8 @@ class Plan:
             does = tuple(own.get("does", KINDS))
             if not set(does) <= set(KINDS):
                 raise ValueError(f"{path}: {name} does {does}; a place does {', '.join(KINDS)}")
-            return Place(name, does, at(got["model"]), at(got["fit"]), at(got["test"]), at(got["work"]), at(got["copy"]) if "copy" in got else None, options)
+            maybe = lambda key: at(got[key]) if key in got else None
+            return Place(name, does, at(got["model"]), at(got["fit"]), at(got["test"]), maybe("aside"), at(got["work"]), maybe("copy"), options)
 
         quants = []
         for one in raw["quants"]:
@@ -118,7 +131,10 @@ class Plan:
         every = {one.name for one in quants}
         if len(every) < len(quants) or (lost := {one.against for one in quants} - every):
             raise ValueError(f"{path}: every quant has a name of its own, and is held against one of the list" + (f"; {', '.join(sorted(lost))} is not in it" if len(every) == len(quants) else ""))
-        return cls(path, tuple(quants), tuple(place(name, own) for name, own in raw.get("places", {"here": {}}).items()))
+        places = tuple(place(name, own) for name, own in raw.get("places", {"here": {}}).items())
+        if any(one.gauged for one in quants) and any(one.aside is None for one in places):
+            raise ValueError(f"{path}: a gauged quant needs `aside`, the texts that `texts rows --aside` keeps out of `fit`")
+        return cls(path, tuple(quants), places)
 
 
 # ----------------------------------------------------------------------------------------------------------------------------------------------------------------- the steps
@@ -133,15 +149,24 @@ class Step:
     quant: Quant | None = None
 
 
+def only(words: list[str], *names: str) -> list[str]:
+    """Those options, with their values, that another program knows as well."""
+    return [word for i, word in enumerate(words) if word in names or i and words[i - 1] in names]
+
+
 def steps_of(plan: Plan) -> list[Step]:
     judge = lambda what, *more: lambda at: ["judge", what, "--model", str(at.model), "--texts", str(at.test), "--out", str(at.work / "judged"), *at.words("judge"), *more]
     made = lambda name: lambda at: str(at.work / "quants" / name)
+    squares = lambda at: ["--model", str(at.model), "--squares", str(at.work / "squares")]
     out = [Step("prices", "prices", (), lambda at: ["prices", "--model", str(at.model), "--texts", str(at.fit), "--out", str(at.work / "squares"), *at.words("prices")]),
            Step("original", "judge", (), judge("original"))]
+    gauging = [Step("aside", "prices", (), lambda at: ["prices", "--model", str(at.model), "--texts", str(at.aside), "--few", "--out", str(at.work / "aside"), *at.words("prices")]),
+               Step("gauge", "make", ("prices", "aside"), lambda at: ["gauge", *squares(at), "--other", str(at.work / "aside"), "--out", str(at.work / "gauge.json"), *at.options["all"],
+                                                                      *only(at.options["make"], "--device", "--memory", "--program", "--borrow")])]
 
     def make(quant: Quant) -> Step:
-        return Step(f"make {quant.name}", "make", ("prices",), lambda at: ["make", "--model", str(at.model), "--squares", str(at.work / "squares"), "--out", made(quant.name)(at),
-                                                                            *at.words("make"), *shlex.split(str(quant.source))], quant)
+        return Step(f"make {quant.name}", "make", ("prices", "gauge") if quant.gauged else ("prices",),
+                    lambda at: ["make", *squares(at), "--out", made(quant.name)(at), *at.words("make"), *quant.words(at)], quant)
 
     where = {one.name: (lambda path: lambda at: str(path))(one.source) if isinstance(one.source, Path) else made(one.name) for one in plan.quants}
     first = [one for one in plan.quants if one.name in ("plain", "spoiled")]
@@ -150,6 +175,8 @@ def steps_of(plan: Plan) -> list[Step]:
     out.append(Step("trial", "judge", ("original", *(makes[one.name].name for one in first if one.name in makes)),
                     lambda at: judge("trial")(at) + ["--quant", where["plain"](at), where["spoiled"](at)]))
     for one in plan.quants:
+        if one.gauged and gauging[0] not in out:
+            out += gauging
         if one.name in makes and one not in first:
             out.append(makes[one.name])
         if one.name != "spoiled":
@@ -289,50 +316,47 @@ class Desk:
         self.file(step).unlink()
 
 
-def copied(folder: Path, to: Path) -> Path:
-    """A quant on this machine's own disk: read layer by layer over a network it would be slow."""
-    there = to / folder.name
-    shutil.rmtree(there, ignore_errors=True)
-    shutil.copytree(folder, there)
-    for path in folder.rglob("*"):
-        if path.is_file() and path.stat().st_size != (there / path.relative_to(folder)).stat().st_size:
-            raise OSError(f"{path} did not arrive whole in {there}")
-    return there
+def lasts(command: list[str], step: str, desk: Desk, log: IO[str]) -> int:
+    """A program from its start to its end, its words in the log; its exit code. Meanwhile the step's file shows that somebody is at it, and one that has grown silent is asked."""
+    worker = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=os.environ | {"REQUANT_TOLD": str(desk.file(step).with_suffix(".told"))}, preexec_fn=tied)
+    asks = command[0] == sys.executable  # only our own programs know how to answer
+    try:
+        begin = time.time()
+        size, spoke, beat, longest, asked = 0, begin, 0.0, 0.0, False
+        while worker.poll() is None:
+            time.sleep(0.5)
+            now, grown = time.time(), desk.log(step).stat().st_size
+            if grown != size:
+                longest, size, spoke = max(longest, now - spoke) if size else 0.0, grown, now
+            elif asks and not asked and now - spoke > max(SILENT, 5 * longest):
+                asked = True
+                worker.send_signal(signal.SIGUSR1)
+                desk.note(step, asked=now)
+                print(f"{clock(now)} {step}: no word for {now - spoke:.0f} s. Where it stands is now in {desk.log(step)}", flush=True)
+            if now - beat > BEAT:
+                beat = now
+                os.utime(desk.file(step))
+    finally:
+        if worker.poll() is None:
+            worker.kill()
+        code = worker.wait()
+    return code
 
 
 def carry_out(step: Step, place: Place, desk: Desk) -> int:
-    """Runs the step's program, whose words go to its log. Its own exit code is the result."""
+    """Runs the step's program. If its quants lie elsewhere they come to this machine's own disk first: read layer by layer over a network they would be slow."""
     words, copies = step.words(place), []
-    begin = time.time()
     with desk.log(step.name).open("w") as log:
         if place.copy and step.kind == "judge":
             place.copy.mkdir(parents=True, exist_ok=True)
             for i in range(words.index("--quant") + 1, len(words)) if "--quant" in words else ():
-                copies.append(copied(Path(words[i]), place.copy))
+                copies.append(place.copy / Path(words[i]).name)
+                shutil.rmtree(copies[-1], ignore_errors=True)
+                if code := lasts(["cp", "-RL", words[i], str(copies[-1])], step.name, desk, log):
+                    return code
                 words[i] = str(copies[-1])
         print("requant.py", shlex.join(words), flush=True, file=log)
-        told = desk.file(step.name).with_suffix(".told")
-        worker = subprocess.Popen([sys.executable, str(Path(__file__).with_name("requant.py")), *words], stdout=log, stderr=subprocess.STDOUT, env=os.environ | {"REQUANT_TOLD": str(told)},
-                                  preexec_fn=tied)
-        try:
-            size, spoke, beat, longest, asked = 0, begin, begin, 0.0, False
-            while worker.poll() is None:
-                time.sleep(0.5)
-                now, grown = time.time(), desk.log(step.name).stat().st_size
-                if grown != size:
-                    longest, size, spoke = max(longest, now - spoke) if size else 0.0, grown, now
-                elif not asked and now - spoke > max(SILENT, 5 * longest):
-                    asked = True
-                    worker.send_signal(signal.SIGUSR1)
-                    desk.note(step.name, asked=now)
-                    print(f"{clock(now)} {step.name}: no word for {now - spoke:.0f} s. Where it stands is now in {desk.log(step.name)}", flush=True)
-                if now - beat > BEAT:
-                    beat = now
-                    os.utime(desk.file(step.name))
-        finally:
-            if worker.poll() is None:
-                worker.kill()
-            code = worker.wait()
+        code = lasts([sys.executable, str(Path(__file__).with_name("requant.py")), *words], step.name, desk, log)
     if code == 0:
         for copy in copies:
             shutil.rmtree(copy)
@@ -368,7 +392,7 @@ def line_of(quant: Quant, plan: Plan, place: Place, desk: Desk, texts: Texts) ->
             beside = f"- **{quant.name}**: nobody wrote down what to expect. By kind: {kinds}."
     made = place.work / "quants" / quant.name / "made.json"
     size = f"{json.loads(made.read_text())['bytes'] / 1e9:.3f}" if made.exists() else ""
-    how = str(quant.source) if not isinstance(quant.source, Path) else "finished: " + quant.source.name
+    how = "finished: " + quant.source.name if isinstance(quant.source, Path) else ("gauged: " if quant.gauged else "") + shlex.join(quant.words(place))
     return f"| {quant.name} | {how} | {size} | {kl} | {100 * row['agreement']:.2f} %, {row['loss']:.4f} | {change} |", beside
 
 
@@ -377,6 +401,8 @@ def book(plan: Plan, place: Place) -> str:
     texts = Texts(place.test)
     trial = desk.state("trial")
     seen = trial.said if isinstance(trial, (Ended, Failed)) else f"The judge has not been tried yet: {trial.text}"
+    if isinstance(gauge := desk.state("gauge"), Ended):
+        seen += f". The gauge: {gauge.said}"
     out = [f"# {plan.path.stem}", "", f"{place.model.name}, judged on {len(texts.kinds)} texts, {int(texts.counted.sum())} places. {seen}", "",
            "| Quant | Made with | GB | KL, 95 % | Same first word, loss | Against |", "|---|---|---|---|---|---|"]
     rows = [line_of(one, plan, place, desk, texts) for one in plan.quants if one.name != "spoiled"]
@@ -403,16 +429,17 @@ def do(step: Step, place: Place, desk: Desk) -> bool:
 
 def work(plan: Plan, place: Place) -> bool:
     """Everything open that this place does, in the plan's order; waits where another place has to come first. True if nothing failed."""
-    desk, steps, squares = Desk(place.work), steps_of(plan), place.work / "squares"
+    desk, steps = Desk(place.work), steps_of(plan)
     for step in steps:  # what failed or died before is open again, once
         if step.kind in place.does and isinstance(desk.state(step.name), (Failed, Dead)):
             desk.drop(step.name)
-    if "prices" in place.does and isinstance(desk.state("prices"), Waits) and squares.exists():
-        if (squares / "prices.json").exists():
-            desk.take(steps[0], place)
-            desk.note("prices", ended=time.time(), code=0, said=f"found made in {squares}")
-        else:
-            shutil.rmtree(squares)  # broken off: half of the squares is of no use
+        squares = place.work / {"prices": "squares"}.get(step.name, step.name)
+        if step.kind == "prices" in place.does and isinstance(desk.state(step.name), Waits) and squares.exists():
+            if (squares / "prices.json").exists():
+                desk.take(step, place)
+                desk.note(step.name, ended=time.time(), code=0, said=f"found made in {squares}")
+            else:
+                shutil.rmtree(squares)  # broken off: half of the squares is of no use
     told, well = "", True
     while True:
         states = {step.name: desk.state(step.name) for step in steps}

@@ -1,0 +1,16 @@
+{
+  "model": "model",
+  "fit": "fit.safetensors",
+  "test": "test.safetensors",
+  "work": "work",
+  "against": "both",
+  "options": {"all": "--device cuda:0", "prices": "--fast", "judge": "--fast", "make": ""},
+  "quants": [
+    {"name": "searched", "make": "--rule searched", "against": "plain", "expect": [-45, -20], "why": "T21 -29 %, T23 -41 %"},
+    {"name": "one", "make": "--rule one", "against": "searched", "expect": [-45, -20], "why": "T21 -38 %, T23 -29 %"},
+    {"name": "both", "make": "--rule both", "against": "one", "expect": [-22, -5], "why": "T25 -9 %, T28 -11 %, T31 -20 %"},
+    {"name": "gauged", "make": "--rule both --damp 0.05 --damp-out 1", "expect": [-5, 2], "why": "put here what gauge says; T33: level with both"},
+    {"name": "more", "make": "--rule both --forms nvfp4,fp8 --budget +3%", "expect": [-30, -10], "why": "T27 -26 %; only where the engine reads FP8 beside NVFP4"},
+    {"name": "theirs", "folder": "published-quant", "expect": [20, 180], "why": "T23: published quants follow the plain rule; a retrained one may be ahead, T14"}
+  ]
+}

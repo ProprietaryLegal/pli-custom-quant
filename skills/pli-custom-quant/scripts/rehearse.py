@@ -5,8 +5,8 @@
     rehearse PLAN.json --out NEW --at NAME  where several machines share the work: each of them, with the same --out
 
 The model is cut after so many layers that every kind of layer has come up, three at least: the same files, a shorter config.json. The table of words and the head, often the
-largest matrices, stay in. Everything runs once with a few texts and, where texts count, once with three times as many. From these two follow the time of all layers and all
-texts, the memory and the disk. The times are ESTIMATES: files that come from a drive for the first time, and other programs on the machine, make them longer.
+largest matrices, stay in. Everything runs once with a few texts and, where texts count, once with a fifth of them. From these two follow the time of all layers and all texts,
+the memory and the disk. The times are ESTIMATES: files that come from a drive for the first time, and other programs on the machine, make them longer.
 
 A step that fails here would have failed in the long run too, after hours. What only later layers do, a rehearsal does not see.
 """
@@ -21,11 +21,15 @@ import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from statistics import median
 from typing import Any
 
+import torch
 from safetensors.torch import load_file, save_file
 
-from trials import Dead, Desk, Ended, Failed, Place, Plan, do, place_of, steps_of, work
+from prices import spread
+from texts import in_turn
+from trials import GAUGED, Dead, Desk, Ended, Failed, Place, Plan, do, place_of, steps_of, work
 from walk import BESIDE, Checkpoint, Walk
 
 
@@ -71,13 +75,14 @@ def cut_model(model: Path, out: Path, least: int, most: int) -> Cut:
     return Cut(kinds, layers)
 
 
-def few_texts(path: Path, count: int, out: Path) -> None:
-    """`count` texts of a set, every kind in turn."""
+def few_texts(path: Path, count: int, out: Path) -> int:
+    """`count` texts of a set, every kind in turn, or all if there are no more. How many it has become."""
     held, about = load_file(path), json.loads(path.with_suffix(".json").read_text())
     kinds = about["kinds"]
-    turn = sorted(range(len(kinds)), key=lambda i: (kinds[:i].count(kinds[i]), i))[:count]
+    turn = in_turn(kinds, count)
     save_file({key: value[turn].contiguous() for key, value in held.items()}, out)
     out.with_suffix(".json").write_text(json.dumps({"kinds": [kinds[i] for i in turn]}))
+    return len(turn)
 
 
 # --------------------------------------------------------------------------------------------------------------------------------------------------------------- foretelling
@@ -101,15 +106,16 @@ def straight(few: float, a: float, more: float, b: float, at: float) -> float:
     return max(0.0, max(a, b) - slope * (more - at)) if slope else max(a, b)
 
 
-def whole(few: Took, more: Took, texts: int, kinds: list[int], side_by_side: int = 1) -> float:
-    """Seconds with all layers and all texts. A layer costs a time of its own and one for each text; so does what lies outside the layers."""
+def whole(few: Took, more: Took, texts: int, kinds: list[int], side_by_side: int = 1, visited: list[int] | None = None) -> float:
+    """Seconds with all layers, or those `visited`, and all texts. A layer costs a time of its own and one for each text; so does what lies outside the layers. What the first layer
+    took beyond the middle one of its kind, because everything was used for the first time, comes once."""
     def of(took: Took, what: str, kind: int) -> float:
         some = [seconds for (did, number), seconds in took.layers.items() if did == what and kinds[number] == kind] or [seconds for (did, _), seconds in took.layers.items() if did == what]
-        return sum(some) / len(some)
+        return median(some)
 
     did = sorted({what for what, _ in more.layers})
-    inside = sum(straight(few.texts, of(few, what, kind), more.texts, of(more, what, kind), texts) for what in did for kind in kinds)
-    rest = [took.seconds - sum(took.layers.values()) / side_by_side for took in (few, more)]
+    inside = sum(straight(few.texts, of(few, what, kinds[number]), more.texts, of(more, what, kinds[number]), texts) for what in did for number in visited or range(len(kinds)))
+    rest = [took.seconds - sum(of(took, what, kinds[number]) for what, number in took.layers) / side_by_side for took in (few, more)]
     return straight(few.texts, rest[0], more.texts, rest[1], texts) + inside / side_by_side
 
 
@@ -118,11 +124,11 @@ def sets(depth: int, every: int) -> int:
     return math.ceil(depth / every) + min(every, depth) + 1
 
 
-def by_kind(sizes: dict[int, int], cut: Cut) -> int:
-    """Bytes of all layers, from those of the first."""
+def by_kind(sizes: dict[int, int], cut: Cut, visited: list[int] | None = None) -> int:
+    """Bytes of all layers, or those `visited`, from the bytes of the first."""
     mean = {kind: [size for number, size in sizes.items() if cut.kinds[number] == kind] for kind in set(cut.kinds)}
     every = [size for size in sizes.values()]
-    return round(sum(sum(mean[kind] or every) / len(mean[kind] or every) for kind in cut.kinds))
+    return round(sum(sum(mean[kind] or every) / len(mean[kind] or every) for kind in (cut.kinds[number] for number in visited or range(len(cut.kinds)))))
 
 
 def span(seconds: float) -> str:
@@ -169,69 +175,78 @@ def run(o: argparse.Namespace) -> None:
     print(f"{cut.layers} of {len(cut.kinds)} layers, {kinds} kind{'s' * (kinds > 1)} of them" + ("" if cut.all_seen else f"; NOT ALL KINDS: --most {len(cut.kinds)} would take them in"), flush=True)
     processes = max(len(option(place.words(kind), "--device", "cpu").split(",")) for kind in ("prices", "make"))
     few = max(int(option(place.words(kind), "--rows", "2")) for kind in ("prices", "judge")) * processes
-    counts, desks, well = {"few": few, "more": 3 * few}, {}, True
+    sources = {"fit": place.fit, "test": place.test} | ({"aside": place.aside} if place.aside else {})
+    every = {which: len(json.loads(path.with_suffix(".json").read_text())["kinds"]) for which, path in sources.items()}
+    counts, desks, well = {"few": dict.fromkeys(every, few), "more": {which: max(3 * few, math.ceil(count / 5)) for which, count in every.items()}}, {}, True
     for name, count in counts.items():
-        for which, path in (("fit", place.fit), ("test", place.test)):
-            few_texts(path, count, mine / f"{name}-{which}.safetensors")
-        quants: list[dict[str, str]] = [{"name": "plain", "folder": "../few/quants/plain"}]
+        for which, path in sources.items():
+            count[which] = few_texts(path, count[which], mine / f"{name}-{which}.safetensors")
+        quants: list[dict[str, str]] = [{"name": "plain", "folder": "../few/quants/plain"}] + [{"name": one.name, "make": GAUGED} for one in plan.quants if one.gauged]
         if name == "few":
             quants = [{"name": one.name, "against": one.against} | ({"folder": str(one.source)} if isinstance(one.source, Path) else {"make": one.source}) for one in plan.quants]
         own = {"does": place.does, "options": {kind: shlex.join(words) for kind, words in place.options.items()}} | ({"copy": str(place.copy / "rehearsal")} if place.copy else {})
         small = mine / f"{name}.json"
-        small.write_text(json.dumps({"model": "model", "fit": f"{name}-fit.safetensors", "test": f"{name}-test.safetensors", "work": f"../{name}", "quants": quants, "places": {place.name: own}}, indent=1))
+        texts = {which: f"{name}-{which}.safetensors" for which in sources}
+        small.write_text(json.dumps({"model": "model", "work": f"../{name}", "quants": quants, "places": {place.name: own}} | texts, indent=1))
         shorter = Plan.read(small)
         here = shorter.places[0]
         desks[name] = Desk(here.work)
         if name == "few":
             well = work(shorter, here)
         else:  # only what takes longer with more texts
-            again = [step for step in steps_of(shorter) if step.name in ("prices", "original", "judge plain") and step.kind in place.does]
+            again = [step for step in steps_of(shorter) if step.name in ("prices", "aside", "original", "judge plain") and step.kind in place.does]
             well = all(desks[name].take(step, here) and do(step, here, desks[name]) for step in again)
         if not well:
             break
-    raise SystemExit(tell(plan, place, cut, counts, desks, well, o.out))
+    raise SystemExit(tell(plan, place, cut, every, counts, desks, well, o.out))
 
 
-def tell(plan: Plan, place: Place, cut: Cut, counts: dict[str, int], desks: dict[str, Desk], well: bool, out: Path) -> int:
+def tell(plan: Plan, place: Place, cut: Cut, texts: dict[str, int], counts: dict[str, dict[str, int]], desks: dict[str, Desk], well: bool, out: Path) -> int:
     """The screen a person reads. 1 if a step failed."""
-    texts = {kind: len(json.loads(path.with_suffix(".json").read_text())["kinds"]) for kind, path in (("fit", place.fit), ("test", place.test))}
-    tokens = {kind: load_file(path)["tokens"].numel() for kind, path in (("fit", place.fit), ("test", place.test))}
+    tokens = {kind: load_file(path)["tokens"].numel() for kind, path in (("fit", place.fit), ("test", place.test), ("aside", place.aside)) if path}
     config = Walk(out / place.name / "model", Checkpoint(out / place.name / "model"), empty=True).model.config.get_text_config()
     one_set = {kind: 4 * count * int(config.hidden_size) for kind, count in tokens.items()}
     every = int(option(place.words("prices"), "--every", "1"))
     small = desks["few"].work
 
-    def files(folder: Path) -> int:
-        """Bytes of a folder of layers, if all layers were there."""
+    def files(folder: Path, visited: list[int] | None = None) -> int:
+        """Bytes of a folder of layers, if all layers, or those `visited`, were there."""
         sizes = {number: path.stat().st_size for number in range(cut.layers) if (path := folder / f"layer-{number:03}.safetensors").exists()}
-        return by_kind(sizes, cut) + ((folder / "outside.safetensors").stat().st_size if (folder / "outside.safetensors").exists() else 0) if sizes else 0
+        return by_kind(sizes, cut, visited) + ((folder / "outside.safetensors").stat().st_size if (folder / "outside.safetensors").exists() else 0) if sizes else 0
 
     rows: list[tuple[str, float, int, int, int]] = []  # step, seconds, card, memory, disk
     for step in steps_of(plan):
         if step.kind not in place.does:
             continue
-        kind = "fit" if step.kind == "prices" else "test"
-        a = took(desks["few"], step.name, counts["few"])
+        kind = {"prices": "fit", "aside": "aside"}.get(step.name, "test")
+        a = took(desks["few"], step.name, counts["few"][kind])
         if a is None:
             break
         twin = {"judge": "judge plain"}.get(step.kind, step.name) if step.name not in ("original", "trial") else step.name
-        b = took(desks["more"], twin, counts["more"]) if "more" in desks and step.kind != "make" else None
-        first = took(desks["few"], twin, counts["few"]) if b else None
+        b = took(desks["more"], twin, counts["more"][kind]) if "more" in desks and step.kind != "make" else None
+        first = took(desks["few"], twin, counts["few"][kind]) if b else None
         side = len(option(place.words("make"), "--device", "cpu").split(",")) if step.kind == "make" else 1
-        seconds = whole(first or a, b or a, texts[kind], cut.kinds, side)
+        gauged = spread(len(cut.kinds)) if step.name in ("aside", "gauge") else None
+        seconds = whole(first or a, b or a, texts[kind], cut.kinds, side, gauged if step.name == "gauge" else None)
         held = {"prices": lambda depth: sets(depth, every), "make": lambda depth: 0, "judge": lambda depth: 3}[step.kind]
-        base = a.memory - held(cut.layers) * one_set[kind] * counts["few"] // texts[kind]
+        base = a.memory - held(cut.layers) * one_set[kind] * counts["few"][kind] // texts[kind]
         memory = max(a.memory, base + held(len(cut.kinds)) * one_set[kind])
-        disk = {"prices": files(small / "squares"), "original": one_set["test"]}.get(step.name, files(small / "quants" / step.quant.name) if step.kind == "make" and step.quant else 0)
+        disk = {"prices": files(small / "squares"), "aside": files(small / "aside", gauged), "original": one_set["test"]}.get(
+            step.name, files(small / "quants" / step.quant.name) if step.kind == "make" and step.quant else 0)
         rows.append((step.name, seconds, max(a.card, b.card if b else 0), memory, disk))
 
-    print(f"\nWHAT THE WHOLE TAKES, an ESTIMATE from {cut.layers} of {len(cut.kinds)} layers and {counts['few']} and {counts['more']} of {texts['fit']} and {texts['test']} texts")
+    print(f"\nWHAT THE WHOLE TAKES, an ESTIMATE from {cut.layers} of {len(cut.kinds)} layers; {counts['few']['fit']} and {counts['more']['fit']} of {texts['fit']} texts to fit, "
+          f"{counts['few']['test']} and {counts['more']['test']} of {texts['test']} to judge")
     print(f"{'step':24} {'time':>9} {'card':>10} {'memory':>10} {'disk':>10}")
     for name, seconds, card, memory, disk in rows:
         print(f"{name:24} {span(seconds):>9} {gib(card) if card else '':>10} {gib(memory):>10} {f'{disk / 1e9:.1f} GB' if disk else '':>10}")
     total, most, disk = sum(row[1] for row in rows), max((row[3] for row in rows), default=0), sum(row[4] for row in rows)
     free, room = free_memory(), shutil.disk_usage(out).free
     print(f"{'together':24} {span(total):>9} {'':10} {gib(most):>10} {disk / 1e9:7.1f} GB   This machine has {gib(free)} of memory free, and {room / 1e9:.0f} GB on this disk.")
+    cards = {device for kind in place.does for device in option(place.words(kind), "--device", "cpu").split(",") if device != "cpu"}
+    taken = {device: total - left for device in sorted(cards) for left, total in [torch.cuda.mem_get_info(device)] if total - left > 2**30}
+    if taken:
+        print("Others hold " + ", ".join(f"{gib(size)} of {device}" for device, size in taken.items()) + ": when they compute, a step can take several times as long, here as in the long run.")
     if disk > room:
         print(f"NOT ENOUGH DISK: {(disk - room) / 1e9:.0f} GB are missing.")
     if most > 0.9 * free and rows and rows[0][0] == "prices":
