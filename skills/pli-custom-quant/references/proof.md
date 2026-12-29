@@ -47,9 +47,9 @@ $R engine loss  --texts test.safetensors --judged work/judged ours=http://localh
 $R engine speed --texts test.safetensors --out speed.json theirs=http://localhost:8002 ours=http://localhost:8001
 ```
 
-- **On a card that others use** vLLM needs both limits: with the first alone it still asks for 90 % of the card. Two minutes from start to first answer is usual.
+- **On a card that others use** vLLM needs both limits: with the first alone it still asks for 90 % of the card. `loss` takes 1 to 2 GB beyond them. The first start compiles for a minute or two, and keeps that under the home folder unless `VLLM_CACHE_ROOT` names another place.
 - **`loss`: does the engine read what was judged?** The loss on the real next word at the judge's own places. MEASURED in three quants: within 0.001 of the judge's. More than that is another file, another form or a fault of the reader.
-- **`speed`: the servers in turn, lap by lap,** so that what others do on the card falls on all alike: one chat and sixteen, writing, then a long text read. Judge by the change lap by lap, not by two medians. A drafter is a test of its own: count its accepted words with each quant.
+- **`speed`: the servers in turn, lap by lap,** so that what others do on the card falls on all alike: one chat and sixteen, writing, then a long text read. Judge by the change lap by lap, not by two medians, and on a quiet card: a full one hid 7 % ([T39](trials.md)). A drafter is a test of its own: count its accepted words with each quant.
 
 ## Right answers
 
