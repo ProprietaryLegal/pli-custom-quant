@@ -9,7 +9,9 @@
 | Many experts have little evidence | Fit on layer background too. Collect more independent tasks or preserve the originals. | Stable held-out rankings when sample size grows. |
 | Prices and the judge disagree | Trust the judge. Prices are for small errors and miss an expert exchanged for another. | The order of the quants by the judge, on fresh texts. |
 | Weight error fell, KL did not | Weigh the search by what the matrix reads, then by both sides. | KL of the whole model. |
-| Someone else's quant looks closer | Judge it on your texts. Check whether it was [retrained](others.md). | Same judge, paired comparison. |
+| Someone else's quant looks closer, or yours does | Judge both on your texts and on the model's own answers. Check whether theirs was [retrained](others.md). | Same judge, paired comparison, KL and loss ([T13, T14](trials.md)). |
+| A tighter form is proposed | Price what it promises, in seconds, before anyone writes its reader. | Its cost in squared error, then in KL ([T18](trials.md)). |
+| The squares have no Cholesky factor | Keep them in FP32. Add 2 % of each column's own energy to those already made: good for a first quant. | The loudest layer factors before the long run ([T30](trials.md)). |
 | Dense layers dominate loss | Separate projections and try learned rounding before adding bits. | Compare actual outputs and the assembled model. |
 | One kind got worse | Hold the candidate. Locate the sensitive units on judge data, add a per-kind limit, then use fresh test texts. | Each registered interval clears its limit. |
 | Reference repeats disagree | Audit row order, batching, cache and precision. Measure a paired floor on the same panel. | Repeat noise is inside the rule. |

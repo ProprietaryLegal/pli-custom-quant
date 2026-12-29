@@ -1,6 +1,6 @@
 # Prompts for the operator and helpers
 
-Replace bracketed fields from the [plan](plan.md). Give each helper only the material and resources approved for its part. A single operator can use the same prompts in order.
+Replace bracketed fields from the [plan](plan.md). Give each helper only the material and resources approved for its part. A single operator can use the same prompts in order. Number the questions, and ask for the expected figure, and for what would refute it, before the run.
 
 **Others.** “List the quants of [model] with requant.py others. For each candidate give form, reader, licence, whether it was retrained and what it left unrounded. Judge the best [n] on [test texts]. Say what we take, improve and leave.”
 
@@ -17,6 +17,8 @@ Replace bracketed fields from the [plan](plan.md). Give each helper only the mat
 **Fit and choose.** “Price [forms] for [units] on judge rows with layer.py. Compare learned and nearest rounding, original and decoded outputs. Protect [fixed units]. Build one allocation table with measured bytes and timing by rank. Run allocate.py and reprice the selected mix. Stop on missing units or failed limits.”
 
 **Price and round.** “From [fit texts] price every matrix with requant.py prices. Show the dearest kinds. Make plain, searched, one-sided, both-sided and spoiled quants. Try the judge, then judge each on [test texts]. Report KL by kind with intervals.”
+
+**A tighter form.** “The form promises [promise]. First say what the promise costs beside free scales, on [n] real matrices of the first, middle and last layers. Stop if it is more than [limit]. Only then write its reader, check it to the last bit, break it on purpose and time it on [card].”
 
 **Encode.** “Own only [job list] in [directory]. Verify input hashes and settings, encode with [reader’s converter] and decode independently. Write one receipt per record. Resume only matching checksums. Report missing jobs and read failures. Let [owner] merge, verify the pack and test startup.”
 

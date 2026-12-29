@@ -45,8 +45,8 @@ Record host RAM, disk free and throughput, transfer matrix in both directions, m
 
 ## Execution record
 
-| UTC | Owner | Input digests | Action and command | Output and digest | Result and next decision |
-|---|---|---|---|---|---|
-| | | | | | |
+| UTC | Owner | Input digests | Action and command | Expected, written before | Output and digest | Result and next decision |
+|---|---|---|---|---|---|---|
+| | | | | | | |
 
 Save the original rule, each result and any later exception separately. List each unmeasured claim.

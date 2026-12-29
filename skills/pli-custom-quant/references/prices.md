@@ -27,6 +27,7 @@ Know its limits:
 - It is right for small errors. In our test on small random models it foretold the KL of a change within 15 percent on average, single matrices within a factor of two.
 - Whole quants cost more than the sum: see the last column under [Measured](#measured).
 - **It does not see an expert exchanged for another.** A changed router input can do that. The judge does see it.
+- **It cannot choose between ways of rounding.** Squares flatter the rule that was fitted to them, up to four times ([F4](findings.md#findings)). Settings are chosen by the judge.
 
 ## Choose
 
