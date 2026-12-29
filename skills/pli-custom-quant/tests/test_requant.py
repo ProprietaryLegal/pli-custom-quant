@@ -549,7 +549,7 @@ class Trials(InAFolder):
         goes on. The model itself must come out at 0, and the book's figure is the change of the mean KL as numpy finds it in the judge's files."""
         texts_in(self.at / "aside.safetensors", words(8, 40, 5))
         quants = [{"name": "both", "make": "gauged --borrow 9", "expect": [-99, -1], "why": "it did elsewhere"}, {"name": "worse", "make": "--rule plain", "expect": [5, 9]},
-                  {"name": "unknown", "make": "--forms nvfp5"}, {"name": "itself", "folder": "qwen3"}]
+                  {"name": "unknown", "make": "--forms nvfp5"}, {"name": "itself", "folder": "qwen3"}, {"name": "little", "make": "--rule one", "prices": "--first 6"}]
         plan = self.plan(aside="aside.safetensors", quants=quants, places={"cards": {"does": ["prices", "make"]}, "desk": {"does": ["judge"], "copy": "own"}})
         entry = Path(requant.__file__)
         judge_ = subprocess.Popen([sys.executable, "-W", "ignore", entry, "trials", plan, "--at", "desk"], stdout=subprocess.PIPE, text=True)
@@ -557,8 +557,10 @@ class Trials(InAFolder):
         told = judge_.communicate()[0]
         self.assertEqual((status, judge_.returncode), (1, 0), said + told)
         steps = {path.stem: json.loads(path.read_text()) for path in (self.at / "work" / "steps").glob("*.json")}
-        self.assertEqual([one["place"] for name, one in sorted(steps.items()) if name.partition("-")[0] in ("judge", "original", "trial")], ["desk"] * 6)
-        self.assertEqual({one["place"] for name, one in steps.items() if name.startswith("make") or name in ("prices", "aside", "gauge")}, {"cards"})
+        self.assertEqual([one["place"] for name, one in sorted(steps.items()) if name.partition("-")[0] in ("judge", "original", "trial")], ["desk"] * 7)
+        self.assertEqual({one["place"] for name, one in steps.items() if name.startswith("make") or name in ("prices", "prices-first-6", "aside", "gauge")}, {"cards"})
+        self.assertEqual({name: json.loads((self.at / "work" / name / "prices.json").read_text())["places"] for name in ("squares", "squares-first-6")}, {"squares": 24 * 40, "squares-first-6": 6 * 40})
+        self.assertTrue(json.loads((self.at / "work" / "quants" / "little" / "options.json").read_text())["squares"].endswith("squares-first-6"))
         self.assertNotIn("judge-unknown", steps)
         self.assertEqual({name for name, one in steps.items() if one["code"]}, {"make-unknown"})
         self.assertEqual(list((self.at / "own").iterdir()), [])
@@ -569,6 +571,7 @@ class Trials(InAFolder):
         self.assertIn(f"The gauge: Take: make {took}. Foretold", book)
         self.assertEqual({key: str(json.loads((self.at / "work" / "quants" / "both" / "options.json").read_text())[key]) for key in ("rule", "borrow")}, {"rule": took.split()[1], "borrow": "9.0"})
         self.assertIn(f"Came out {100 * (kl['both'] / kl['plain'] - 1):+.1f} %: as expected", book)
+        self.assertIn("| little | --rule one, squares by --first 6 |", book)
         self.assertIn("Came out +0.0 %: CLOSER than expected", book)
         self.assertEqual(kl["itself"], 0)
         self.assertIn("`make unknown` FAILED with 1: ValueError: no such form: nvfp5", book)
@@ -610,6 +613,7 @@ class Trials(InAFolder):
     def test_a_plan_says_what_is_wrong_with_it(self) -> None:
         for wrong, says in ((dict(quants=[{"name": "a"}]), "one of the two"), (dict(quants=[{"name": "a", "make": "", "against": "b"}]), "b is not in it"), (dict(quants=[], model_="x"), "means nothing"),
                             (dict(quants=[{"name": "a", "make": "gauged"}]), "needs `aside`"),
+                            (dict(quants=[{"name": name, "make": "", "prices": how} for name, how in (("a", "--first 6"), ("b", "--first=6"))]), "write them alike"),
                             (dict(quants=[{"name": "a", "make": ""}] * 2), "name of its own")):
             with self.assertRaisesRegex(ValueError, says):
                 trials.Plan.read(self.plan(**wrong))

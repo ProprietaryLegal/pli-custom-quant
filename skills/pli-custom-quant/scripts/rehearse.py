@@ -183,7 +183,7 @@ def run(o: argparse.Namespace) -> None:
             count[which] = few_texts(path, count[which], mine / f"{name}-{which}.safetensors")
         quants: list[dict[str, str]] = [{"name": "plain", "folder": "../few/quants/plain"}] + [{"name": one.name, "make": GAUGED} for one in plan.quants if one.gauged]
         if name == "few":
-            quants = [{"name": one.name, "against": one.against} | ({"folder": str(one.source)} if isinstance(one.source, Path) else {"make": one.source}) for one in plan.quants]
+            quants = [{"name": one.name, "against": one.against} | ({"folder": str(one.source)} if isinstance(one.source, Path) else {"make": one.source, "prices": one.prices}) for one in plan.quants]
         own = {"does": place.does, "options": {kind: shlex.join(words) for kind, words in place.options.items()}} | ({"copy": str(place.copy / "rehearsal")} if place.copy else {})
         small = mine / f"{name}.json"
         texts = {which: f"{name}-{which}.safetensors" for which in sources}
@@ -218,11 +218,11 @@ def tell(plan: Plan, place: Place, cut: Cut, texts: dict[str, int], counts: dict
     for step in steps_of(plan):
         if step.kind not in place.does:
             continue
-        kind = {"prices": "fit", "aside": "aside"}.get(step.name, "test")
+        kind = "aside" if step.name == "aside" else "fit" if step.kind == "prices" else "test"
         a = took(desks["few"], step.name, counts["few"][kind])
         if a is None:
             break
-        twin = {"judge": "judge plain"}.get(step.kind, step.name) if step.name not in ("original", "trial") else step.name
+        twin = step.name if step.name in ("original", "trial", "aside") else {"judge": "judge plain", "prices": "prices"}.get(step.kind, step.name)
         b = took(desks["more"], twin, counts["more"][kind]) if "more" in desks and step.kind != "make" else None
         first = took(desks["few"], twin, counts["few"][kind]) if b else None
         side = len(option(place.words("make"), "--device", "cpu").split(",")) if step.kind == "make" else 1
@@ -231,8 +231,9 @@ def tell(plan: Plan, place: Place, cut: Cut, texts: dict[str, int], counts: dict
         held = {"prices": lambda depth: sets(depth, every), "make": lambda depth: 0, "judge": lambda depth: 3}[step.kind]
         base = a.memory - held(cut.layers) * one_set[kind] * counts["few"][kind] // texts[kind]
         memory = max(a.memory, base + held(len(cut.kinds)) * one_set[kind])
-        disk = {"prices": files(small / "squares"), "aside": files(small / "aside", gauged), "original": one_set["test"]}.get(
-            step.name, files(small / "quants" / step.quant.name) if step.kind == "make" and step.quant else 0)
+        words = step.words(place)
+        made = small / Path(words[words.index("--out") + 1]).name if step.kind == "prices" else small / "quants" / step.quant.name if step.kind == "make" and step.quant else None
+        disk = files(made, gauged) if made else one_set["test"] if step.name == "original" else 0
         rows.append((step.name, seconds, max(a.card, b.card if b else 0), memory, disk))
 
     print(f"\nWHAT THE WHOLE TAKES, an ESTIMATE from {cut.layers} of {len(cut.kinds)} layers; {counts['few']['fit']} and {counts['more']['fit']} of {texts['fit']} texts to fit, "

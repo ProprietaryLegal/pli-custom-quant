@@ -12,7 +12,8 @@ PLAN.json (templates/trials.json is one to begin with; paths are read from its o
     "options"                 for "all" steps, for "prices", "make" and "judge", written as on a command line
     "against"                 the quant the others are held against, "plain" if nothing else is said
     "quants"                  a list: "name"; "make", its options, or "folder", a finished quant; "expect": [-40, -20], percent of KL against the other, and "why".
-                              "make": "gauged" takes the rule and the damping that gauge finds, other options may follow the word
+                              "make": "gauged" takes the rule and the damping that gauge finds, other options may follow the word.
+                              "prices": options for squares of its own, where they are what is tried: "--first 24", "--borrow 1024"
     "places"                  by name: what each "does" of prices, make and judge, whatever is different there, and "copy", a folder on its own disk to judge from
 
 `plain` and `spoiled` are always made: with them the judge is tried first. A step has ended only when its program said so with exit code 0; what needs a failed step is not begun.
@@ -23,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -65,6 +67,11 @@ class Quant:
     source: str | Path  # the options for make, or the folder of a finished quant
     against: str
     hope: Hope | None
+    prices: str = ""  # options for squares of its own; without any it is rounded by those of the list
+
+    @property
+    def squares(self) -> str:
+        return "-".join(["squares", *re.findall(r"[\w.]+", self.prices)])
 
     @property
     def gauged(self) -> bool:
@@ -123,7 +130,7 @@ class Plan:
             if ("make" in one) == ("folder" in one):
                 raise ValueError(f"{path}: {one['name']} needs `make`, its options, or `folder`, a finished quant: one of the two")
             hope = Hope(against, float(one["expect"][0]), float(one["expect"][1]), one.get("why", "")) if one.get("expect") else None
-            quants.append(Quant(one["name"], one["make"] if "make" in one else at(one["folder"]), against, hope))
+            quants.append(Quant(one["name"], one["make"] if "make" in one else at(one["folder"]), against, hope, one.get("prices", "")))
         names = [one.name for one in quants]
         for rule in ("spoiled", "plain"):
             if rule not in names:
@@ -131,6 +138,8 @@ class Plan:
         every = {one.name for one in quants}
         if len(every) < len(quants) or (lost := {one.against for one in quants} - every):
             raise ValueError(f"{path}: every quant has a name of its own, and is held against one of the list" + (f"; {', '.join(sorted(lost))} is not in it" if len(every) == len(quants) else ""))
+        if len({one.squares for one in quants}) < len({one.prices for one in quants}):
+            raise ValueError(f"{path}: two quants want squares by options that differ only in their marks; write them alike")
         places = tuple(place(name, own) for name, own in raw.get("places", {"here": {}}).items())
         if any(one.gauged for one in quants) and any(one.aside is None for one in places):
             raise ValueError(f"{path}: a gauged quant needs `aside`, the texts that `texts rows --aside` keeps out of `fit`")
@@ -157,16 +166,22 @@ def only(words: list[str], *names: str) -> list[str]:
 def steps_of(plan: Plan) -> list[Step]:
     judge = lambda what, *more: lambda at: ["judge", what, "--model", str(at.model), "--texts", str(at.test), "--out", str(at.work / "judged"), *at.words("judge"), *more]
     made = lambda name: lambda at: str(at.work / "quants" / name)
-    squares = lambda at: ["--model", str(at.model), "--squares", str(at.work / "squares")]
-    out = [Step("prices", "prices", (), lambda at: ["prices", "--model", str(at.model), "--texts", str(at.fit), "--out", str(at.work / "squares"), *at.words("prices")]),
-           Step("original", "judge", (), judge("original"))]
+    squares = lambda at, quant=None: ["--model", str(at.model), "--squares", str(at.work / (quant.squares if quant else "squares"))]
+
+    def price(folder: str, options: str) -> Step:
+        return Step(folder.replace("squares", "prices", 1).replace("-", " ", 1), "prices", (),
+                    lambda at: ["prices", "--model", str(at.model), "--texts", str(at.fit), "--out", str(at.work / folder), *at.words("prices"), *shlex.split(options)])
+
+    prices = {"squares": price("squares", "")}
+    out = [prices["squares"], Step("original", "judge", (), judge("original"))]
     gauging = [Step("aside", "prices", (), lambda at: ["prices", "--model", str(at.model), "--texts", str(at.aside), "--few", "--out", str(at.work / "aside"), *at.words("prices")]),
                Step("gauge", "make", ("prices", "aside"), lambda at: ["gauge", *squares(at), "--other", str(at.work / "aside"), "--out", str(at.work / "gauge.json"), *at.options["all"],
                                                                       *only(at.options["make"], "--device", "--memory", "--program", "--borrow")])]
 
     def make(quant: Quant) -> Step:
-        return Step(f"make {quant.name}", "make", ("prices", "gauge") if quant.gauged else ("prices",),
-                    lambda at: ["make", *squares(at), "--out", made(quant.name)(at), *at.words("make"), *quant.words(at)], quant)
+        by = prices.setdefault(quant.squares, price(quant.squares, quant.prices))
+        return Step(f"make {quant.name}", "make", (by.name, "gauge") if quant.gauged else (by.name,),
+                    lambda at: ["make", *squares(at, quant), "--out", made(quant.name)(at), *at.words("make"), *quant.words(at)], quant)
 
     where = {one.name: (lambda path: lambda at: str(path))(one.source) if isinstance(one.source, Path) else made(one.name) for one in plan.quants}
     first = [one for one in plan.quants if one.name in ("plain", "spoiled")]
@@ -177,6 +192,8 @@ def steps_of(plan: Plan) -> list[Step]:
     for one in plan.quants:
         if one.gauged and gauging[0] not in out:
             out += gauging
+        if one.name in makes and prices[one.squares] not in out:
+            out.append(prices[one.squares])
         if one.name in makes and one not in first:
             out.append(makes[one.name])
         if one.name != "spoiled":
@@ -394,7 +411,7 @@ def line_of(quant: Quant, plan: Plan, place: Place, desk: Desk, texts: Texts) ->
             beside = f"- **{quant.name}**: nobody wrote down what to expect. By kind: {kinds}.{tells}"
     made = place.work / "quants" / quant.name / "made.json"
     size = f"{json.loads(made.read_text())['bytes'] / 1e9:.3f}" if made.exists() else ""
-    how = "finished: " + quant.source.name if isinstance(quant.source, Path) else ("gauged: " if quant.gauged else "") + shlex.join(quant.words(place))
+    how = "finished: " + quant.source.name if isinstance(quant.source, Path) else ("gauged: " if quant.gauged else "") + shlex.join(quant.words(place)) + (f", squares by {quant.prices}" if quant.prices else "")
     return f"| {quant.name} | {how} | {size} | {kl} | {100 * row['agreement']:.2f} %, {row['loss']:.4f} | {change} |", beside
 
 
@@ -435,8 +452,11 @@ def work(plan: Plan, place: Place) -> bool:
     for step in steps:  # what failed or died before is open again, once
         if step.kind in place.does and isinstance(desk.state(step.name), (Failed, Dead)):
             desk.drop(step.name)
-        squares = place.work / {"prices": "squares"}.get(step.name, step.name)
-        if step.kind == "prices" in place.does and isinstance(desk.state(step.name), Waits) and squares.exists():
+        if step.kind != "prices" or "prices" not in place.does or not isinstance(desk.state(step.name), Waits):
+            continue
+        words = step.words(place)
+        squares = Path(words[words.index("--out") + 1])
+        if squares.exists():
             if (squares / "prices.json").exists():
                 desk.take(step, place)
                 desk.note(step.name, ended=time.time(), code=0, said=f"found made in {squares}")
