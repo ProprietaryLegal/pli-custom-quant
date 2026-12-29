@@ -1,0 +1,164 @@
+# Trials
+
+Newest first. A number never changes; [findings](findings.md) and other pages point to it.
+
+**To add one:** take the next number and put it on top. Write the question and the figure you expect *before* the run. Afterwards write what came out, on which card and texts, and how long it took. Then put right every rule the result contradicts, the same day.
+
+KL is in nats a place, from the original to the quant, weights alone rounded. Brackets hold 95 % when whole texts are drawn anew, in pairs where two quants are compared. One run each. All figures are MEASURED unless marked.
+
+| Set | Model | Learnt from | Judged on |
+|---|---|---|---|
+| **A** | Qwen3-0.6B, dense, RTX 3090 | 112,897 places: prose, law, code, 15 of its own answers | 121 texts of other collections, 122,039 places, 25 of them its own answers |
+| **B** | tinymoe2m, experts, processor | 96 texts, 49,152 places: prose, law, code | 96 others, 49,152 places |
+| **C** | Muse Glimmer 1.5 30B, dense, RTX 3090 | see each trial | public: 72 texts, 147,456 places. Full: 63 of its own answers besides, 237,033 places |
+
+## T32. Does rounding by both sides hold at 30B? OPEN
+- **Expected:** both sides 0.019 on C full, one side 0.021; the maker's own has 0.0333, plain 0.0502. ESTIMATE: 0.38 and 0.42 of plain, as in T25 and T23. Harder on its own answers: there another maker's rounding only drew level with the maker's own (UPSTREAM, [F6](findings.md#findings)).
+- **Found:** four starts failed (T30 and [findings](findings.md#where-the-time-went)); under way with the squares repaired. To be judged on the public texts and on its own answers apart.
+
+## T31. How much text do the rules need, and does the rows' damping depend on it?
+- **Expected:** yes: the less text, the more damping. Set B, learnt from 6, 12, 24, 48 and 96 of its texts, 29 minutes in all.
+- **Found:**
+
+| Places | Searched | One side | Both, rows damped 0.01 | 0.1 | 1 | 10 |
+|---|---|---|---|---|---|---|
+| 3,072 | 0.163 | 0.120 | 0.107 | 0.100 | **0.097** | 0.105 |
+| 6,144 | 0.162 | 0.111 | 0.091 | 0.091 | **0.088** | 0.100 |
+| 12,288 | 0.162 | 0.104 | 0.085 | **0.084** | 0.086 | 0.096 |
+| 24,576 | 0.161 | 0.106 | 0.085 | **0.082** | 0.083 | 0.095 |
+| 49,152 | 0.164 | 0.102 | 0.080 | **0.080** | 0.082 | 0.094 |
+
+- With the least text 1 beats 0.01 by 9 % (6 to 12), from 12,000 places on they are level (at most 4 % apart). The tool foretold the lightest damping as best every time, and its forecast was 3.1 times too low with the least text, 1.8 times with the most.
+- **So:** 1 is safe with little text. With plenty for the size of the matrices, here at most 352 rows, try 0.1 beside it.
+
+## T30. What do the prices of a 30B model take?
+- **Expected:** 25 minutes on four V100 32 GB.
+- **Found:** 34 minutes for 142 texts, 233,157 places, 37 % of them in its own answers; 21.8 GiB on a card, 167 GB of squares. These were stored as correlations in FP16, which pushed small eigenvalues below zero: 978 of 6,656 in one matrix. `make` then stopped at its first Cholesky factor. Of the 208 squares of layers 0 to 12, damped 0.01, 57 had one as they were, 136 with 0.5 % of each column's own energy added, 15 with 1 %. Layer 29 needed none. In layer 8 half of the eigenvalues of Q and K, reading side, lie below what has to be added; in its other 11 squares looked at the middle one lies above.
+- **So:** store one triangle in FP32: the same room, no such noise. Factor the loudest layers before the long run, not after it.
+
+## T29. Does an engine load what `checkpoint` writes?
+- **Expected:** yes. **Found:** vLLM 0.21 loads it on an RTX 3090. Loss on A's texts 2.1800; our judge says 2.179 for the same quant, and both say 2.129 for the original.
+- **So:** judge and file are confirmed from outside.
+
+## T28. Is the damping of T25 right on texts it was not chosen on?
+- **Expected:** both sides ahead of one. Qwen3-0.6B, 32 texts learnt (32,768 places), 32 judged (16,384), encyclopaedia and chats. 40 s to round, 20 s to judge.
+- **Found:** plain 0.157, searched 0.087, one side 0.054, both sides 0.048: 11 % under one side (8 to 15).
+- **So:** yes.
+
+## T27. What do 3 % more bytes buy?
+- **Expected:** KL 0.022 (tool). Set A, 0.900 GB in place of 0.870, FP8 where the prices say.
+- **Found:** 0.045 (0.040 to 0.050), 26 % under both sides without it (25 to 27), every kind of text better. FP8 went to 24 of 196 matrices, 22 of them in layers 0 to 5 and the last, which hold half of the foretold cost.
+- **So:** the best buy of all trials. Try it on every model whose reader takes FP8.
+
+## T26. How much worse is MXFP4?
+- **Expected:** 0.285 plain, 0.064 both sides (tool). **Found**, set A: 0.235 and 0.122. Twice NVFP4's 0.060, for 6 % fewer bits.
+- **So:** one power of two for 32 weights costs more than rounding can bring back.
+
+## T25. Why did the second side not pay in T23, and what damping does it need?
+- **Expected:** the rows' square is less certain than the columns'. Set A, about 90 s a setting.
+- **Found:** rows damped 0.01: 0.0709; 0.1: 0.0644; 1: **0.0604**; 10: 0.0623. One side: 0.0661. At 1 both sides beat one by 8.6 % (6.3 to 10.9), in every kind of text. The columns' damping made no difference: 0.001, 0.01 and 0.05 lie within 3 %.
+- **The forecast failed:** by the squares they were rounded with, the four came out in exactly the opposite order (0.025, 0.026, 0.029, 0.034).
+
+## T24. Does four times the text help?
+- **Expected:** yes, the second side most. Set A, 406,785 places: more public text, the same 15 own answers. Prices 224 s.
+- **Found:** one side 0.0660, no gain. Both sides, rows damped 1: 0.0582, 3.7 % less (1.2 to 6.0). Law and code gained 5 to 7 %, but **its own answers got 6 % worse** (3 to 10).
+- **So:** what counts is the share of texts like the work.
+
+## T23. Does the order of the rules hold on a trained dense model?
+- **Expected:** both sides best, as in T21. Tool: plain 0.154, searched 0.079, one 0.040, both 0.025.
+- **Found**, set A: plain 0.158, searched 0.093, one side **0.066**, both sides 0.071 (rows damped 0.01), spoiled 0.174. Two published NVFP4 quants, by Model Optimizer and llm-compressor: 0.158 and 0.156. Prices 71 s and 2.4 GiB, rounding 8 to 42 s, judging 45 s a quant.
+- **So:** published quants follow the plain rule and can be beaten by far. The second side needed T25.
+
+## T22. What helps an expert that few places reach?
+- **Expected:** mixing in its layer's average. Set B, both sides, rows damped 1, 256 places borrowed.
+- **Found:** where the rest of the layer is well known, an expert with 2 to 128 places of its own gains 38 % (36 to 39), one with 115 to 1,477 gains 11 % (8 to 13), and 15 % with 1,024 borrowed. Learnt from 3 texts in all: 4 %. From one text of 128 places: **11 % worse** (9 to 13). With 12 texts or more it changes nothing. With rows damped 0.01 all gains were larger, for heavier damping does part of the same work: from one text KL fell from 0.349 to 0.208 by damping alone.
+- **So:** borrow when the layer is well known and the expert is not.
+
+## T21. Do the rules work on experts?
+- **Expected:** tool: plain 0.177, searched 0.117, one 0.063, both 0.045. Seconds a step.
+- **Found**, set B: plain 0.230, searched 0.164, one side 0.102, both sides 0.080 (0.082 with rows damped 1), spoiled 0.253. The same quant made twice gave 0.0795 and 0.0803.
+- **So:** yes. One percent between two quants is noise.
+
+## T20. A new model family: is our reading of it right?
+- **Expected:** errors under 3 in 100,000. Qwen4-35B-A3B and a small random model of its kind.
+- **Found:** the original judged against itself did *not* give 0. Two faults: the head was cast to FP16, and tied groups of the sparse-attention index came in another order than the maker's code gives, 3.9 % off in the worst score. After the repair 0. One full FP32 pass over 294,912 places: 333 s with the weights in RAM, over 600 s from a drive or the network.
+- **So:** this check comes first. Look at the reader's answers, not at its code.
+
+## T19. Are the readers of the tighter forms of T18 faster?
+- **Expected**, written before any time was taken: gate and up projections 6 to 7 % faster with today's bytes in whole lines, 12 % with scales in four bits, 14 to 17 % with scales told by the codes.
+- **Found**, V100 SXM2 32 GB at 185 W, one layer of the 30B model, 1 and 8 rows, medians of 9 and 15 laps by turns: whole lines 0 to 1 % faster, scales in four bits (4.25 bits a weight) 3 to 5 %, told by the codes (4.0) 11 to 13 %, forms in between lie in between. Every result right to the last bit in 600 cases; readers broken on purpose were caught.
+- **So:** the gain is smaller than foretold and the reason was wrong. On this card time follows bytes, 5.6 and 11.1 % here. How they are loaded brings nothing.
+
+## T18. What does a promise about the scales cost?
+- **Expected:** little. Muse's original weights, up to 41 matrices, plain squared error beside free scales. Seconds on an RTX 3090.
+- **Found:** four even sums of codes that hide the scale: +24 % with one base a row, +18 % with one for eight groups. A base plus four bits worked out from the codes: +12 to 15 %, K and V of the last layer 19 and 31; with a base for eight groups +7 to 10 %. Each bit stored after all takes some off: +7.5, +3.9, +1.5 % and, with all four stored behind one base a row, +0.3 % (middle of 19 matrices); there K and V of the last layer lose up to 37 %.
+- **So:** the first form had a finished reader before this was asked. It was dropped. Ask it first. What the rest costs in KL is not known.
+
+## T17. Do tuned norms help after rounding?
+- **Expected:** a few percent. UPSTREAM (GPTQModel, pull request 3255): perplexity on C4 7.6 % lower on Qwen3-0.6B, 0.7 % on TinyLlama. Here a small random model, so only a test of the program.
+- **Found:** KL 9 % less on other texts, 16 % on those it was tuned on. **So:** NOT KNOWN for a trained model.
+
+## T16. Can made-up squares foretell the gain of both sides?
+- **Found:** on a 4,096 × 6,656 matrix with made-up squares both sides left 1.7 % of plain's cost. On set A 38 % was left. A second pass over all groups took 13 to 18 % off the same made-up cost; never judged on a model. Weights changed by a millionth scatter one matrix's cost by 0.1 to 1.4 %.
+- **So:** made-up squares test the program, never the gain. Compare means of eight runs, not two single ones.
+
+## T15. Which kind of matrix costs most?
+- **Expected:** K and V stand out (three other makers). C public, each kind alone in NVFP4, scales searched by weight error. 3 to 5 minutes each.
+- **Found:** gate and up 0.0147, down 0.0099, Q, gate and output 0.0097, K and V 0.0044 with 0.7 % of the weights, head 0.0015, table of words 0.0007. Sum 0.0408, all together 0.0380.
+- **So:** kinds add up within 7 %. K and V are the cheapest to spare (T13). On set A up projections cost as much a byte as they do: price your own model.
+
+## T14. How good is a maker's retrained quant on the model's own answers?
+- **Expected:** not written. C full, 5 minutes a quant.
+- **Found:** maker's 0.0333, plain 0.0502, spoiled 0.0555. Against plain the maker's is 23 % closer on public text (22 to 24) and **48 % closer on the model's own answers** (46 to 50).
+- **So:** public text alone hides half of what retraining gave. T13 did just that.
+
+## T13. Can searched scales reach the maker's retrained quant?
+- **Expected:** not written. C public, scales searched by weight error.
+- **Found:** plain 0.0460, searched 0.0380 (−17 %), with K and V exact 0.0347, maker's own 0.0355, spoiled 0.0513. The third beats the maker's by 2.3 % in KL (0.5 to 4.3), but its **loss on the real next word is 0.0073 worse** (0.0052 to 0.0096). Norm gains in BF16 cost 0.0001.
+- **So:** level in one figure, behind in another, not tried on own answers. No claim.
+
+## T12. Do prices foretell what a changed matrix does?
+- **Expected:** within a few percent. Small random models of six families, each matrix changed a little.
+- **Found:** 0.95 to 1.01 of the measured KL in one family, within 15 % on average over all, single matrices within a factor of two.
+- **So:** right for small errors that did not use the prices themselves. See T25.
+
+## T11. How far must the search for a scale go?
+- **Expected:** down ten steps and one up. Random weights.
+- **Found:** plain 20.4 dB, that window 21.3, nine steps up 21.8. A larger scale puts the largest weight on 3 or 4 instead of 6. Only trying every scale by brute force showed it.
+- **So:** search from ten steps down to nine up.
+
+## T10. Which way of rounding is worth building?
+- **Expected:** a table of values without a lookup "comes free": its weight error is 14 % smaller. Qwen3-0.6B on a processor, 32 texts learnt, 32 judged, 13 ways, 63 minutes.
+- **Found:** plain 0.163. Search by weight error 0.132, by what the column reads 0.096, by 16 × 16 products 0.089. Errors passed on with plain scales 0.090, with searched ones **0.061**. The free table: 9 % *worse* than NVFP4's values with search, 22 % worse with errors passed on. A symmetric table with a quarter less weight error: a tie (−3 to +4 %). Values with a signed scale: 0.051, 16 % less (13 to 19).
+- **So:** search and passing on add up, neither replaces the other. Weight error may not choose between tables of values.
+
+## T9. Was the maker's quant retrained, and what did that change?
+- **Expected:** much. Muse's own NVFP4 beside the original, files only.
+- **Found:** 97 to 99 % of its codes are plain rounding of the original. All 209 norms of the text model differ, none of the vision tower's 504 small weights does. Another maker's NVFP4 kept all 713.
+- **So:** never mix its matrices with the original's norms. Look at the text model's norms: a sample over the whole file met the vision tower twice in three.
+
+# Earlier builds
+
+## T8. Nine bits on a small model (2026-12-26)
+tinymoe2m, processor. 423 of 424 first choices kept, KL 0.0002. Two texts a kind: **inconclusive** by the rule written before. [Record](run.md#recorded-cpu-example).
+
+## T7. Learned rounding of dense matrices at 8 and 9 bits (2026-12-26)
+Output error of layer 8 fell from 19.6 to 15.4 and from 52.5 to 48.6 (units of 0.0001). In a replay of the whole model 142 of 5,124 first choices changed and two limits were passed. **So** a local gain is no proof. [Lessons](lessons.md).
+
+## T6. The whole mix for eight cards (2026-12-26)
+DeepSeek-V4.1-Flash-1214, 7,449 experts in the original four bits, 7,911 in EXL3 of about 2.4. KL 0.052 as mean of six kinds, code 0.136, reasoning 0.008; 79 texts, 142,214 places. One long text was 0.0022 farther than with an earlier version, so the rule written before said no. Released by a later decision. [Eight cards](eight-card.md).
+
+## T5. What does a width cost? (2026-12-26)
+Ten experts, squared error of gate and up / down against 3/3 bits: 2/2 3.9, 2/3 2.4, 3/4 0.61, 4/4 0.26.
+
+## T4. On which rows should an expert be fitted? (2026-12-26)
+Seven settings, 24 experts. Best: a quarter of the weight on rows routed to it, three quarters on all rows of the layer, damping 0.3. On unseen texts the error was 0.63 to 0.66 of another maker's at the same widths for law, 0.77 for science that was never fitted, 0.96 for reasoning.
+
+## T3. Does keeping the most used experts exact bring the answers back? (2026-11-10)
+DeepSeek-V4.1-Flash-1017, eight V100. 6,087 of 15,360 experts, chosen by use for each byte, carried 79 to 85 % of the routes in NVFP4; the rest stayed at about two bits. Against all in NVFP4: same next word 95.1 % (94.4 to 95.7), KL at least 0.079 (over the 20 likeliest words), exam score 83.6 against 83.8. **So** the rare fifth still costs. Later builds priced use times error (T6).
+
+## T2. Can two scales become one without loss? (2026-11-09)
+44,696,862,720 values of an NVFP4 file folded into MXFP4: every one the same. It works only because that file had been made from MXFP4.
+
+## T1. A one-bit form without a lookup (2026-11-03)
+Counted before building: 344 instructions for 360, 36 % more bytes; the bar was 20 % fewer. Stopped on paper.

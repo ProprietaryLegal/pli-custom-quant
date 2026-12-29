@@ -98,7 +98,8 @@ python3 scripts/requant.py judge compare $J --pair plain both
 
 * **The original against itself must give 0.** Whatever it gives is the floor.
 * **A quant spoiled on purpose must be farther.** `make --rule spoiled` sets every hundredth code one level too high. If the judge cannot see that, take more texts.
-* **The model's own answers belong among the texts,** in chat form, counted only where the model speaks. `requant.py texts answers` makes them.
+* **The model's own answers belong among the texts,** in chat form, counted only where the model speaks. `requant.py texts answers` makes them. A retrained quant can be twice as far ahead there as on public text ([F6](findings.md#findings)).
+* **Give the loss on the real next word beside KL.** The two can part ([F7](findings.md#findings)).
 * **`--fast`** keeps factors in FP16 and sums in FP32. Judge once without it: both must agree.
 * **Compare in pairs.** `compare` draws the same texts for both quants, so it sees differences that single intervals hide.
 
