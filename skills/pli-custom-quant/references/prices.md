@@ -66,9 +66,9 @@ Its last column says how many GB of each kind are **read for one word**. That bo
 
 ### The head
 
-It is read whole for every word, and most published quants leave it in 16 bits. MEASURED, Qwen3-0.6B, both sides, RTX 3090: with the head in INT8 HEADSPEED at HEADKL ([T39](trials.md)). Where experts hold most of the model it weighs more: in Qwen4-35B-A3B it is 1.0 GB, the experts a word asks for 0.57 GB in NVFP4 (ESTIMATE, 248,320 × 2,048 × 2 bytes against 8 × 40 × 3 × 512 × 2,048 × 0.5625). Try it in every list: `--head int8`, or `fp8`, `nvfp4`.
+It is read whole for every word, and most published quants leave it in 16 bits. MEASURED, Qwen3-0.6B, both sides, RTX 3090: with the head in INT8 one chat writes 6.8 % faster, and KL rises by 0.2 % ([T39](trials.md)). Where experts hold most of the model it weighs more: in Qwen4-35B-A3B it is 1.0 GB, the experts a word asks for 0.57 GB in NVFP4 (ESTIMATE, 248,320 × 2,048 × 2 bytes against 8 × 40 × 3 × 512 × 2,048 × 0.5625). Try it in every list: `--head int8`, or `fp8`, `nvfp4`.
 
-Many small models have no head of their own: the table of words serves as one. Give it one first, and take that copy as the original from then on, for pricing, rounding and judging:
+Many small models have no head of their own: the table of words serves as one. Then a rounded head makes the file larger, by 0.16 GB there, and the model faster all the same. Give it a head first, and take that copy as the original from then on, for pricing, rounding and judging:
 
 ```sh
 $R untie --model $MODEL --out untied

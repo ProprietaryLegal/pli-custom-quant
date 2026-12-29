@@ -11,11 +11,46 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **A** | Qwen3-0.6B, dense, RTX 3090 | 112,897 places: prose, law, code, 15 of its own answers | 121 texts of other collections, 122,039 places, 25 of them its own answers |
 | **B** | tinymoe2m, experts, processor | 96 texts, 49,152 places: prose, law, code | 96 others, 49,152 places |
 | **C** | Muse Glimmer 1.5 30B, dense, RTX 3090 | see each trial | public: 72 texts, 147,456 places. Full: 63 of its own answers besides, 237,033 places |
+| **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
+
+## T42. How far does it pay to spend more bytes?
+- **Expected:** 3 % more −15 to −28 %, 6 % another −8 to −18 %. Set D, both sides, INT8 beside NVFP4 where the prices say, head in INT8.
+- **Found:**
+
+| | GB | GB read a word | KL | Writing, one chat, against T38's best other |
+|---|---|---|---|---|
+| NVFP4 alone, head in 16 bits | 0.870 | 0.559 | 0.0620 | |
+| +3 % | 0.741 | 0.430 | 0.0471, −24 % | +7.0 % (6.9 to 7.4) |
+| +6 % | 0.767 | 0.456 | 0.0398, −36 % | +7.0 % |
+| +10 % | 0.802 | 0.491 | MIX10 | MIX10SPEED |
+
+- On A 3 % more in INT8 took 21 % off (20 to 22), as FP8 took 23 % (T36).
+- **So:** each step paid, and none showed in the speed of this small model on an RTX 3090. Where every byte is read for every word it will: go on as long as the engine is no slower than the best other.
+
+## T41. Do more of the model's own answers help?
+- **Expected:** 0 to −4 % over all, −3 to −10 % on its own answers. Set D, both sides, the same public texts; its own words 10 % of the places, or 31 %.
+- **Found:** level over all. Own answers **−10.8 %** (−14.1 to −7.7), code **+4.9 %** (+2.2 to +8.0).
+- **So:** give it a quarter, more for a model that mostly talks. `texts fetch` now brings the questions for it.
+
+## T40. Does an engine read INT8 and a rounded head beside NVFP4 on a card without FP8?
+- **Expected:** by its source, yes, in the form of llm-compressor. **Found:** vLLM 0.21 loads it on an RTX 3090 and answers. Loss on A's texts 2.1998, by our judge 2.1996; NVFP4 alone in that form 2.1730 and 2.1727. A second writer of the same form, made apart from ours, loaded as well.
+- **So:** `checkpoint --as compressed-tensors`. Model Optimizer's form with FP8 is refused on that card.
+
+## T39. What does a head in INT8 cost, and what does it buy?
+- **Expected:** KL 0 to 4 % more: the head is priced at 0.0024 nats in FP8. For the speed no figure was written. Set A, the head untied from the table of words, both sides.
+- **Found:** KL 0.0603 for 0.0602, +0.2 % (0.2 to 0.3); loss the same to the third place. The model reads 0.404 GB for each word instead of 0.559. Its file grows from 0.559 to 0.715 GB, for its table of words had served as the head; one with a head of its own shrinks. vLLM 0.21, RTX 3090 with nobody else computing, five laps in turn: one chat 545 words a second for 510, **+6.8 %** (6.5 to 7.0), sixteen +5.0 % (4.5 to 5.6), reading level. On the same card full of other work it was +13 % (7 to 25) and +1 % (−15 to +16).
+- **So:** round the head. In so small a model most of the time is not reading: 28 % fewer bytes gave 7 % more speed. Time only on a quiet card.
+
+## T38. By which rule are published quants rounded?
+- **Expected:** the plain one, as in T23. **Found:** `others same` on seven NVFP4 quants of Qwen3-0.6B, four matrices each. Six have 96 to 100 % of their codes and 99 to 100 % of their scales from plain rounding, one of them made by AutoRound. [The seventh](https://huggingface.co/Xylolabs/Qwen3-0.6B-NVFP4), changed this week, has 73 and 42 %; its card says GPTQ. Searched scales of ours have 66 and 31 %, both sides 58 and 30 %.
+- By the judge the seventh is the best of them and 69 % farther than our both sides on A (63 to 75), on every kind of text; on D ours is 39 % closer (37 to 42).
+- **So:** most still take the plain rule. Look for the one that does not: it is the bar. 17 seconds a quant.
 
 ## T36. Do T23, T25 and T27 come out again, from one command?
 - **Expected**, written into the list: searched −50 to −30 % against plain, one side −35 to −20 % and both sides −42 to −28 % against searched, a published quant +60 to +80 %; 3 % more bytes −30 to −20 % against both.
 - **Found**, set A, squares from other draws of the words: −41.0, −27.5, −35.3, +69.5 and −23.2 %. KL 0.0931, 0.0675, 0.0602, 0.1577 and, with 0.896 GB for 0.870, 0.0462. Eleven minutes for the first six quants, with nobody at the keyboard.
 - **So:** they do. Another draw moved one side's KL by 2 %, all others by less than 1.
+- **By two processes on one card,** each with half of the texts and of the layers: both sides −34.4 % against searched, expected −37 to −33 %.
 
 ## T35. Does a second pass over all groups hold on real squares?
 - **Expected:** 13 to 18 % off the foretold cost, as in T16. C, both sides, V100 32 GB.

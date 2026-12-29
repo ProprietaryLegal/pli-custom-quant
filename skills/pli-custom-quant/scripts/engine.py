@@ -181,7 +181,7 @@ def add(sub: Any) -> None:
     for one in (a, b):
         one.add_argument("--texts", type=Path, required=True, help="the set the judge has used")
     a.add_argument("--judged", type=Path, help="the folder `judged` of trials")
-    a.add_argument("--chats", type=int, default=4, help="texts at once")
+    a.add_argument("--chats", type=int, default=1, help="texts at once; for each the server holds the scores of all words at all places, 0.6 GB for 1,000 places and 150,000 words")
     a.set_defaults(run=loss)
     b.add_argument("--laps", type=int, default=5)
     b.add_argument("--read", type=int, default=3000, help="words of the long text")
