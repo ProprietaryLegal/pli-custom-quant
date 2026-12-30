@@ -14,6 +14,26 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T58. Is another's rounding of the 30B closer than the maker's quant?
+- **Expected:** no figure of ours. [Its page](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-NVFP4) says 29 % closer: 159 windows of 512 tokens from WikiText-2, chats and held-out text (UPSTREAM).
+- **Found,** C, full set, 135 texts, RTX 3090. Xylolabs' NVFP4, 21.45 GB for the maker's 17.40: rounded from the original, not by the plain rule (`others same`). KL 0.0312 for 0.0333, **−6.2 %** (−9.6 to −2.9): public text −14.1 % (−18.7 to −9.3), **the model's own answers +9.2 %** (+5.4 to +13.8). Ours of T55 is 27.0 % closer than it (24.6 to 29.3).
+
+| | Xylolabs' against the maker's | Against plain: Xylolabs' | The maker's | Ours, T55 |
+|---|---|---|---|---|
+| Prose | −32.3 % | −49.5 % | −25.4 % | −48.9 % |
+| Law | −12.4 % | −32.1 % | −22.5 % | −49.3 % |
+| Code | −0.8 %, level | −21.5 % | −20.8 % | −43.2 % |
+| Its own chat | +2.2 %, level | −43.6 % | −44.8 % | −63.2 % |
+| Its own answers on law | +5.8 % | −42.2 % | −45.4 % | −62.9 % |
+| Its own code | +22.3 % | −42.0 % | −52.6 % | −66.6 % |
+| Its own tool calls, 1,291 places | +27.9 % | −44.5 % | −56.6 % | −73.5 % |
+| Its own reasoning | +33.9 % | −45.6 % | −59.4 % | −67.6 % |
+
+- **On 139 other texts the same:** −7.1 % (−10.2 to −3.9), public text −14.8 %, own answers +7.0 %, reasoning and code +22.4 % each, tool calls +33.1 %.
+- **Why farther on its own answers?** Not because it did badly there: it took more off plain than in law or code. The maker's retraining gained most there (T14).
+- **Its page is right for what it measured:** −33.6 % on WikiText-2, −32.3 % here in prose. It has no figure for reasoning, code or tool calls.
+- **So:** judge by kind, and every quant that claims to be close by one judge. No page gives you their figure.
+
 ## T57. What if every direction of a square were trusted by itself?
 - **Expected:** at least 5 % better on other texts than the quarter off (T51), or it is dropped. C, layers 4, 32 and 48, tight form: the directions of 286 texts, each trusted as far as 359 others bear it out.
 - **Found:** priced by those 359, 4.1 % less with the columns so treated, 6.2 % with the rows as well: 0.00143 nats a place for 0.00152. **At most,** for what a direction is worth and the price come from the same texts. The directions of 6,656 columns take a second, those of 19,968 take 18 (V100). Not judged.
@@ -28,9 +48,19 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 - **So:** not worth it now. The shrinking does most of it, in one number. A fair trial wants three sets of texts: two to learn from, one for the price.
 
 ## T56. Does twice the text bring more, once it is trusted less?
-- **Expected:** yes, for what chance puts into a square falls with the number of texts. No figure was written.
-- **Found at 30B: no.** C, thirteen layers, tight form. From 645 texts, 57 places a column, with 13 % off and damping 0.022, scaled to so much text by that very sum: KL 0.00553. From the 286 of T51, 26 places, a quarter off and damping 0.05: 0.00539. **+2.6 %** (0.1 to 5.1); code +9.8 % (4 to 16), the model's own answers level. The other 359 of the 645 alone, a quarter off, loud places under 0.001 (T37): 0.00536, **closer than all 645** by 3.1 % (0.9 to 5.3).
-- **On small models yes, a little,** the trust left alone; KL against the smaller set:
+- **Expected:** yes, for what chance puts into a square falls with the number of texts. No figure at first; before the last run 0.0051.
+- **Found at 30B: 5 % if the trust is left alone, nothing if it grows with the text.** C, thirteen layers, tight form, full set:
+
+| Texts, places a column | Trust | Loud places at most (T37) | KL |
+|---|---|---|---|
+| 286 of T51, 26 | a quarter off, damping 0.05 | 0.1 | 0.00539 |
+| 359 others, 31 | the same | 0.001 | 0.00536 |
+| Both, 57 | 13 % off, 0.022: scaled to so much text | 0.1 | 0.00553 |
+| The 359 and 367 more of their collections, 63 | a quarter off, 0.05 | 0.001 | **0.00511** |
+
+- The last against the 359 **−4.8 %** (−7.0 to −2.7): public text −3.6 %, own answers −7.1 %. Against the third −7.7 % (−9.8 to −5.6), with 9 % more places and the lower limit. The third against the 286, limit alike, +2.6 % (+0.1 to +5.1): so the greater trust undid what the text brought.
+- **Whose answers to learn from?** The maker's quant had written those among the 359, the original those among the 286. On new answers of the original the 359 came 4.0 % closer (0.2 to 7.8): no harm.
+- **On small models as well,** the trust left alone; KL against the smaller set:
 
 | Places a column | Damping 0.01 | 0.1 | A quarter off, 0.05 |
 |---|---|---|---|
@@ -39,11 +69,11 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | B, 4 to 17 | −11.7 % (−14.9 to −8.8) | −10.9 % (−13.3 to −8.6) | −5.7 % (−7.8 to −3.4) |
 | B, 17 to 70 | −7.0 % (−9.4 to −4.5) | −2.7 % (−5.2 to −0.2) | −7.4 % (−9.5 to −5.3) |
 
-- **So:** few texts want less trust first. That costs nothing and brings most; three to four times the text on top brought the small models 2 to 11 %. **Do not trust them more again by arithmetic** when they grow: on A 0.1 was still the best at 132 places. `gauge` measures it.
-- Open: what twice the text brings at 30B with the quarter left alone; that trial is running. Either set, about half as large and trusted less, beat both together trusted more: that speaks for the trust, not for the text.
+- **So:** few texts want less trust first. That costs nothing and brings most, 16 % at 30B (T51); twice the text on top 5 %. **Do not trust them more again by arithmetic** when they grow: on A 0.1 was still the best at 132 places. `gauge` measures it.
+- **Open: how much less, with the lower limit on loud places.** Four layers rounded by the 359, priced by the 367, against a quarter off: nothing off level, a sixteenth −1.0 %, an eighth −1.3 %, a half +5.7 %. But both sets come from the same files, and such texts ask for too much trust (T53). Until texts of other collections have priced it, the quarter stays.
 
 ## T55. How far ahead of the maker's quant does less trust bring a 30B?
-- **Expected,** C, all layers, both sides: 645 texts in place of 142, 57 places for each column of the widest matrix in place of 12, more than half of them from seventeen other collections. What two columns seem to have in common shrunk by 13 %, damping 0.022: T51's quarter, scaled to so much text. Loud places limited to 0.1 (T37), tight form (T47). KL 0.020 on the full set.
+- **Expected,** C, all layers, both sides: 645 texts in place of 142, 57 places for each column of the widest matrix in place of 12, 359 of them from sixteen collections, fourteen of these new. What two columns seem to have in common shrunk by 13 %, damping 0.022: T51's quarter, scaled to so much text. Loud places limited to 0.1 (T37), tight form (T47). KL 0.020 on the full set.
 - **Found:**
 
 | All layers | Learnt from | Trust | KL | Against the maker's |
@@ -54,14 +84,17 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 
 - On public text and on its own answers alike, in each of eight kinds, by 20 to 39 %. Against the first quant −17.4 % (−19.2 to −15.5); tool calls alone, 1,291 places, 11 % farther. The forecast was too good by an eighth.
 - **By heart it knows less:** 1.7 where the first had 2.8 (T50). On the 48 texts that both learnt from it is **34.5 % farther** than the first (29.2 to 39.5). Whoever had judged on those would have kept the wrong one.
-- **So:** the lead over the maker's quant went from 17 to 32 %, in the same bytes and in the form that a V100 reads faster: 23.4 ms a word in place of 26.1 on our engine, one chat, one card at 185 W. **The smaller trust did it:** alone it had brought 15.8 % on thirteen layers (T51), and twice the text brought nothing on top (T56).
+- **So:** the lead over the maker's quant went from 17 to 32 %, in the same bytes and in the form that a V100 reads faster: 23.4 ms a word in place of 26.1 on our engine, one chat, one card at 185 W. **The smaller trust did it:** alone it had brought 15.8 % on thirteen layers (T51). The further texts brought nothing, for they were trusted more again (T56). From 1,459 texts, a quarter off, it is being made once more.
 
 ## T54. Do our experts win on texts of sources they never read?
+**Experts alone.** Ours were judged with all else the original's; [RadixArk's file](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4) whole, and there the table of word groups stands in eight bits. What that costs is in its figure and not in ours. The package as it goes out is being judged (2026-12-30, 05:15 UTC), another published quant as well.
+
 - **Expected:** no figure was written. The first judge had drawn its texts from the very files the experts learnt from, 14 of them the same. A second was made before the first was believed.
-- **Found,** E, 72 texts of three other sources, 147,000 places: the experts rounded by both sides, columns damped 0.01, came to KL 0.0392, the best published ones to 0.0391: +0.3 % (−1.7 to +2.2). Law −3.5 % (−6.2 to −0.9), prose level, code +7.2 % (2.1 to 12.5). **No better.**
+- **Found,** E, 72 texts of three other sources, 147,000 places: the experts rounded by both sides, columns damped 0.01, came to KL 0.0392, RadixArk's to 0.0391: +0.3 % (−1.7 to +2.2). Law −3.5 % (−6.2 to −0.9), prose level, code +7.2 % (2.1 to 12.5). **No better.**
 - **Why:** they had read 648,000 places. Of 256 experts 8 serve a word, so each saw 20,000, **ten for each of its columns.** That is where A knew its texts by heart (T51).
-- **The same squares, trusted less:** a quarter off with damping 0.05 (T51), and 4,096 places borrowed from the layer's average in place of 256. KL 0.0354, **9.6 % closer than the best published ones** (7.7 to 11.4): prose 8, law 12, code 8 %. Twelve minutes on four cards.
-- **Once more, on texts that no trial had seen:** 72 others and 200 of the model's own answers, 243,000 places. KL 0.0427, the best published 0.0483: **−11.6 %** (−13.1 to −10.0), public text −10 %, own answers −13 %, in each of eight kinds, by 9 to 24 %. Trusted as at first they had 0.0473, −2.2 %.
+- **The same squares, trusted less:** a quarter off with damping 0.05 (T51), and 4,096 places borrowed from the layer's average in place of 256. KL 0.0354, **9.6 % closer than RadixArk's** (7.7 to 11.4): prose 8, law 12, code 8 %. Twelve minutes on four cards.
+- **Once more, on texts that no trial had seen:** 72 others and 200 answers in the model's own words, 243,000 places. KL 0.0427, RadixArk's 0.0483: **−11.6 %** (−13.1 to −10.0), public text −10 %, own answers −13 %, in each of eight kinds, by 9 to 24 %. Trusted as at first they had 0.0473, −2.2 %.
+- **Whose words?** RadixArk's quant had written those 200 answers. On them its loss is 0.034 *below* the original's (0.027 to 0.042), ours 0.005 above it: a quant knows its own words. On public text ours is 0.0024 lower than its. KL compares whole distributions, not the one word; whether it leans as well, nobody has tried.
 - **Which of the two did it?** Most likely the quarter. On B, 0, 1,024 and 4,096 borrowed in place of 256, for experts with 4, 17 and 70 places a column: between −3.6 and +3.4 %, in no order. Expected were 2 to 5 % from more borrowed at 4 places. Three of the nine had borders clear of zero all the same: these count the luck of the texts, not that of the rounding.
 - **So:** count the text by what one expert reads; `prices` and `rehearse` say it. 35 places a column were 2.3 million here (ESTIMATE, 35 × 2,048 × 256 / 8). With less, trust it less. A judge from the sources learnt from would have hidden all this.
 
@@ -199,25 +232,25 @@ C by kind, KL in thousandths, ours and the maker's:
 - **So:** leave the norms alone.
 
 ## T43. In a model of experts, what does the rest cost?
-- **Expected:** all but the experts in 8 bits over the best published experts: 0.0326, the errors added like the sides of a right angle, √(0.0304² + 0.0117²). For single kinds no figure was written. Set E.
+- **Expected:** all but the experts in 8 bits over RadixArk's published experts: 0.0326, the errors added like the sides of a right angle, √(0.0304² + 0.0117²). For single kinds no figure was written. Set E.
 - **Found,** one kind rounded, all else exact. NVFP4 with searched scales, 8 bits with a scale for 128 weights:
 
 | Rounded | GB read a word in 16 bits | KL |
 |---|---|---|
 | Experts, plain NVFP4 | 0.57 so rounded | 0.0362 |
-| Experts, [best published](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4) | 0.57 so rounded | 0.0304 |
+| Experts, [RadixArk's](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4), its file whole | 0.57 so rounded | 0.0304 |
 | Projections of attention and state layers, NVFP4 | 2.58 | 0.0425 |
 | Head, NVFP4 | 1.02 | 0.0119 |
 | Mixers of its hyper-connections, NVFP4 | 0.68 | 0.0616 |
 | Shared experts, NVFP4 | 0.25 | 0.0154 |
 | All but the experts, 8 bits | 4.63 | 0.0117 |
-| The same, over the best published experts | 5.20 with them | 0.0313 |
+| The same, over RadixArk's experts | 5.20 with them | 0.0313 |
 
-- That last is 2.9 % farther than the published experts alone (2.0 to 3.9), and a word reads about 2.9 GB for 5.2 (ESTIMATE, half of 4.63 and 0.57).
+- That last is 2.9 % farther than RadixArk's file (2.0 to 3.9), and a word reads about 2.9 GB for 5.2 (ESTIMATE, half of 4.63 and 0.57). Its file has the table of word groups in FP8, every other row in 16 bits: the true cost is a little higher.
 - Small parts do not add: the large matrices in 8 bits 0.0110, the small ones 0.0094, both 0.0117.
 - **Floor:** the original with its factors in FP16, as engines compute, is 0.0045 from itself in FP32 (0.0040 to 0.0052), with the same first word in 97.9 %. For the quant in 8 bits both ways of judging agree (−0.2 %, −0.9 to +0.5).
 - **The engine says what the judge says:** on four V100, with the published experts, 0.0304 to 0.0305 for the judge's 0.0304.
-- **So:** nine tenths of what a word reads there are not experts, and the best published NVFP4 leaves them in 16 bits. Give them 8. In four, a byte saved there costs 20 to 160 times what it costs in an expert (ESTIMATE, KL over the bytes in 16 bits, experts 64.4 GB). Not timed yet.
+- **So:** nine tenths of what a word reads there are not experts, and RadixArk's NVFP4 leaves them in 16 bits. Give them 8. In four, a byte saved there costs 20 to 160 times what it costs in an expert (ESTIMATE, KL over the bytes in 16 bits, experts 64.4 GB). Not timed yet.
 
 ## T42. How far does it pay to spend more bytes?
 - **Expected:** 3 % more −15 to −28 %, 6 % another −8 to −18 %. Set D, both sides, INT8 beside NVFP4 where the prices say, head in INT8.

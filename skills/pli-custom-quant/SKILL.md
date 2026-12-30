@@ -13,7 +13,7 @@ It is short. Settle the rest yourself, write it into [the plan](templates/plan.m
 
 | Said | Means |
 |---|---|
-| "our own", "better" | Closer to the original than the best quant there is, the maker's included: by one judge, on public texts **and** on the model's own answers, borders clear of zero. In no more bytes, or say how many more and what they buy. |
+| "our own", "better" | Closer to the original than the best quant there is, the maker's included: by one judge, on public texts **and** on the model's own answers, borders clear of zero. In no more bytes, or say how many more and what they buy. **"The closest"** only when every published quant of the form that claims to be close went [through the same judge](references/proof.md#what-decides). |
 | "NVFP4" | The form of more than half of the layers' weights; `make` prints the share. Head and dearest matrices may stand in 8 bits; the name and the card say so. |
 | "4-bit", no form named | The form that an engine reads on those very cards today; settle it before the download. For V100 and older [Volta Builder](https://github.com/ProprietaryLegal/pli-volta-builder) names the engines. |
 | "faster" | Fewer bytes read for each word: [the head first](references/prices.md#the-head), and in a model of experts all that is not an expert. Or a form the kernels read faster. Timed on the engine beside the best other: one chat and sixteen, and with no use named neither may lose. How well the values are rounded changes no speed. |
@@ -55,7 +55,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | Rounding | Errors passed on, in one pass | [GPTQ](references/research.md#errors-passed-on-gptq), T10, T23, T35 |
 | One side or both | Both, columns damped by 0.1 and rows by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T32, T51 |
 | **Few texts are learnt by heart** | The book shows it beside the KL on new texts. From 2 up trust them less, as far as `gauge` says: worth 16 % at 30B, 10 % in a 35B model of experts, and it costs nothing | [KLDQ v4](references/research.md#against-learning-by-heart-kldq-v4), T50 to T55 |
-| How much text | Then this: [35 places](references/fit.md#texts-for-requantpy) for each column of the widest matrix, in a model of experts of what one expert reads; a quarter of them the model's own words. Twice as much brought a 30B nothing | T24, T31, T32, T41, T54, T56 |
+| How much text | Then this: [35 places](references/fit.md#texts-for-requantpy) for each column of the widest matrix, in a model of experts of what one expert reads; a quarter of them the model's own words. Twice as much brought a 30B 5 %, trusted no more than before | T24, T31, T32, T41, T54, T56 |
 | Norms | Left alone; tuned after both sides they gave 0.6 % | [Norm Tweaking](references/research.md#norms), T44 |
 | Rare experts | Borrow from a layer that is well known | [FEED](references/research.md#rare-experts-feed) goes another way, T22 |
 | Drafter | Trained on the original, tested on the quant | [Speculators](references/research.md#drafters), no trial of ours |

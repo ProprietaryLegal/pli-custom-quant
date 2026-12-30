@@ -86,7 +86,7 @@ What others learn from when they pass errors on, and what we did:
 | **We, the same model,** first quant | 0.23 million, 12 for each column | Nothing: it knew them by heart (T50) |
 | **We,** the last quant | 1.15 million, 57 for each column | Shrinking by 13 %, damping 0.022 (T55) |
 
-**A method comes with its amount of text.** We took YAQA's rule and a hundredth of its words. Trust the few less (T51): that did more than twice the words (T56).
+**A method comes with its amount of text.** We took YAQA's rule and a hundredth of its words. Trust the few less (T51): that did three times as much as twice the words (T56).
 
 - Miles Williams and Nikolaos Aletras, *On the Impact of Calibration Data in Post-training Quantization and Pruning*, 2023, [arXiv 2311.09755v2](https://arxiv.org/abs/2311.09755v2). Fifty sets of texts moved GPTQ's mean score on OPT-6.7B by up to 1.6 points.
 - Shigeng Wang and four others, *Attend to Your Own Thoughts*, 2026, [arXiv 2608.01078v1](https://arxiv.org/abs/2608.01078v1). Three-valued weights: a reasoning model collapses on mathematics and code unless it learns from its own reasoning.

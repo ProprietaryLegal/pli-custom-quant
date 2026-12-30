@@ -200,7 +200,7 @@ So it helps where the layer is well known and the expert is not. It does not rep
 `rehearse` foretells them for your model and machine. What they are made of:
 
 - **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares. If others keep the drive busy, take another one for `work`, or memory (`/dev/shm`) where there is room. From a hard drive read them into memory first, in one stream: `cat work/squares/* > /dev/null`. MEASURED: 180 MB/s so, 63 for four programs that read at once.
-- **Know what the drive does when its fast part is full.** A cheap 4 TB NVMe drive took 160 GB fast, then 40 to 90 MB/s, and every reader on it waited (MEASURED). Squares of a large model go into memory or onto a drive that nobody else reads from.
+- **Know what the drive does when its fast part is full.** A cheap 4 TB NVMe drive took 160 GB fast, then 40 to 90 MB/s, in the end 25, and every reader on it waited, up to a second a request (MEASURED). Squares of a large model go into memory or onto a drive that nobody else reads from.
 - **Card:** one layer, twice that much for its squares, one batch. MEASURED: 2.4 GiB for Qwen3-0.6B.
 - **Host:** what every layer reads, 4 bytes × places × width × layers. `--every 6` keeps a sixth and walks forward twice.
 - **Rounding on a card:** [rounding.cu](../scripts/rounding.cu), compiled, by `--program`. MEASURED on an RTX 3090: all of Qwen3-0.6B in 42 s for both sides, 22 s for one.

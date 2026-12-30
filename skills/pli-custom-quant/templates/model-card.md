@@ -16,7 +16,7 @@ tags: [nvfp4]
 | By the same judge | File, GB | Read for each word, GB | KL to the original | Same first word | Loss on the real next word (original N) | KL on the model's own answers |
 |---|---:|---:|---|---:|---:|---|
 | **This quant** | | | | | | |
-| [The best other](https://huggingface.co/ORG/QUANT) | | | | | | |
+| [The best other](https://huggingface.co/ORG/QUANT), and a row for each that claims to be close | | | | | | |
 | The usual rounding | | | | | | |
 
 MEASURED on DATE, CARD, one run each: N texts, N places, from SOURCES the rounding never saw. KL in nats a place, 0 is the original itself. In brackets 95 % when whole texts are drawn anew.

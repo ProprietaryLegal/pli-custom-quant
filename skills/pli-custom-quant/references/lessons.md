@@ -11,7 +11,7 @@
 | Far ahead on the texts it learnt from, little on new ones | It knows them by heart. Do not refine the rule: trust them less, as far as [the gauge](prices.md#the-damping) says, then learn from more. | "By heart" in the book under 2 ([T50 to T56](trials.md)). |
 | Ahead by the first judge, level by another | The first may know what was learnt from. Compare the collections of both sets, whoever made them; `judge --learnt` does. | The same order on texts of other collections ([T54](trials.md)). |
 | Weight error fell, KL did not | Weigh the search by what the matrix reads, then by both sides. | KL of the whole model. |
-| Someone else's quant looks closer, or yours does | Judge both on your texts and on the model's own answers. Check whether theirs was [retrained](others.md). | Same judge, paired comparison, KL and loss ([T13, T14](trials.md)). |
+| Someone else's quant looks closer, or yours does | Judge both on your texts and on the model's own answers, kind by kind. Check whether theirs was [retrained](others.md). | Same judge, paired comparison, KL and loss ([T13, T14, T58](trials.md)). |
 | A tighter form is proposed | Price what it promises, in seconds, before anyone writes its reader. | Its cost in squared error, then in KL ([T18](trials.md)). |
 | A step says nothing | `kill -USR1 PROCESS`: it writes where it stands. `trials` asks by itself after five minutes. | The place in the code, before anything is ended. |
 | Passing errors on costs more than the search it began with | A fault in the rule, not in the model. `rehearse` names such a quant. Stop the long run. | The layer, by its own squares ([T35](trials.md)). |

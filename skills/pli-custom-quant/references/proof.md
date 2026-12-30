@@ -13,6 +13,10 @@ Read the book of `trials` in this order:
 
 **Better** is a quant that wins 2 and loses none of 3 to 5. Say of anything else what it wins and what it loses.
 
+**The closest?** Say so only when every published quant of that form that claims to be close has gone through this judge. What its page says is no measurement of yours, and may be right for its own texts alone. One says 29 % closer than the maker's: we found 32 % in prose, nothing in code, and on the model's reasoning it was 34 % farther ([T58](trials.md)). We had written "the best published" with only one judged.
+
+**Judge what goes out, whole.** `checkpoint` proves that a package holds what `make` wrote and else the original's. Matrices of yours in someone else's file are another quant: put that folder on the list. Ours had been judged beside a table in 16 bits, the other maker's beside one in 8 ([T54](trials.md)).
+
 **How many texts?** `judge compare` ends with what the set can tell: "These 121 texts tell two such quants apart from 2.4 % up." Take more texts only if the difference you care for is smaller.
 
 **Fresh texts for the last word?** The texts that chose the best of five flatter it by about one standard error, in our trials under 1 % (ESTIMATE). That matters where two quants are close, not for a lead of 40 %. For a close claim judge the winner once more on texts no trial has seen.
@@ -29,11 +33,11 @@ $R judge quant $J --name both --quant both --rule rule.json
 $R judge compare $J --pair plain both
 ```
 
-* **Its texts come from collections that nothing was learnt from.** Give `--learnt fit.safetensors` and it stops if they share one. A judge from the same collections hid that experts of ours were no better than the best published ([T54](trials.md)).
+* **Its texts come from collections that nothing was learnt from.** Give `--learnt fit.safetensors` and it stops if they share one. A judge from the same collections hid that experts of ours were no better than RadixArk's ([T54](trials.md)).
 * **The original against itself must give 0.** Whatever it gives is the floor.
 * **A quant spoiled on purpose must be farther.** `make --rule spoiled` sets every hundredth code one level too high. If the judge cannot see that, take more texts.
 * **A rule written before** (`--rule`) turns the figures into pass, fail or inconclusive: [rule.json](../templates/rule.json), [registered](#another-runtime) if the decision is contested.
-* **The model's own answers belong among the texts,** in chat form, counted only where the model speaks. `requant.py texts answers` makes them. A retrained quant can be twice as far ahead there as on public text ([F6](findings.md#findings)).
+* **The model's own answers belong among the texts,** in chat form, counted only where the model speaks. `requant.py texts answers` makes them. A retrained quant can be twice as far ahead there as on public text ([F6](findings.md#findings)). **Let the original write them:** on answers that a quant had written its loss was lower than the original's ([T54](trials.md)).
 * **Give the loss on the real next word beside KL.** The two can part ([F7](findings.md#findings)).
 * **`--fast`** keeps factors in FP16 and sums in FP32. Judge once without it: both must agree.
 * **Compare in pairs.** `compare` draws the same texts for both quants, so it sees differences that single intervals hide.
