@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -376,10 +377,11 @@ class Prices(unittest.TestCase):
         """Twelve texts at once, or in two parts, every text with the same dice: the sum of the parts must be what the twelve left, experts and their average, head and table of words.
         A quant within a budget, chosen and made by the sum, costs what one made by the whole costs, and the gauge says the same. The parts themselves stay as they were."""
         real = torch.Generator
+        dice = lambda device: mock.Mock(manual_seed=lambda seed: real(device).manual_seed(7))
         with tempfile.TemporaryDirectory() as folder:
             at = Path(folder)
             by, every, other = ("--model", model_in(at, "mixtral")), words(12, 40, 3), words(4, 40, 5)
-            with mock.patch.object(torch, "Generator", lambda device: mock.Mock(manual_seed=lambda seed: real(device).manual_seed(7))):
+            with mock.patch.object(torch, "Generator", dice):
                 for name, some in (("all", every), ("one", every[:5]), ("two", every[5:]), ("other", other)):
                     self.assertEqual(tool("prices", *by, "--texts", texts_in(at / f"{name}.safetensors", some), "--out", at / name, "--rows", 1)[0], 0)
             parts = at / "one", at / "two"
@@ -401,6 +403,56 @@ class Prices(unittest.TestCase):
             for way, nats in made["whole"][1].items():
                 np.testing.assert_allclose(made["summed"][1][way], nats, rtol=0.01)
             self.assertEqual({path: path.read_bytes() for path in before}, before)
+            # Without room for both: the second part is laid onto the first, which must give the same sum to the last bit, once, and also after a run that was broken off.
+            for name in ("onto", "cut"):
+                shutil.copytree(at / "one", at / name)
+            lay = lambda name: tool("prices", *by, "--texts", at / "two.safetensors", "--rows", 1, "--out", at / name, "--onto")
+            with mock.patch.object(torch, "Generator", dice):
+                self.assertEqual(lay("onto")[0], 0)
+                with self.assertRaisesRegex(ValueError, "holds the squares of two .* already"):
+                    lay("onto")
+                shutil.copy(at / "onto" / "layer-001.safetensors", at / "cut" / "layer-001.safetensors")
+                with self.assertRaisesRegex(ValueError, "layer-001.safetensors hold other texts than prices.json says"):
+                    tool("make", *by, "--squares", at / "cut", "--out", at / "never")
+                self.assertEqual(lay("cut")[0], 0)
+            for name in ("onto", "cut"):
+                self.assertEqual({path.name for path in (at / name).iterdir()}, {path.name for path in (at / "one").iterdir()})
+                self.assertEqual({key: told_by([at / name])[key] for key in ("places", "sets", "collections", "matrices")}, {key: summed[key] for key in ("places", "sets", "collections", "matrices")})
+                for path in (at / name).glob("*.safetensors"):
+                    held, sums = load_file(path), held_by(list(parts), path.name)
+                    self.assertEqual(held.keys(), sums.keys())
+                    for key, value in held.items():
+                        np.testing.assert_array_equal(value, sums[key], err_msg=f"{path} {key}")
+            with self.assertRaisesRegex(ValueError, "two .* would go in twice"):
+                tool("make", *by, "--squares", at / "onto", at / "two", "--out", at / "never")
+
+    def test_the_table_of_words_hears_the_limit_too(self) -> None:
+        """Its square is the sum of what came back to each place of the texts, every place weighed by 1 / (1 + |d|^2 s / (2 most)), where s is what plain rounding leaves of a weight,
+        squared, in the mean: the square is made here once more from what the walk sends back."""
+        real, sent = Walk.words, []
+
+        def words_(walk: Walk, tokens: torch.Tensor, back: torch.Tensor) -> torch.Tensor:
+            sent.append(real(walk, tokens, back).double().flatten(0, 1))
+            return sent[-1].float().reshape(*tokens.shape, -1)
+
+        with tempfile.TemporaryDirectory() as folder:
+            at = Path(folder)
+            model, texts = model_in(at, "qwen3"), texts_in(at / "fit.safetensors", words(6, 40, 3))
+            for most in (0.0, 1e-4):
+                sent.clear()
+                with mock.patch.object(Walk, "words", words_):
+                    self.assertEqual(tool("prices", "--model", model, "--texts", texts, "--out", at / f"at-{most}", "--most", most)[0], 0)
+                d, table = torch.cat(sent), Checkpoint(model).tensor("model.embed_tokens.weight").float()
+                left = float((table - searched(table, plain=True).dense()).square().mean())
+                size = d.square().sum(-1)
+                weight = 1 / (1 + size * left / (2 * most)) if most else torch.ones(len(d), dtype=torch.double)
+                self.assertTrue(float(weight.min()) < 0.5 or not most)
+                held = Squares.unpacked(load_file(at / f"at-{most}" / "outside.safetensors"), "table", "cpu")
+                np.testing.assert_allclose(held.into, d.T @ (d * weight[:, None]), rtol=1e-3, atol=1e-6 * float(size.sum()))
+                self.assertEqual((held.mass, held.reads, float(held.out.sum())), (6 * 40, 6 * 40, 6 * 40))
+                told = next(one for one in json.loads((at / f"at-{most}" / "prices.json").read_text())["matrices"] if one["matrix"] == "table")
+                self.assertAlmostEqual(told["loud"]["place"], float(size.max() / size.sum()), places=5)
+                self.assertAlmostEqual(told["loud"]["taken"], 1 - float((weight * size).sum() / size.sum()), places=5)
 
     def test_the_loudest_matrices_are_shown(self) -> None:
         """Twelve layers, layer n with n / 100 in a thousandth of its places: ten lines, 11 to 2; and of two experts the louder."""

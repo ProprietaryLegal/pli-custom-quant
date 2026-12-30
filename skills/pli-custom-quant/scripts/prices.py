@@ -9,21 +9,25 @@ With --most NATS a place counts at most for about what it can really cost. Plain
 the squares; it gets the weight 1 / (1 + c / NATS) in `in`, `out` and `mass`. A few places with a huge gradient, as before a norm of a tiny output, then do not rule a matrix.
 
 The squares go into a file a layer, one triangle of each in FP32: about 2 x (rows^2 + columns^2) bytes a matrix. prices.json holds the prices. With --device cuda:0,cuda:1 every
-card takes its share of the texts, and the squares are added up.
+card takes its share of the texts, and the squares are added up. So are those of more texts: with --onto they go into the files that lie there, each of which says whose texts it
+holds, and none goes in twice; `make --squares ONE TWO` adds up folders that lie side by side.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import reduce
 from pathlib import Path
 from statistics import median
 from typing import Any
 
 import torch
+from safetensors import safe_open
 from safetensors.torch import load_file, save_file
 from torch import Tensor
 
@@ -187,30 +191,55 @@ def load_texts(path: Path, first: int | None = None) -> tuple[Tensor, Tensor]:
     return held["tokens"].long()[:first], held["counted"].float()[:first]
 
 
+def both_told(one: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
+    """prices.json of squares that were added up, as if all their texts had been read at once: places and reads add up, nats are the mean of all places."""
+    of = lambda told: {(each["layer"], each["matrix"]): each for each in told["matrices"]}
+    mine, more, places = of(one), of(other), one["places"] + other["places"]
+    if mine.keys() != more.keys():
+        raise ValueError(f"the squares of {one['texts']} and of {other['texts']} are not those of the same matrices: only those of one model add up")
+    if twice := {*one.get("sets", [])} & {*other.get("sets", [])}:
+        raise ValueError(f"the squares of {', '.join(sorted(twice))} would go in twice")
+    mean = lambda key, form: (one["places"] * mine[key]["nats"][form] + other["places"] * more[key]["nats"][form]) / places
+    matrices = [each | {"reads": each["reads"] + more[key]["reads"], "nats": {form: mean(key, form) for form in each["nats"]}} for key, each in mine.items()]
+    names = {key: sorted({*one.get(key, []), *other.get(key, [])}) for key in ("sets", "collections")}
+    return other | names | {"texts": f"{one['texts']} {other['texts']}", "places": places, "matrices": matrices}
+
+
+def sets_in(file: Path) -> list[str]:
+    """Whose texts a file of squares holds; none are named in older ones."""
+    with safe_open(file, "pt") as held:
+        return sorted(json.loads((held.metadata() or {}).get("sets", "[]")))
+
+
 def told_by(folders: list[Path]) -> dict[str, Any]:
-    """What prices.json says. Squares of the same model from several sets of texts count as those of all these texts: places and reads add up, nats are the mean of all places."""
-    first, *more = (json.loads((folder / "prices.json").read_text()) for folder in folders)
-    of = lambda told: {(one["layer"], one["matrix"]): one for one in told["matrices"]}
-    sums = of(first)
-    for folder, told in zip(folders[1:], more):
-        others, before = of(told), first["places"]
-        if others.keys() != sums.keys():
-            raise ValueError(f"{folder} holds the squares of other matrices than {folders[0]}: only those of one model add up")
-        first["places"] += told["places"]
-        for key, one in sums.items():
-            one["reads"] += others[key]["reads"]
-            one["nats"] = {form: (before * nats + told["places"] * others[key]["nats"][form]) / first["places"] for form, nats in one["nats"].items()}
-    return dict(first)
+    """What prices.json says, of several folders together."""
+    told: list[dict[str, Any]] = [json.loads((folder / "prices.json").read_text()) for folder in folders]
+    for folder, one in zip(folders, told):
+        if odd := [file.name for file in sorted(folder.glob("*.safetensors")) if sets_in(file) != one.get("sets", [])]:
+            raise ValueError(f"{folder}: {', '.join(odd)} hold other texts than prices.json says; prices --onto was broken off there: run it again")
+    return reduce(both_told, told)
+
+
+def added(held: dict[str, Tensor], file: Path) -> dict[str, Tensor]:
+    more = load_file(file)
+    for key, value in held.items():
+        value += more.pop(key)
+    return held
 
 
 def held_by(folders: list[Path], name: str) -> dict[str, Tensor]:
     """One file of squares, summed over the folders: what all their texts together would have left."""
-    held = load_file(folders[0] / name)
-    for folder in folders[1:]:
-        more = load_file(folder / name)
-        for key, value in held.items():
-            value += more.pop(key)
-    return held
+    return reduce(added, (folder / name for folder in folders[1:]), load_file(folders[0] / name))
+
+
+def lay(held: dict[str, Tensor], file: Path, who: str, onto: bool) -> None:
+    """One file of squares, with the name of its texts at the head. `onto`: into the one that lies there, unless a run that was broken off has done it."""
+    names = sets_in(file) if onto else []
+    if who in names:
+        return
+    beside = file.with_suffix(".new")
+    save_file(added(held, file) if onto else held, beside, metadata={"sets": json.dumps([*names, who])})
+    beside.replace(file)
 
 
 def kind(name: str) -> str:
@@ -277,6 +306,10 @@ def run(o: argparse.Namespace) -> None:
     say = lambda *words: print(f"{time.time() - begin:6.0f} s", *words, flush=True) if first else None
     homes = sorted(collections(o.texts))
     tokens, counted = load_texts(o.texts, o.first)
+    who = f"{o.texts.stem} {hashlib.sha256(tokens.numpy().tobytes()).hexdigest()[:12]}"
+    before: dict[str, Any] = json.loads((o.out / "prices.json").read_text()) if o.onto else {}
+    if who in before.get("sets", []):
+        raise ValueError(f"{o.out} holds the squares of {who} already")
     if len(tokens) < share.of:
         raise ValueError(f"{len(tokens)} texts for {share.of} cards")
     places = int(counted.sum())
@@ -285,11 +318,13 @@ def run(o: argparse.Namespace) -> None:
     walk = Walk(o.model, Checkpoint(o.model), o.device, o.fast)
     say(f"layer by layer the scores are those of the whole model, within {walk.prove(tokens):.2g}; not read: {len(walk.unread)} weights")
     share.meet(walk.device)
-    if first:
+    if first and not o.onto:
         o.out.mkdir(parents=True, exist_ok=False)
     calls = walk.begin(tokens, o.rows)
     depth = len(walk.layers)
     priced = spread(depth) if o.few else range(depth)
+    if o.onto and {one["layer"] for one in before["matrices"]} != {None, *priced}:
+        raise ValueError(f"{o.out} does not hold the squares of just these layers")
     kept: dict[int, list[Tensor]] = {}
     for number in range(depth):
         if number % o.every == 0:
@@ -374,7 +409,7 @@ def run(o: argparse.Namespace) -> None:
                 if matrix in parts:
                     price(matrix, number, parts[matrix], weight if matrix.expert is None else weight[matrix.expert], squares, loud.get(matrix, {}))
             silent = [str(matrix) for matrix in parts if matrix not in tapes]
-        save_file(held, o.out / f"layer-{number:03}.safetensors")
+        lay(held, o.out / f"layer-{number:03}.safetensors", who, o.onto)
         unseen = f"; no product seen with {silent}" if silent else ""
         say(f"back {number}: {len(tapes)} matrices, {sum(one['nats'].get('nvfp4', 0) for one in matrices if one['layer'] == number):.2e} nats in NVFP4 with searched scales{unseen}")
 
@@ -389,21 +424,25 @@ def run(o: argparse.Namespace) -> None:
         for number in reversed(few):
             layer_back(number, inputs.pop(number))
 
-    # What comes back to the words themselves. A row of their table is read alone, as often as its word is said.
-    table = Squares(torch.zeros(walk.table.weight.shape[1], walk.table.weight.shape[1], device=walk.device), torch.bincount(tokens.flatten(), minlength=len(walk.table.weight)).float().to(walk.device))
+    # What comes back to the words themselves. A row of their table is read alone, as often as its word is said; a loud place would rule this square as it would any other.
+    heard = Squares.blank(1, walk.table.weight.shape[1], walk.device, limit_of(walk.table.weight, o.most))
     for call, d in zip(calls, back):
-        square(table.into, walk.words(call.tokens, d).float().flatten(0, 1), False)
-    table.mass, table.reads = float(tokens.numel()), tokens.numel()
-    table.summed(share)
+        sent = walk.words(call.tokens, d).float().flatten(0, 1)
+        heard.add(sent, torch.ones(len(sent), 1, device=walk.device))
+    heard.summed(share)
+    said = torch.bincount(tokens.flatten(), minlength=len(walk.table.weight)).float().to(walk.device)
+    share.add_up(said)
+    table = Squares(heard.into, said, float(heard.reads), heard.reads)
     share.part()
     if not first:
         return
     whole = lambda name, weight: [Part(name, 0, len(weight))]
-    price(TABLE, None, whole(table_name, walk.table.weight), walk.table.weight, table, {}, of_head if tied else None)
+    price(TABLE, None, whole(table_name, walk.table.weight), walk.table.weight, table, heard.loud(), of_head if tied else None)
     if not tied:
         price(HEAD, None, whole(head_name, walk.head.weight), walk.head.weight, head, head.loud())
-    save_file(outside | table.packed(str(TABLE)), o.out / "outside.safetensors")
-    told = {"places": places, "borrow": o.borrow, "most": o.most, "tied": tied, "texts": str(o.texts), "collections": homes, "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
+    lay(outside | table.packed(str(TABLE)), o.out / "outside.safetensors", who, o.onto)
+    told = {"places": places, "sets": [who], "borrow": o.borrow, "most": o.most, "tied": tied, "texts": str(o.texts), "collections": homes, "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
+    told = both_told(before, told) if o.onto else told
     (o.out / "prices.json").write_text(json.dumps(told, indent=0))
     show_loud(matrices, o.most)
     show(told)
@@ -422,6 +461,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
     p.add_argument("--most", type=float, default=0.0, help="nats that one place can cost at most, about; 0: no limit")
     p.add_argument("--first", type=int, help="only so many texts")
+    p.add_argument("--onto", action="store_true", help="--out holds the squares of other texts already: add these to them, file by file, in the room of one set")
     p.add_argument("--few", action="store_true", help="the squares of four layers only: all that gauge needs of its texts")
     p.add_argument("--seed", type=int, default=1229)
     p.set_defaults(run=run)
