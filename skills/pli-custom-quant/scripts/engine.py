@@ -8,7 +8,9 @@ server as NAME=http://HOST:PORT.
                  school sums with one right answer, every server the same ones, each word the likeliest; which were right here and wrong with the first named. A line each,
                  {"question", "answer"}, the number at its end: https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl (MIT)
     engine speed --texts test.safetensors theirs=http://localhost:8002 ours=http://localhost:8001
-                 the servers in turn, lap by lap, so that what others do on the card falls on all alike. The first named is the yardstick
+                 the servers in turn, lap by lap, so that what others do on the card falls on all alike. The first named is the yardstick.
+                 Two that do not fit on the card together: one after the other, theirs, ours, ours, theirs. Each start gets a file of its own, --out FILE, and the last
+                 command ends with --beside and the files of the others
 
 Servers side by side on one card: each gets the same room for its chats (vLLM: --kv-cache-memory-bytes, with a small --gpu-memory-utilization beside it) and no cache of
 prompts (--no-enable-prefix-caching).
@@ -27,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from http.client import HTTPResponse
 from pathlib import Path
-from statistics import median
+from statistics import fmean, median
 from typing import Any
 
 import numpy as np
@@ -148,13 +150,34 @@ class Work:
         return float(self.chats * (self.said - 1) / (last.max() - first.min()) if self.said > 1 else self.chats * self.given / (first.max() - asked.min()))
 
 
+Laps = dict[str, dict[str, list[float]]]  # of every work and server
+
+
+def over_starts(runs: list[Laps]) -> list[str]:
+    """Servers that ran one after the other: each start by its median, for two starts of the same one differ too. The first of the first run is the yardstick."""
+    out = []
+    for work in runs[0]:
+        starts: dict[str, list[float]] = {}
+        for run in runs:
+            for name, laps in run[work].items():
+                starts.setdefault(name, []).append(median(laps))
+        first = next(iter(starts))
+        out += [f"{work:26} {name:16} {', '.join(f'{one:.1f}' for one in some)} words a second" + (f"; against {first} {100 * (fmean(some) / fmean(starts[first]) - 1):+.1f} %" if name != first else "")
+                for name, some in starts.items()]
+    return out
+
+
 def speed(o: argparse.Namespace) -> None:
     from judge import Texts
 
     words = Texts(o.texts).tokens.flatten().tolist()
     servers = [Server.at(one) for one in o.servers]
-    told: dict[str, dict[str, list[float]]] = {}
-    for number, work in enumerate((Work(1, 128, 256), Work(16, 128, 128), Work(1, o.read, 1))):
+    works = (Work(1, 128, 256), Work(16, 128, 128), Work(1, o.read, 1))
+    before: list[Laps] = [json.loads(path.read_text()) for path in o.beside]
+    if any(list(run) != list(map(str, works)) for run in before):
+        raise ValueError("--beside: those servers read or wrote another number of words; the same --read for all")
+    told: Laps = {}
+    for number, work in enumerate(works):
         rows: dict[str, list[float]] = {server.name: [] for server in servers}
         for lap in range(-1, o.laps):  # the first only warms up
             for server in servers if lap % 2 else reversed(servers):
@@ -170,6 +193,8 @@ def speed(o: argparse.Namespace) -> None:
             print(f"{work!s:26} {server.name:16} {median(mine):8.1f} words a second ({min(mine):.1f} to {max(mine):.1f}){beside}", flush=True)
     if o.out:
         o.out.write_text(json.dumps(told, indent=1))
+    if before:
+        print("\nOver all starts, each by its median:", *over_starts([*before, told]), sep="\n")
 
 
 def add(sub: Any) -> None:
@@ -186,6 +211,7 @@ def add(sub: Any) -> None:
     b.add_argument("--laps", type=int, default=5)
     b.add_argument("--read", type=int, default=3000, help="words of the long text")
     b.add_argument("--out", type=Path, help="every lap, in a file")
+    b.add_argument("--beside", type=Path, nargs="+", default=[], help="such files of servers that ran before, alone")
     b.set_defaults(run=speed)
     c.add_argument("--questions", type=Path, required=True)
     c.add_argument("--first", type=int, help="only so many of them; 400 tell large differences alone")

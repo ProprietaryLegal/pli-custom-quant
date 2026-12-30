@@ -162,10 +162,10 @@ def in_turn(kinds: list[str], count: int) -> list[int]:
     return sorted(range(len(kinds)), key=lambda i: (kinds[:i].count(kinds[i]), i))[:count]
 
 
-def written(got: list[Row], split: str, out: Path) -> None:
+def written(got: list[Row], own: set[str], split: str, out: Path) -> None:
     counted = torch.tensor([places for _, _, places, _ in got], dtype=torch.uint8)
     save_file({"tokens": torch.tensor([words for _, words, _, _ in got], dtype=torch.int32), "counted": counted}, out)
-    out.with_suffix(".json").write_text(json.dumps({"split": split, "kinds": [kind for kind, *_ in got], "from": [where for *_, where in got]}, indent=0))
+    out.with_suffix(".json").write_text(json.dumps({"split": split, "own": sorted(own), "kinds": [kind for kind, *_ in got], "from": [where for *_, where in got]}, indent=0))
     print(f"{out}: {dict(Counter(kind for kind, *_ in got))} rows of {len(got[0][1])} words, {int(counted.sum())} places that count")
 
 
@@ -177,8 +177,11 @@ def rows(o: argparse.Namespace) -> None:
         words = tokenizer(one["text"][: 20 * o.length]).input_ids[: o.length]
         if len(words) == o.length:
             got.append((one["kind"], words, [1] * o.length, one["source"]))
-    if o.answers:
-        got += packed(o.answers, o.length)
+    said = list(packed(o.answers, o.length)) if o.answers else []
+    own = {kind for kind, *_ in said}
+    if both := own & {kind for kind, *_ in got}:
+        raise ValueError(f"{', '.join(sorted(both))}: both texts and the model's own answers; give the questions a kind of their own, for the judge tells the two apart")
+    got += said
     kinds = [kind for kind, *_ in got]
     if missing := {one["kind"] for one in wanted} - set(kinds):
         raise ValueError(f"no text of {o.length} words in {', '.join(sorted(missing))}")
@@ -187,9 +190,9 @@ def rows(o: argparse.Namespace) -> None:
     aside = set(in_turn(kinds, ASIDE)) if o.aside else set()
     if len(got) < 4 * len(aside):
         raise ValueError(f"{len(got)} texts are too few to keep {ASIDE} of them aside")
-    written([one for i, one in enumerate(got) if i not in aside], o.split, o.out)
+    written([one for i, one in enumerate(got) if i not in aside], own, o.split, o.out)
     if aside:
-        written([one for i, one in enumerate(got) if i in aside], f"{o.split}, aside", o.aside)
+        written([one for i, one in enumerate(got) if i in aside], own, f"{o.split}, aside", o.aside)
 
 
 def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
@@ -197,7 +200,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     what = p.add_subparsers(dest="what", required=True)
     f = what.add_parser("fetch", help="public texts and prompts")
     f.add_argument("--collections", type=Path, default=HERE)
-    f.add_argument("--each", type=int, default=32, help="texts from every collection; of the prompts to learn from three times as many, for the model's answers to be a quarter of all")
+    f.add_argument("--each", type=int, default=32, help="texts from every collection, and three times as many questions, for the model's answers to be a quarter of all. The smallest collection of the template holds 147")
     f.add_argument("--characters", type=int, default=8000, help="the shortest text that is taken")
     f.add_argument("--most", type=int, default=3000, help="records read of every collection")
     f.set_defaults(run=fetch)

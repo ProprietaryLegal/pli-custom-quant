@@ -37,7 +37,9 @@ class Texts:
         held = load_file(path)
         self.tokens: Tensor = held["tokens"].long()
         self.counted: NDArray[np.bool_] = held["counted"].bool().numpy()
-        self.kinds: list[str] = json.loads(path.with_suffix(".json").read_text())["kinds"]
+        told = json.loads(path.with_suffix(".json").read_text())
+        self.kinds: list[str] = told["kinds"]
+        self.own: set[str] = set(told.get("own", ["answers"]))  # the kinds that are the model's own answers; older sets do not name them: they have one, so called
         if not len(self.kinds) == len(self.tokens) == len(self.counted):
             raise ValueError(f"{path}: kinds and texts disagree")
 
@@ -121,9 +123,23 @@ def show(name: str, by_kind: dict[str, dict[str, Any]]) -> None:
               f"clear misses {100 * r['clear_miss']:.2f} %  loss {r['loss']:.4f} (original {r['loss_original']:.4f})  {r['texts']} texts")
 
 
+PUBLIC, OWN = "public text", "own answers"
+
+
+def parts(texts: Texts) -> tuple[list[str], list[str]]:
+    """The kinds of a set, and the two halves a claim rests on: all that others wrote, all the model's own answers. A kind that is alone in its half is not named twice."""
+    kinds = list(dict.fromkeys(texts.kinds))
+    halves = {PUBLIC: [kind for kind in kinds if kind not in texts.own], OWN: [kind for kind in kinds if kind in texts.own]}
+    return ([kind for half in halves.values() if len(half) > 1 for kind in half], list(halves)) if all(halves.values()) else (kinds, [])
+
+
+def rows_of(texts: Texts, kind: str) -> NDArray[np.bool_]:
+    return np.array([kind in (k, "all") or kind == PUBLIC and k not in texts.own or kind == OWN and k in texts.own for k in texts.kinds])
+
+
 def between(a: Got, b: Got, texts: Texts, kind: str, laps: int = 4000) -> tuple[float, float, float]:
     """The change of the mean KL from `a` to `b` as a share of `a`, with its borders."""
-    rows = np.array([kind in (k, "all") for k in texts.kinds])
+    rows = rows_of(texts, kind)
     x, y = ((one["kl"][rows] * texts.counted[rows]).sum(1) for one in (a, b))
     pick = np.random.default_rng(1).integers(0, len(x), (laps, len(x)))
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -146,13 +162,12 @@ def run(o: argparse.Namespace) -> None:
     texts = Texts(o.texts)
     folder = o.out / o.texts.stem
     folder.mkdir(parents=True, exist_ok=True)
-    kinds = [*dict.fromkeys(texts.kinds), "all"]
     load: Callable[[str], Got] = lambda name: dict(np.load(folder / f"{name}.npz"))
     if o.what == "compare":
         if not o.pair:
             raise ValueError("judge compare needs --pair with two names judged before")
         first, second = map(load, o.pair)
-        for kind in kinds:
+        for kind in (*(kind for part in parts(texts) for kind in part), "all"):
             share, low, high = between(first, second, texts, kind)
             print(f"{kind:12} KL of {o.pair[1]} against {o.pair[0]}: {100 * share:+.1f} % ({100 * low:+.1f} to {100 * high:+.1f}), {verdict(low, high)}")
         least, many = enough(low, high, len(texts.kinds))

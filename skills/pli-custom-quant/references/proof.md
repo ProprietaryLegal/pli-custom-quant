@@ -15,6 +15,8 @@ Read the book of `trials` in this order:
 
 **How many texts?** `judge compare` ends with what the set can tell: "These 121 texts tell two such quants apart from 2.4 % up." Take more texts only if the difference you care for is smaller.
 
+**Fresh texts for the last word?** The texts that chose the best of five flatter it by about one standard error, in our trials under 1 % (ESTIMATE). That matters where two quants are close, not for a lead of 40 %. For a close claim judge the winner once more on texts no trial has seen.
+
 ## The judge
 
 For a Transformers model `requant.py judge` runs the original and the quant layer by layer. `trials` calls it for every quant of a list; by hand:
@@ -50,6 +52,7 @@ $R engine speed --texts test.safetensors --out speed.json theirs=http://localhos
 - **On a card that others use** vLLM needs both limits: with the first alone it still asks for 90 % of the card. `loss` takes 1 to 2 GB beyond them. The first start compiles for a minute or two, and keeps that under the home folder unless `VLLM_CACHE_ROOT` names another place.
 - **`loss`: does the engine read what was judged?** The loss on the real next word at the judge's own places. MEASURED in three quants: within 0.001 of the judge's. More than that is another file, another form or a fault of the reader.
 - **`speed`: the servers in turn, lap by lap,** so that what others do on the card falls on all alike: one chat and sixteen, writing, then a long text read. Judge by the change lap by lap, not by two medians, and on a quiet card: a full one hid 7 % ([T39](trials.md)). A drafter is a test of its own: count its accepted words with each quant.
+- **Room for both servers?** A 0.6B model's takes 1.7 GB so started; `nvidia-smi --query-compute-apps=pid,used_memory --format=csv` tells. Two that do not fit together run one after the other, theirs, ours, ours, theirs: each with `engine speed ... --out FILE`, the last with `--beside` and the files of the others.
 
 ## Right answers
 

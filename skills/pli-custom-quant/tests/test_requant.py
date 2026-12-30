@@ -859,15 +859,15 @@ class Texts(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "splits"):
                 sets.documents(path, "fit", False)
 
-    def test_three_times_as_many_prompts_to_learn_from(self) -> None:
-        """Two texts of every public collection that the template names, and six prompts for the model to answer in what it learns from."""
+    def test_three_times_as_many_questions(self) -> None:
+        """Two texts of every public collection that the template names, and six questions for the model to answer in each split."""
         pool = [{"text": "x" * 9000, "content": "x" * 9000, "instruction": f"What is {i} and {i}, please?", "parent_id": None, "lang": "en"} for i in range(9)]
         asked = [one | {"text": one["instruction"]} for one in pool]
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "lines", side_effect=lambda urls, most: asked if "oasst" in urls[0] else pool), contextlib.redirect_stdout(io.StringIO()):
             tool("texts", "fetch", "--each", 2, "--out", Path(folder, "documents.jsonl"))
             got = [json.loads(line) for line in Path(folder, "documents.jsonl").read_text().splitlines()]
         count = lambda split, prompt: sum(one["split"] == split and one["prompt"] == prompt for one in got)
-        self.assertEqual([count(split, prompt) for split in ("fit", "test") for prompt in (False, True)], [6, 6, 6, 2])
+        self.assertEqual([count(split, prompt) for split in ("fit", "test") for prompt in (False, True)], [6, 6, 6, 6])
 
     def test_some_are_kept_aside(self) -> None:
         """Twelve texts of prose, then thirty of law: aside go the first four of each, the rest stays in order, none is lost or in both."""
@@ -931,6 +931,29 @@ class Texts(unittest.TestCase):
                 tool(*order, "--length", 4)
         server.shutdown()
         server.server_close()
+
+    def test_public_text_and_own_answers_are_told_apart(self) -> None:
+        """Two rows of prose, two of law, one of answers: the set names the last kind as the model's own. At every place theirs costs 1 and ours 0.5 in prose, 0.7 in law, 0.1 in the
+        answers: 40 % less on public text, 90 % on own answers, 1 - 2.5 / 5 over all. A kind that is alone in its half has no line of its own."""
+        with tempfile.TemporaryDirectory() as folder:
+            at = Path(folder)
+            asked = [{"split": "test", "kind": kind, "source": f"{kind}#{i}", "text": "word " * 9} for kind in ("prose", "law") for i in range(2)]
+            (at / "documents.jsonl").write_text("".join(json.dumps(one) + "\n" for one in asked))
+            (at / "said.jsonl").write_text(json.dumps({"kind": "talk", "words": list(range(8)), "given": 1}) + "\n")
+            rows = ("texts", "rows", "--model", at, "--documents", at / "documents.jsonl", "--split", "test", "--length", 8, "--out", at / "test.safetensors", "--answers", at / "said.jsonl")
+            with mock.patch.object(sets, "tokenizer_of", return_value=lambda text: mock.Mock(input_ids=[ord(letter) for letter in text])):
+                tool(*rows)
+                (at / "wrong.jsonl").write_text((at / "said.jsonl").read_text().replace("talk", "law"))
+                with self.assertRaisesRegex(ValueError, "law: both"):
+                    tool(*rows[:-1], at / "wrong.jsonl")
+            (at / "judge" / "test").mkdir(parents=True)
+            for name, costs in (("theirs", [1] * 5), ("ours", [0.5, 0.5, 0.7, 0.7, 0.1])):
+                np.savez(at / "judge" / "test" / f"{name}.npz", kl=np.repeat(np.array(costs)[:, None], 8, 1))
+            said = tool("judge", "compare", "--texts", at / "test.safetensors", "--out", at / "judge", "--pair", "theirs", "ours")[1]
+            shares = {line[:12].strip(): float(line.split(": ")[1].split()[0]) for line in said.splitlines()[:-1]}
+            counts = 8 + 8, 8 + 8, 7  # the last word of a conversation foretells nothing
+            whole = 100 * (sum(count * cost for count, cost in zip(counts, (0.5, 0.7, 0.1))) / sum(counts) - 1)
+            self.assertEqual(shares, {"prose": -50.0, "law": -30.0, "public text": -40.0, "own answers": -90.0, "all": round(whole, 1)})
 
     def test_only_what_the_model_says_counts(self) -> None:
         """Three words are given and three said: the places before the fourth, fifth and sixth word count. The last word of a conversation foretells nothing."""
@@ -999,6 +1022,15 @@ class Engine(InAFolder):
         laps = json.loads((self.at / "laps.json").read_text())
         self.assertEqual(list(laps), ["1 chat, 256 words each", "16 chats, 128 words each", "200 words read"])
         self.assertAlmostEqual(laps["1 chat, 256 words each"]["fast"][0] / laps["1 chat, 256 words each"]["slow"][0], 2, delta=0.5)
+        # One after the other: what the file of the first says stands beside the second.
+        self.do("engine", "speed", "--texts", test, "--laps", 1, "--read", 200, "--out", self.at / "first.json", slow)
+        said = self.do("engine", "speed", "--texts", test, "--laps", 1, "--read", 200, fast, "--beside", self.at / "first.json")
+        self.assertAlmostEqual(float(said.split("Over all starts")[1].split("against slow ")[1].split()[0]), 100, delta=50)
+        with self.assertRaisesRegex(ValueError, "same --read"):
+            tool("engine", "speed", "--texts", test, "--read", 100, fast, "--beside", self.at / "first.json")
+        # Theirs, ours, ours, theirs: medians 11 and 9, 22 and 20, so 21 for 10.
+        runs = [{"writing": {name: laps}} for name, laps in (("theirs", [10, 12, 11]), ("ours", [22, 20, 24]), ("ours", [20, 20, 20]), ("theirs", [9, 9, 9]))]
+        self.assertEqual([" ".join(line.split()) for line in engine.over_starts(runs)], ["writing theirs 11.0, 9.0 words a second", "writing ours 22.0, 20.0 words a second; against theirs +110.0 %"])
         # Twenty sums, 0 + 1 to 19,000 + 1. The fast one fails at every tenth, the slow one at every second: eight that only one can, which a coin parts so 2 times in 256.
         (self.at / "sums.jsonl").write_text("".join(json.dumps({"question": f"{i if i < 19 else 19001} and 1?", "answer": f"Add 1.\n#### {i + 1 if i < 19 else '19,002'}"}) + "\n" for i in range(20)))
         said = self.do("engine", "sums", "--questions", self.at / "sums.jsonl", fast, slow).splitlines()

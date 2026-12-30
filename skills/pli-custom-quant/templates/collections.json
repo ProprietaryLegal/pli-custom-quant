@@ -18,6 +18,6 @@
            "https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/c/data.json",
            "https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/go/data.json",
            "https://huggingface.co/datasets/bigcode/the-stack-smol-xs/resolve/1e3dd39b39787bddb20d7008e4d71c330d99f55b/data/rust/data.json"]},
-  {"split": "test", "kind": "answers", "source": "OpenAssistant/oasst2", "licence": "Apache-2.0", "field": "text", "prompt": true, "where": {"parent_id": null, "lang": "en"},
+  {"split": "test", "kind": "answers", "source": "OpenAssistant/oasst2", "licence": "Apache-2.0", "field": "text", "prompt": true, "times": 3, "where": {"parent_id": null, "lang": "en"},
    "url": "https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/179dd21fc55192153d94adb0e0ce8f69e222bf75/2023-11-05_oasst2_ready.messages.jsonl.gz"}
 ]

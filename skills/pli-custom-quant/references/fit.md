@@ -2,7 +2,7 @@
 
 ## Texts for requant.py
 
-`texts fetch` brings public texts of prose, law and code, 32 of each for each split, and questions for the model to answer, from sources whose licence allows it. [The commands](prices.md#the-commands) make of them:
+`texts fetch` brings public texts of prose, law and code, 32 of each for each split, and 96 questions for the model to answer, from sources whose licence allows it. An answer ends after 512 words at most (`answers --length`); they fill the rows of a set one after another. [The commands](prices.md#the-commands) make of them:
 
 | Set | From | What for |
 |---|---|---|
@@ -11,8 +11,8 @@
 | `test` | other sources, other prompts | the judge |
 
 - **About 110 texts of 1,024 words are enough** for `fit` and for `test` alike ([F8](findings.md#findings)). More is worth it only if it is more like the work.
-- **A quarter of the places in the model's own words,** counted only where it speaks: so `fetch` brings three times as many questions as texts of a kind. From a tenth to three tenths its own answers came 11 % closer, code went 5 % farther, all together level (T41). Four times the public text alone made its own answers 6 % worse (T24).
-- **For work of one kind** write `documents.jsonl` yourself, a line a text: `{"split", "kind", "source", "text"}`, and `"prompt": true` for a question to the model. One source, one split.
+- **A quarter of the places in the model's own words,** in both sets, counted only where it speaks: so `fetch` brings three times as many questions as texts of a kind. With three tenths in `fit` for a tenth its own answers came 11 % closer, code went 5 % farther, all together level (T41). Four times the public text alone made its own answers 6 % worse (T24).
+- **For work of one kind** write `documents.jsonl` yourself, a line a text: `{"split", "kind", "source", "text"}`, and `"prompt": true` for a question to the model, with a kind of its own. One source, one split.
 - **A model too large for one card** answers from the server that runs it: `texts answers --server`.
 
 What follows is for traces of a running system: routing, experts, packs of `quant.py`.

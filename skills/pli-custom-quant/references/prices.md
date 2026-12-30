@@ -11,7 +11,9 @@ set -e
 HF_HUB_DISABLE_XET=1 hf download ORG/MODEL --local-dir $MODEL                 # to the machine's own disk, in the background; look after a minute whether it grows
 nvcc -O3 -std=c++17 --shared -Xcompiler -fPIC -arch=all-major scripts/rounding.cu -o rounding.so     # once: rounding on a card many times faster
 
-R="python3 scripts/requant.py"; M="--model $MODEL --device cuda:0 --fast"     # a processor: leave out the last two
+R="python3 scripts/requant.py"
+$R untie --model $MODEL --out untied; MODEL=untied                            # only if config.json says "tie_word_embeddings": true (see The head)
+M="--model $MODEL --device cuda:0 --fast"                                     # a processor: leave out the last two. A card others use: --memory 5 (GiB), in the list as well
 $R texts fetch --out documents.jsonl                                          # or write your own, a line a text
 for s in fit test; do $R texts answers $M --rows 8 --documents documents.jsonl --split $s --out answers-$s.jsonl; done
 T="texts rows --model $MODEL --documents documents.jsonl"
@@ -76,7 +78,7 @@ Know its limits:
 
 `make --forms nvfp4,int8 --budget +3%`, or a number of bytes, gives each lot of matrices one form, or keeps it, so that all weights fit and the nats are fewest. Matrices that engines join (queries, keys and values; gate and up) are one lot with one matrix scale. For several cards or time limits put the prices into [allocate.py](fit.md#choose-together).
 
-**How far?** On Qwen3-0.6B 3, 6 and 10 % more bytes took 24, 36 and 53 % off the KL ([T42](trials.md)): each step paid. Try them one after another, and stop where the engine is no longer faster than the best other, where the memory ends, or where the form that was ordered would no longer be the larger part.
+**How far?** On Qwen3-0.6B 3, 6 and 10 % more bytes took 24, 36 and 53 % off the KL ([T42](trials.md)): each step paid. Try them one after another, and stop where the engine is no longer faster than the best other, where the memory ends, or where the form that was ordered would hold less than half of the layers' weights.
 
 ## The head
 

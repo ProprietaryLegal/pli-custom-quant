@@ -40,7 +40,7 @@ from typing import IO, Any
 
 import numpy as np
 
-from judge import Texts, between, enough, verdict
+from judge import Texts, between, enough, parts, verdict
 from several import tied
 
 KINDS = ("prices", "make", "judge")
@@ -407,7 +407,9 @@ def line_of(quant: Quant, plan: Plan, place: Place, desk: Desk, texts: Texts) ->
         word = verdict(least, most)
         change = f"{share:+.1f} % ({least:+.1f} to {most:+.1f}), " + (f"no difference seen from {quant.against}" if word == "INCONCLUSIVE" else f"{word} than {quant.against}")
         tells = f" These {len(texts.kinds)} texts would show a difference from {enough(least, most, len(texts.kinds))[0]:.1f} % up." if word == "INCONCLUSIVE" else ""
-        kinds = ", ".join(f"{kind} {100 * between(theirs, ours, texts, kind)[0]:+.1f} %" for kind in dict.fromkeys(texts.kinds))
+        single, halves = parts(texts)
+        kinds = ", ".join([f"{kind} {100 * between(theirs, ours, texts, kind)[0]:+.1f} %" for kind in single] +
+                          ["{} {:+.1f} % ({:+.1f} to {:+.1f})".format(kind, *(100 * x for x in between(theirs, ours, texts, kind))) for kind in halves])
         if held:
             word = "as expected" if held["low"] <= share <= held["high"] else "CLOSER than expected" if share < held["low"] else "FARTHER than expected"
             beside = f"- **{quant.name}**, expected before the run: {held['low']:+g} to {held['high']:+g} %{' for ' + held['why'] if held['why'] else ''}. Came out {share:+.1f} %: {word}. By kind: {kinds}.{tells}"

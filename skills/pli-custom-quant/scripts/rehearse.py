@@ -81,7 +81,7 @@ def few_texts(path: Path, count: int, out: Path) -> int:
     kinds = about["kinds"]
     turn = in_turn(kinds, count)
     save_file({key: value[turn].contiguous() for key, value in held.items()}, out)
-    out.with_suffix(".json").write_text(json.dumps({"kinds": [kinds[i] for i in turn]}))
+    out.with_suffix(".json").write_text(json.dumps(about | {"kinds": [kinds[i] for i in turn], "from": []}))
     return len(turn)
 
 
