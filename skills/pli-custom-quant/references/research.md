@@ -83,7 +83,7 @@ Houji Wen and eight others, *No Expert Left Behind: Calibrating MoE Quantization
 
 ## NVFP4 itself
 - Vage Egiazarian and ten others, *Bridging the Gap Between Promise and Performance for Microscaling FP4 Quantization*, 2025, [arXiv 2509.23202v3](https://arxiv.org/abs/2509.23202v3). Weights only, Llama-3.1-8B-Instruct, share of the original's score: plain 98.0 %, GPTQ on plain scales 98.0, turned by a Hadamard matrix 96.8. **Do not rotate.** In KL we do see GPTQ's gain (T10). MXFP4 lost more there (95.6 %) and here (T26).
-- Sergii Kozyrev and Davyd Maiboroda, *Why Gated DeltaNet Survives 4-Bit Quantization*, 2026, [arXiv 2609.04098v1](https://arxiv.org/abs/2609.04098v1). Every linear layer of Qwen3.8-27B in NVFP4, recurrent ones and activations too: 0.5 points lost over five tests. Matrices that an engine joins need one common scale. **In:** `make.py` gives them one. Recurrent layers are not tried here.
+- Sergii Kozyrev and Davyd Maiboroda, *Why Gated DeltaNet Survives 4-Bit Quantization*, 2026, [arXiv 2609.04098v1](https://arxiv.org/abs/2609.04098v1). Every linear layer of Qwen3.8-27B in NVFP4, recurrent ones and activations too: 0.5 points lost over five tests. Matrices that an engine joins need one common scale. **In:** `make.py` gives them one. **Here:** in Qwen4-35B-A3B the projections of attention and recurrent layers in NVFP4 cost more KL than all its experts (T43).
 
 ## Drafters
 We have no trial of our own.

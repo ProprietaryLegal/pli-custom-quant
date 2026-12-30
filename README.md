@@ -8,7 +8,7 @@ Give your agent a model and a machine. You get a smaller model that fits, made f
 - **Good at this work:** what every matrix costs you in quality on your own texts, so that the dear ones keep their bits.
 - **From one list:** name the quants you want and what you expect of each. The first layers go through every step in minutes, and tell what fails and how long the rest takes. Then all are made, judged and compared, on one machine or several, and the book is written for you.
 
-It works on any causal Transformers model, mixtures of experts included, one layer in memory at a time. On Qwen3-0.6B its NVFP4 loses **62 % less** than the usual rounding, in the same bytes and the same published form, and 41 % less than the best other we found:
+It works on causal Transformers models, mixtures of experts included, one layer in memory at a time, and [says at once](skills/pli-custom-quant/references/prices.md#time-and-room) when it cannot. On Qwen3-0.6B its NVFP4 loses **62 % less** than the usual rounding, in the same bytes and the same published form, and 41 % less than the best other we found:
 
 | Rounding, all in NVFP4 | Distance from the original (KL) | Same first word |
 |---|---|---|
@@ -19,7 +19,7 @@ It works on any causal Transformers model, mixtures of experts included, one lay
 | The same, head and dearest matrices in INT8 | 0.047 | 90.7 % |
 | [The best other](https://huggingface.co/Xylolabs/Qwen3-0.6B-NVFP4), December 2026 | 0.102 | 86.5 % |
 
-MEASURED 2026-12-29 on one RTX 3090, one run each, 121 public texts. [Borders, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
+MEASURED 2026-12-29 on one RTX 3090, one run each, 121 texts, 25 of them the model's own answers. [Borders, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
 
 On a model of 30B the same way came **17 % closer than the maker's own retrained quant**, and 23 % on the model's own answers ([T32](skills/pli-custom-quant/references/trials.md)). With the head and the dearest matrices in INT8 the small one came 70 % closer than the best other and wrote 7 % faster in vLLM, from a larger file, 0.80 GB for 0.56 ([T42](skills/pli-custom-quant/references/trials.md)).
 
