@@ -11,6 +11,7 @@
 | `test` | other sources, other prompts | the judge |
 
 - **About 110 texts of 1,024 words are enough** for `fit` and for `test` alike, up to matrices 3,000 wide. To learn from, wider ones want 35 places for each column of the widest: at 30B, 20,000 wide, 340 texts of 2,048 words ([F8](findings.md#findings), ESTIMATE). Beyond that more is worth it only if it is more like the work.
+- **Would more text help?** Judge plain and your quant once on the texts they learnt from: `judge original`, then `judge quant --name NAME --quant FOLDER`, both with `--texts fit.safetensors`. What yours leaves of plain's KL on new texts, over what it leaves there: 1.5 is harmless, from 2 up gather more text before you change the rule ([T50](trials.md)).
 - **A quarter of the places in the model's own words,** in both sets, counted only where it speaks: so `fetch` brings three times as many questions as texts of a kind. Raised from a tenth to three tenths of `fit`, they brought its own answers 11 % closer and code 5 % farther, all together level (T41). Four times the public text alone made its own answers 6 % worse (T24).
 - **For work of one kind** write `documents.jsonl` yourself, a line a text: `{"split", "kind", "source", "text"}`, and `"prompt": true` for a question to the model, with a kind of its own. One source, one split.
 - **A model too large for one card** answers from the server that runs it: `texts answers --server`.

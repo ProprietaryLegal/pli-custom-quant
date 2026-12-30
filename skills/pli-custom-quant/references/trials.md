@@ -14,6 +14,19 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T50. How much does a quant know by heart?
+- **Expected:** on A both sides leave 0.25 to 0.30 of plain's KL on the texts they learnt from, 0.38 on new ones. Less by heart than at 30B, which was judged first: it had seen 12 places for each column of its widest matrix, A 37.
+- **Found,** KL against plain on A, against the maker's quant on C (48 of the texts it learnt from, 79,298 places). By heart: what is left on new texts over what is left on those learnt from.
+
+| | Texts learnt from | New texts | By heart |
+|---|---|---|---|
+| A, scales searched | −41 % | −41 % | 1.0 |
+| A, one side | −71 % | −57 % | 1.5 |
+| A, both sides | −75 % | −62 % | 1.5 |
+| C, both sides, against the maker's | −71 % (−73 to −68) | −17 % (−19 to −15) | 2.8 |
+
+- **So:** passing errors on learns its texts by heart, a search does not. At 1.5 nearly four times the text gave 4 % (T24); at 2.8 more than twice the text, with a limit, gave 12 % (T32). From 2 up take more text before you try a cleverer rule. Two models: a hint.
+
 ## T49. How many rows may be rounded at once?
 - **Expected:** beside a 64th of a matrix's rows, the rule of `make`, one row at a time takes 1 to 2 % off the foretold cost, twice as many rows add 1.6 % and four times as many 7 % (an earlier run on six of Qwen4's experts, made-up squares). In KL one row at a time does not show. A, both sides, every fourth layer (T46), RTX 3090.
 - **Found:**

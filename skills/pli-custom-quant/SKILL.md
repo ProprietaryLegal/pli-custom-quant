@@ -53,6 +53,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | Scale | Searched by what the column reads | [H-Scale](references/research.md#scales-by-what-the-column-reads-h-scale), T10, T11 |
 | Rounding | Errors passed on | [GPTQ](references/research.md#errors-passed-on-gptq), T10, T23 |
 | One side or both | Both, rows damped by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T32 |
+| How much text | 35 places for each column of the widest matrix, a quarter of them the model's own words. More, if the quant is over [twice as close](references/fit.md#texts-for-requantpy) on what it learnt from as on new texts | T24, T31, T32, T41, T50 |
 | Norms | Left alone; tuned after both sides they gave 0.6 % | [Norm Tweaking](references/research.md#norms), T44 |
 | Rare experts | Borrow from a layer that is well known | [FEED](references/research.md#rare-experts-feed) goes another way, T22 |
 | Drafter | Trained on the original, tested on the quant | [Speculators](references/research.md#drafters), no trial of ours |
