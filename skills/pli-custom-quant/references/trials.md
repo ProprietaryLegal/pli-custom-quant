@@ -15,7 +15,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
 ## T45. What do school sums tell?
-- **Expected:** not written. All 1,319 questions of GSM8K's test through vLLM 0.21, RTX 3090, thinking off, each word the likeliest, 16 at a time, 2 to 3 minutes a server. The question was put in two wordings that differ by five words; in the second each server answered twice.
+- **Expected:** not written. All 1,319 questions of GSM8K's test through vLLM 0.21, RTX 3090, thinking off, each word the likeliest, 2 to 3 minutes a server. The question was put in two wordings that differ by one word and a full stop, in the first to 32 chats at a time, in the second to 16 and to each server twice.
 - **Found,** right answers:
 
 | | KL | First wording | Second |
@@ -26,7 +26,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | T38's best other | 0.102 | 629 | 663, 656 |
 
 - The +10 % quant beats the best other in both wordings (by chance 5 times in 1,000, and 2 in 100). The +3 % one does not, at half the KL. The original is ahead of all.
-- The same server gave up to 11 more or fewer the second time: chats that run together are added up in another order. Five other words in the question gave 30.
+- The same server gave up to 11 more or fewer the second time: chats that run together are added up in another order. The other wording gave the best other 30 more. A second +10 % quant, from another draw of the texts, got 691 beside its 664.
 - **So:** sums show what a quant costs, and tell two quants apart only when one is three times closer. Ask all 1,319, and both servers in the same words. KL ranks, sums are for the reader.
 
 ## T44. Do tuned norms help a model rounded by both sides?
@@ -65,6 +65,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | +10 % | 0.802 | 0.491 | 0.0291, −53 % | +7.1 % (7.0 to 7.2) |
 
 - In school sums only the last step showed (T45).
+- Made again by another agent from another draw of the texts, +10 % came to 0.0362 where the best other has 0.1198, 70 % closer, and wrote 7.6 % faster in one chat, 5.4 to 5.6 % in sixteen.
 - On A 3 % more in INT8 took 21 % off (20 to 22), as FP8 took 23 % (T36).
 - **So:** each step paid, and none showed in the speed of this small model on an RTX 3090. Where every byte is read for every word it will: go on as long as the engine is no slower than the best other.
 

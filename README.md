@@ -21,6 +21,8 @@ It works on any causal Transformers model, mixtures of experts included, one lay
 
 MEASURED 2026-12-29 on one RTX 3090, one run each, 121 public texts. [Borders, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
 
+On a model of 30B the same way came **17 % closer than the maker's own retrained quant**, and 23 % on the model's own answers ([T32](skills/pli-custom-quant/references/trials.md)). With the head and the dearest matrices in INT8 the small one came 70 % closer than the best other and wrote 7 % faster in vLLM, from a larger file, 0.80 GB for 0.56 ([T42](skills/pli-custom-quant/references/trials.md)).
+
 ## Install
 
 Bash and Python 3.10 or later. The skill serves **Claude Code and Codex**.

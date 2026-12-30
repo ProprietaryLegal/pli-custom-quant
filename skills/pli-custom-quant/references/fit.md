@@ -11,7 +11,7 @@
 | `test` | other sources, other prompts | the judge |
 
 - **About 110 texts of 1,024 words are enough** for `fit` and for `test` alike ([F8](findings.md#findings)). More is worth it only if it is more like the work.
-- **A quarter of the places in the model's own words,** in both sets, counted only where it speaks: so `fetch` brings three times as many questions as texts of a kind. With three tenths in `fit` for a tenth its own answers came 11 % closer, code went 5 % farther, all together level (T41). Four times the public text alone made its own answers 6 % worse (T24).
+- **A quarter of the places in the model's own words,** in both sets, counted only where it speaks: so `fetch` brings three times as many questions as texts of a kind. Raised from a tenth to three tenths of `fit`, they brought its own answers 11 % closer and code 5 % farther, all together level (T41). Four times the public text alone made its own answers 6 % worse (T24).
 - **For work of one kind** write `documents.jsonl` yourself, a line a text: `{"split", "kind", "source", "text"}`, and `"prompt": true` for a question to the model, with a kind of its own. One source, one split.
 - **A model too large for one card** answers from the server that runs it: `texts answers --server`.
 
