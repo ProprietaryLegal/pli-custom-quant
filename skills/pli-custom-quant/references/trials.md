@@ -14,6 +14,11 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T47. What do scales that the codes tell cost in KL?
+- **Expected:** −2 to +5 % against free scales. The squares foretold −2 %; by T18 the form makes 7 to 12 % more error, and three more passes took 5 to 9 % off the foretold cost. C full, every fourth layer rounded (T46), the same squares, RTX 3090.
+- **Found:** **+7.9 %** (5.7 to 10.2), public text +9.7 %, own answers +4.4 % (1.4 to 7.6). Loss level.
+- **So:** a V100 reads such matrices 11 to 13 % faster (T19), and the quant is 8 % farther. Take it where speed was ordered, and say what it cost. The squares flatter this too (F4).
+
 ## T46. Do two rules keep their distance when only every fourth layer is rounded?
 - **Expected:** yes, both sides about 11 % closer than one, as on the whole model. A, one side beside both, the other 21 layers exact.
 - **Found:** −11.7 % (−14.1 to −9.3), on the whole model −10.9 % (−12.2 to −9.4). KL 0.0208 and 0.0183, near a third of the whole. Two minutes.
@@ -230,7 +235,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 ## T18. What does a promise about the scales cost?
 - **Expected:** little. Muse's original weights, up to 41 matrices, plain squared error beside free scales. Seconds on an RTX 3090.
 - **Found:** four even sums of codes that hide the scale: +24 % with one base a row, +18 % with one for eight groups. A base plus four bits worked out from the codes: +12 to 15 %, K and V of the last layer 19 and 31; with a base for eight groups +7 to 10 %. Each bit stored after all takes some off: +7.5, +3.9, +1.5 % and, with all four stored behind one base a row, +0.3 % (middle of 19 matrices); there K and V of the last layer lose up to 37 %.
-- **So:** the first form had a finished reader before this was asked. It was dropped. Ask it first. What the rest costs in KL is not known.
+- **So:** the first form had a finished reader before this was asked. It was dropped. Ask it first. What the best of the rest costs in KL: T47.
 
 ## T17. Do tuned norms help after rounding?
 - **Expected:** a few percent. UPSTREAM (GPTQModel, pull request 3255): perplexity on C4 7.6 % lower on Qwen3-0.6B, 0.7 % on TinyLlama. Here a small random model, so only a test of the program.

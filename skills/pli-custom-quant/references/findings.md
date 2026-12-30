@@ -1,6 +1,6 @@
 # What the trials say
 
-[The record](trials.md), T1 to T46, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
+[The record](trials.md), T1 to T47, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
 
 ## The answer
 
@@ -59,7 +59,7 @@ On the 30B model's own answers both sides took 60 % off, the maker's retraining 
 
 **F9. A rare expert borrows from a layer that is well known:** 11 to 39 % less KL. From an unknown one it loses 11 % (T22). Likely, one small model.
 
-**F10. Price a form before anyone writes its reader, and count its bytes.** The price takes seconds, a reader most of an hour. On a V100 time follows bytes alone; in a 0.6B model on an RTX 3090 a tenth more bytes did not show (T42). Four-bit scales behind one base a row: 3 to 5 % faster for 0.3 % more error. Scales told by the codes: 11 to 13 % faster for 12 % (T18, T19). Likely. What these errors mean in KL nobody has judged.
+**F10. Price a form before anyone writes its reader, and count its bytes.** The price takes seconds, a reader most of an hour. On a V100 time follows bytes alone; in a 0.6B model on an RTX 3090 a tenth more bytes did not show (T42). Four-bit scales behind one base a row: 3 to 5 % faster for 0.3 % more error. Scales told by the codes: 11 to 13 % faster for 12 % (T18, T19). Likely. In KL the last costs 8 % at 30B, three more passes included (T47).
 
 **F11. Weight error may compare scales, never tables of values** (T10). Likely.
 
