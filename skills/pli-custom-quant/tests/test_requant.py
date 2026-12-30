@@ -457,6 +457,8 @@ class Whole(InAFolder):
         shapes = {name: Checkpoint(model).form(name)[1] for name in forms}
         by_hand = 5 * 64 * 4 + sum(NVFP4.size(*shape) if forms[name] == "nvfp4" else shape[0] * shape[1] + 2 * shape[0] for name, shape in shapes.items())
         self.assertEqual(made["read"], by_hand)
+        of_layers = {form: sum(rows * columns for name, (rows, columns) in shapes.items() if name != "lm_head.weight" and forms[name] == form) for form in ("nvfp4", "int8")}
+        self.assertEqual((made["shares"], kept["shares"]), ({form: count / sum(of_layers.values()) for form, count in of_layers.items()}, {"nvfp4": 1.0}))  # the head is no part of them
         self.assertEqual(kept["read"], 5 * 64 * 4 + 96 * 64 * 4 + sum(NVFP4.size(*shape) for name, shape in shapes.items() if name != "lm_head.weight"))
         with self.assertRaisesRegex(ValueError, "form of modelopt"):
             tool("checkpoint", "--model", model, "--made", self.at / "made", "--out", self.at / "none")

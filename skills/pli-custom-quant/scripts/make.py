@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import time
 from collections import Counter
@@ -199,9 +200,13 @@ def run(o: argparse.Namespace) -> None:
     size = with_scales + sum(plain.values())
     read = reads_of(told)  # norms are read as well; what else is not in the prices, such as eyes, is not
     a_word = sum(read.get(name, float(len(source.form(name)[1]) == 1)) * (size_of(every[name]["form"], *source.form(name)[1]) if name in every else plain[name]) for name in source.names)
-    (o.out / "made.json").write_text(json.dumps({"options": options, "foretold": total, "bytes": size, "read": a_word, "matrices": every}, indent=0))
-    print(f"DONE {o.rule}: {dict(Counter(c['form'] for c in every.values()))} rounded, {len(plain)} weights kept; {size / 1e9:.3f} GB with them, {a_word / 1e9:.3f} read for each word; "
-          f"foretold KL {total:.4f}; {time.time() - begin:.0f} s")
+    held_in: Counter[str] = Counter()  # how many weights of the layers have which form
+    for name in {name for one in told["matrices"] if one["layer"] is not None for name, _, _ in one["parts"]}:
+        held_in[every[name]["form"] if name in every else "kept"] += math.prod(source.form(name)[1])
+    shares = {form: count / held_in.total() for form, count in held_in.most_common()}
+    (o.out / "made.json").write_text(json.dumps({"options": options, "foretold": total, "bytes": size, "read": a_word, "shares": shares, "matrices": every}, indent=0))
+    print(f"DONE {o.rule}: {dict(Counter(c['form'] for c in every.values()))} rounded, {len(plain)} weights kept; of the layers' weights {', '.join(f'{form} {part:.0%}' for form, part in shares.items())}; "
+          f"{size / 1e9:.3f} GB with them, {a_word / 1e9:.3f} read for each word; foretold KL {total:.4f}; {time.time() - begin:.0f} s")
 
 
 def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:

@@ -14,7 +14,7 @@ It is short. Settle the rest yourself, write it into [the plan](templates/plan.m
 | Said | Means |
 |---|---|
 | "our own", "better" | Closer to the original than the best quant there is, the maker's included: by one judge, on public texts **and** on the model's own answers, borders clear of zero. In no more bytes, or say how many more and what they buy. |
-| "NVFP4" | The form most weights have. The head and the dearest matrices may stand in 8 bits; the name and the card say so. |
+| "NVFP4" | The form of more than half of the layers' weights; `make` prints the share. Head and dearest matrices may stand in 8 bits; the name and the card say so. |
 | "faster" | Fewer bytes read for each word: [the head first](references/prices.md#the-head), and in a model of experts all that is not an expert. Or a form the kernels read faster. Timed on the engine beside the best other. How well the values are rounded changes no speed. |
 | "for our engine" | [A form its loader reads](references/prices.md#publish) on that very card, today. Any other is [priced](references/formats.md) before someone writes a reader. |
 | "make it fit" | [Budget](references/machine.md) first, the longest chats and the drafter reserved. |
