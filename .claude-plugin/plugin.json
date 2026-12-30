@@ -1,7 +1,7 @@
 {
   "name": "pli-custom-quant",
-  "version": "1.0.0",
-  "description": "Fit a mixed-precision model to a machine and measure it against its reference.",
+  "version": "2.0.0",
+  "description": "Make your own quant of a model from its original weights, closer to the original and faster than what exists, or small enough for your machine, and prove it.",
   "author": {"name": "PLI Labs", "url": "https://github.com/ProprietaryLegal"},
   "repository": "https://github.com/ProprietaryLegal/pli-custom-quant",
   "license": "Apache-2.0"
