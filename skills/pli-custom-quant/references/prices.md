@@ -17,8 +17,9 @@ M="--model $MODEL --device cuda:0 --fast"                                     # 
 $R texts fetch --out documents.jsonl                                          # or write your own, a line a text
 for s in fit test; do $R texts answers $M --rows 8 --documents documents.jsonl --split $s --out answers-$s.jsonl; done
 T="texts rows --model $MODEL --documents documents.jsonl"
-$R $T --split fit  --answers answers-fit.jsonl  --out fit.safetensors --aside aside.safetensors
-$R $T --split test --answers answers-test.jsonl --out test.safetensors
+$R $T --split fit   --answers answers-fit.jsonl  --out fit.safetensors
+$R $T --split test  --answers answers-test.jsonl --out test.safetensors
+$R $T --split aside --out aside.safetensors                                    # a few for the gauge
 cp templates/trials.json list.json                                            # then fill it in: the next section; "make": "--program rounding.so"
 $R rehearse list.json --out rehearsal                                         # minutes: what fails, how long the rest takes
 $R trials list.json                                                           # again after every change: it does only what is open
@@ -27,7 +28,7 @@ $R engine loss  --texts test.safetensors --judged work/judged ours=http://localh
 $R engine speed --texts test.safetensors theirs=http://localhost:8002 ours=http://localhost:8001
 ```
 
-`fit` and `test` come from different collections; `texts` refuses a source that is in both. A model without a chat form has no `answers`. `trials` calls `prices`, `gauge`, `make` and `judge`; each also works alone. **For a model under 2 GB leave out `rehearse`:** the list itself takes minutes.
+The three sets come from different collections; `texts` refuses a source that is in two. A model without a chat form has no `answers`. `trials` calls `prices`, `gauge`, `make` and `judge`; each also works alone. **For a model under 2 GB leave out `rehearse`:** the list itself takes minutes.
 
 ## The list
 
@@ -103,11 +104,11 @@ A form with a scale for every small block leaves two choices: the scale, and whe
 | `one` | Searched, and each error is made good by the columns still to come (GPTQ). |
 | `both` | The same, and by the rows still to come, weighed by what the answers feel (YAQA). |
 
-**Take `both`** ([YAQA](research.md#the-other-side-and-a-price-in-kl-yaqa), [T25](trials.md)). The rows' square is far less certain than the columns', so it is damped a hundred times more: 1 against 0.01. With 0.01 for both, two sides were worse than one on Qwen3-0.6B.
+**Take `both`** ([YAQA](research.md#the-other-side-and-a-price-in-kl-yaqa), [T25](trials.md)). The rows' square is far less certain than the columns', so it is damped ten times more: 1 against 0.1. With 0.01 for the rows two sides were worse than one on Qwen3-0.6B. For the columns 0.01 is what most use, and where texts are few it learns them by heart: 0.1 was 6 % closer there, and farther nowhere that could be told ([T51](trials.md)).
 
 ### The damping
 
-How much the squares are damped decides whether the second side pays. `gauge` rounds four layers in eight ways and prices each way by eight texts that the rounding never saw. Within 5 % it agrees with the judge ([T33](trials.md)); it keeps the usual setting unless another is foretold more than that much closer. In a list `"make": "gauged"` does it. By hand:
+How much the squares are damped decides whether the second side pays, and how much is learnt by heart. `gauge` rounds four layers in eight ways and prices each way by a few texts from collections that the rounding never saw. Within 5 % it agreed with the judge on three models ([T33, T53](trials.md)); it keeps the usual setting unless another is foretold more than that much closer. **At 30B it finds what was worth most:** `--shrink 0.25 --damp 0.05`, a quarter off all that two columns seem to have in common, 16 % less KL (T51). In a list `"make": "gauged"` does it. By hand:
 
 ```sh
 $R prices $M --texts aside.safetensors --few --out aside
@@ -149,14 +150,14 @@ $R make $M --squares squares --rule both --keep 'layers\.(?!(\d*[02468])?[048]\.
 The original against itself gave 0 on both, and the judge saw the spoiled quant: 10 % farther, 9 to 11.
 
 - **The damping was chosen on the Qwen3 texts above.** On others that had no part in it, 32 learnt from and 32 judged, one side gave 0.054 and both sides 0.048 (0.043 to 0.053) (T28).
-- **More text helps the second side.** With 407,000 places both sides came to 0.058 on Qwen3-0.6B; one side stayed at 0.066 (T24).
+- **More text helps the second side.** With 407,000 places both sides came to 0.058 on Qwen3-0.6B; one side stayed at 0.066 (T24). As much came from 113,000 places of thirteen collections with the columns damped 0.1, as `fetch` and `make` do now (T51, T52).
 - **MXFP4** on the same model: plain 0.235, both sides 0.122 (T26).
 - **Two published NVFP4 quants** of Qwen3-0.6B, weights alone by this judge: 0.158 and 0.156. That is the plain rule (T23), as in six of seven (T38).
 - **A budget of 0.900 GB** instead of 0.870 put 24 of 196 matrices in FP8 and gave 0.045 (0.040 to 0.050): a quarter less KL for 3 % more bytes (T27).
 
 ## Rare experts
 
-An expert that few places reach has squares that mean little. `make` mixes in its layer's average expert, worth `--borrow` places (256). An expert with thousands of its own hardly notices.
+An expert that few places reach has squares that mean little. `make` mixes in its layer's average expert, worth `--borrow` places (256). An expert with thousands of its own hardly notices. From 1,500 of its own up, 0 to 4,096 borrowed lay within 4 % of each other, in no order ([T54](trials.md)).
 
 MEASURED on tinymoe2m, both sides, 256 borrowed against none:
 

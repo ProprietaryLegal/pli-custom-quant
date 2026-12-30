@@ -2,7 +2,7 @@
 
 Replace bracketed fields from the [plan](plan.md). Give each helper only the material and resources approved for its part. A single operator can use the same prompts in order. Number the questions, and ask for the expected figure, and for what would refute it, before the run.
 
-**Others.** “List the quants of [model] with requant.py others. For each candidate give form, reader, licence, whether it was retrained and what it left unrounded. Judge the best [n] on [test texts]. Say what we take, improve and leave.”
+**Others.** “List the quants of [model] with requant.py others. For each candidate give form, reader, licence, whether it was retrained and what it left unrounded; how many words it learnt from, of how many collections, and what it does against learning them by heart: damping, shrinking. Judge the best [n] on [test texts]. Say what we take, improve and leave.”
 
 **Machine.** “Inventory [devices] and [drive] under the agreed load. Record low free memory, available RAM, links in both directions and measured bandwidth. Identify a working reader for each [form]. Return measurements with units and gaps. Leave device settings alone.”
 

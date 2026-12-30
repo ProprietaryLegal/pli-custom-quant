@@ -6,7 +6,7 @@
 Read the book of `trials` in this order:
 
 1. **Does the judge see?** The original against itself 0, the spoiled quant farther. If not, no figure below it counts.
-2. **KL against the best there is,** paired, with its borders. Borders that hold 0: no difference. Under 3 % is a tie even then; the same quant made twice differs by 1 % ([F15](findings.md#findings)). Of two that tie take the one that is smaller, faster or simpler.
+2. **KL against the best there is,** on new texts, paired, with its borders. What it gains on texts it learnt from stands beside it and decides nothing: at 30B 71 % there, 17 % on new ones ([T50](trials.md)). Borders that hold 0: no difference. Under 3 % is a tie even then: borders count the luck of the texts, not that of the rounding ([F15](findings.md#findings)). Of two that tie take the one that is smaller, faster or simpler.
 3. **By kind of text.** A mean hides a loss. On the model's own answers a retrained quant is far ahead of what public text shows ([F6](findings.md#findings)).
 4. **Loss on the real next word.** It can part from KL ([F7](findings.md#findings)). Give both.
 5. **Speed on the engine,** beside the best other. Bytes read for each word foretell it, kernels decide it.

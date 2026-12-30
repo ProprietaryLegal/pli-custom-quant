@@ -22,9 +22,9 @@ Copy this file outside the repository and date each change. The first part takes
 
 ## Others
 
-| Quant, revision | Form and reader | Retrained? | Licence | KL by our judge | Take, improve or leave, and why |
-|---|---|---|---|---:|---|
-| | | | | | |
+| Quant, revision | Form and reader | Retrained? | Learnt from: words, collections, damping, shrinking | Licence | KL by our judge | Take, improve or leave, and why |
+|---|---|---|---|---|---:|---|
+| | | | | | | |
 
 ## Measurements
 

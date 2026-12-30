@@ -2,16 +2,17 @@
 
 ## Texts for requant.py
 
-`texts fetch` brings public texts of prose, law and code, 32 of each for each split, and 96 questions for the model to answer, from sources whose licence allows it. An answer ends after 512 words at most (`answers --length`); they fill the rows of a set one after another. [The commands](prices.md#the-commands) make of them:
+`texts fetch` brings public texts of prose, law and code, 32 of each for each split (`--each`), and 96 questions for the model to answer, from sources whose licence allows it. An answer ends after 512 words at most (`answers --length`); they fill the rows of a set one after another. [The commands](prices.md#the-commands) make of them:
 
 | Set | From | What for |
 |---|---|---|
 | `fit` | its own sources, with the model's answers to its prompts | what the rounding learns from |
-| `aside` | eight texts kept out of `fit` | the choice of the damping |
+| `aside` | twelve texts, sources of their own | [the gauge](prices.md#the-damping): how far `fit` may be trusted |
 | `test` | other sources, other prompts | the judge |
 
-- **About 110 texts of 1,024 words are enough** for `fit` and for `test` alike, up to matrices 3,000 wide. To learn from, wider ones want 35 places for each column of the widest: at 30B, 20,000 wide, 340 texts of 2,048 words ([F8](findings.md#findings), ESTIMATE). Beyond that more is worth it only if it is more like the work.
-- **Would more text help?** Judge plain and your quant once on the texts they learnt from: `judge original`, then `judge quant --name NAME --quant FOLDER`, both with `--texts fit.safetensors`. What yours leaves of plain's KL on new texts, over what it leaves there: 1.5 is harmless, from 2 up gather more text before you change the rule ([T50](trials.md)).
+- **How much to learn from goes by the width:** 35 places for each column of the widest matrix ([F8](findings.md#findings)). Up to 3,000 wide 110 texts of 1,024 words do. A 30B model 20,000 wide wants 700,000 places (ESTIMATE): `fetch --each 100 --characters 12000`, `rows --length 2048`. In a model of experts count what one expert reads: 35 × its columns × experts ÷ experts a word ([T54](trials.md)). `rehearse` and `prices` say what a column gets. To judge, 110 texts do at any size.
+- **Does it know them by heart?** `trials` judges every quant on 16 of the texts it learnt from as well. What it leaves of plain's KL on new texts, over what it leaves there, stands in the book: 1 is nothing, 1.5 usual, and **from 2 up the texts are too few** ([T50, T52](trials.md)). By hand: `--learnt fit.safetensors` with every `judge`.
+- **Against it:** more text; and less trust in what there is, `make --shrink 0.25 --damp 0.05` in place of damping 0.1. That took 16 % off at 30B, 10 % in a 35B model of experts, and cost 5 % on a small one (T51, T54): a `gauged` quant finds out.
 - **A quarter of the places in the model's own words,** in both sets, counted only where it speaks: so `fetch` brings three times as many questions as texts of a kind. Raised from a tenth to three tenths of `fit`, they brought its own answers 11 % closer and code 5 % farther, all together level (T41). Four times the public text alone made its own answers 6 % worse (T24).
 - **For work of one kind** write `documents.jsonl` yourself, a line a text: `{"split", "kind", "source", "text"}`, and `"prompt": true` for a question to the model, with a kind of its own. One source, one split.
 - **A model too large for one card** answers from the server that runs it: `texts answers --server`.

@@ -26,6 +26,14 @@ Albert Tseng and two others, *Model-Preserving Adaptive Rounding*, 2025. [arXiv 
 - **In:** `prices.py`, and `rounding.py`, rule `both`.
 - **Open it** before you change what `prices` catches, or when you have thousands of texts: then try less damping.
 
+## Against learning by heart: KLDQ v4
+Akahsizrr, *Muse-Glimmer-1.5-30B-KLDQ-v4-GGUF*, 2026. [Card, 19 December](https://huggingface.co/Akahsizrr/Muse-Glimmer-1.5-30B-KLDQ-v4-GGUF/tree/ceddba8cf73e74c76dae1dfb22422260ef6536ac)
+
+- **Showed:** a quarter off everything beside the diagonal of the columns' square, and 5 % of the mean diagonal on top, "to prevent overfitting to low-variance calibration directions". On eight layers and texts not learnt from this beat both the full square and the diagonal alone; no figures. It had learnt from 131,072 words.
+- **Here:** at 30B with 26 places for each column 16 % less KL, in every kind of text; damping 0.1 alone 6 %. In a 35B model of experts 10 % (T54). With more text beside it the 30B quant went from 17 to 32 % ahead of the maker's (T55). At 0.6B with 12 places each took 5 to 6 % off; on a small model of experts with enough text it cost 5 % (T51). We damp by 0.1, and `gauge` decides on the quarter (T53).
+- **In:** `make --shrink 0.25 --damp 0.05`; among the ways that `gauge` tries.
+- **Open it** before you fit a wide model to few texts. Our own sweep for this very model had read this card, noted two other figures and passed over this one.
+
 ## Bits where they pay: RCO
 Michael Helcig and Dan Alistarh, *Model Compression with Exact Budget Constraints via Riemannian Manifolds*, 2026. [arXiv 2605.00649v3](https://arxiv.org/abs/2605.00649v3)
 
@@ -38,7 +46,7 @@ Michael Helcig and Dan Alistarh, *Model Compression with Exact Budget Constraint
 Meng Xin and 28 others, *Quantization-Aware Distillation for NVFP4 Inference Accuracy Recovery*, 2026. [arXiv 2601.20088v3](https://arxiv.org/abs/2601.20088v3)
 
 - **Showed:** trained to match the original's answers, Llama Nemotron Super V1 came to KL 0.004 with 0.3 billion words, judged on held-out text of the training set. Trained on the right next words instead: 0.311, though its loss equals the original's.
-- **Here:** not done. A maker's retrained quant was 23 % closer than plain on public text and 48 % on the model's own answers (T14); rounding by both sides came 17 % closer still (T32).
+- **Here:** not done. A maker's retrained quant was 23 % closer than plain on public text and 48 % on the model's own answers (T14); rounding by both sides came 17 % closer still, then 32 % (T32, T55).
 - **Open it** when rounding is not close enough and you can pay for the training. A small dose brings little: in YAQA's tables tuning after rounding took Llama-3.1-8B-Instruct at 4 bits from 0.013 to 0.012.
 
 ## Other values: SHq
@@ -65,6 +73,21 @@ Houji Wen and eight others, *No Expert Left Behind: Calibrating MoE Quantization
 - **Open it** for 3 bits. [EAQuant](https://arxiv.org/abs/2506.13329v3) (Zhongqian Fu and six others, 2025) picks more real texts instead.
 
 ## Texts to learn from
+What others learn from when they pass errors on, and what we did:
+
+| Who, for what | Words | Against learning by heart |
+|---|---|---|
+| YAQA | 20 million by the sketch we use. By its other one, Qwen3-8B at 2 bits, 4 million gave KL 0.227 and 130 million 0.205 | Next to no damping: 0.0001 |
+| H-Scale, NVFP4 | 34 million | |
+| [GSQ](https://arxiv.org/abs/2604.18556v3) (Alireza Dadgarnia and six others, 2026), 2 bits | 17 million | Three collections, not one: Qwen3.6-35B-A3B scored 2.6 points higher |
+| G²PTQ | 2 million; experts 17 million | |
+| [sandpies](https://huggingface.co/sandpies/Muse-Glimmer-1.5-30B-OpenUncensored-Calib-NVFP4-Basalt), [L3Digital](https://huggingface.co/L3Digital/Muse-Glimmer-1.5-30B-Heretic-NVFP4-Basalt), Muse Glimmer 30B, NVFP4 | 1.05 million, 53 for each column of the widest matrix | Four collections, damping 0.01 |
+| KLDQ v4, the same model | 0.13 million, 7 for each column | Shrinking |
+| **We, the same model,** first quant | 0.23 million, 12 for each column | Nothing: it knew them by heart (T50) |
+| **We,** the last quant | 1.15 million, 57 for each column | Shrinking by 13 %, damping 0.022 (T55) |
+
+**A method comes with its amount of text.** We took YAQA's rule and a hundredth of its words. Take both, or trust the few less (T51).
+
 - Miles Williams and Nikolaos Aletras, *On the Impact of Calibration Data in Post-training Quantization and Pruning*, 2023, [arXiv 2311.09755v2](https://arxiv.org/abs/2311.09755v2). Fifty sets of texts moved GPTQ's mean score on OPT-6.7B by up to 1.6 points.
 - Shigeng Wang and four others, *Attend to Your Own Thoughts*, 2026, [arXiv 2608.01078v1](https://arxiv.org/abs/2608.01078v1). Three-valued weights: a reasoning model collapses on mathematics and code unless it learns from its own reasoning.
 - **Here:** four times the public text made the model's own answers 6 % worse (T24).

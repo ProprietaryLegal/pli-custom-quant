@@ -8,6 +8,7 @@
 | The smaller format is slower | Check unpack cost, tile waste, row count and rereads. Try another reader with [Volta Builder](https://github.com/ProprietaryLegal/pli-volta-builder). | Correct outputs, faster layer replay and better service time. |
 | Many experts have little evidence | Fit on layer background too. Collect more independent tasks or preserve the originals. | Stable held-out rankings when sample size grows. |
 | Prices and the judge disagree | Trust the judge. Prices are for small errors and miss an expert exchanged for another. | The order of the quants by the judge, on fresh texts. |
+| Far ahead on the texts it learnt from, little on new ones | It knows them by heart. Do not refine the rule: learn from more text, and trust it less, as far as [the gauge](prices.md#the-damping) says. | "By heart" in the book under 2 ([T50 to T55](trials.md)). |
 | Weight error fell, KL did not | Weigh the search by what the matrix reads, then by both sides. | KL of the whole model. |
 | Someone else's quant looks closer, or yours does | Judge both on your texts and on the model's own answers. Check whether theirs was [retrained](others.md). | Same judge, paired comparison, KL and loss ([T13, T14](trials.md)). |
 | A tighter form is proposed | Price what it promises, in seconds, before anyone writes its reader. | Its cost in squared error, then in KL ([T18](trials.md)). |

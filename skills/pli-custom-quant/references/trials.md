@@ -14,6 +14,80 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T55. What do more text and less trust bring at 30B together?
+- **Expected,** C, all layers: both sides from 645 texts in place of 142, 57 places for each column of the widest matrix in place of 12, more than half of them from seventeen other collections. What two columns seem to have in common shrunk by 13 %, damping 0.022: T51's quarter, scaled to so much text. Loud places limited to 0.1 (T37), tight form (T47). KL 0.020 on the full set; the first quant had 0.0276, the maker's has 0.0333.
+- **Found:** 0.0228. **31.6 % closer than the maker's quant** (29.7 to 33.3), on public text and on its own answers alike, in each of eight kinds, by 20 to 39 %. 17.4 % closer than the first (15.4 to 19.4); tool calls alone, 1,291 places, 11 % farther. The forecast was too good by an eighth.
+- **So:** the lead over the maker's quant went from 17 to 32 %, in the same bytes and in the form that a V100 reads faster: 23.4 ms a word in place of 26.1 on our engine, one chat, one card at 185 W. What the text did alone and what the smaller trust, nobody has judged at all layers.
+
+## T54. Do our experts win on texts of sources they never read?
+- **Expected:** no figure was written. The first judge had drawn its texts from the very files the experts learnt from, 14 of them the same. A second was made before the first was believed.
+- **Found,** E, 72 texts of three other sources, 147,000 places: the experts rounded by both sides, columns damped 0.01, came to KL 0.0392, the best published ones to 0.0391: +0.3 % (−1.7 to +2.2). Law −3.5 % (−6.2 to −0.9), prose level, code +7.2 % (2.1 to 12.5). **No better.**
+- **Why:** they had read 648,000 places. Of 256 experts 8 serve a word, so each saw 20,000, **ten for each of its columns.** That is where A knew its texts by heart (T51).
+- **The same squares, trusted less:** a quarter off with damping 0.05 (T51), and 4,096 places borrowed from the layer's average in place of 256. KL 0.0354, **9.6 % closer than the best published ones** (7.7 to 11.4): prose 8, law 12, code 8 %. Twelve minutes on four cards.
+- **Which of the two did it?** Most likely the quarter. On B, 0, 1,024 and 4,096 borrowed in place of 256, for experts with 4, 17 and 70 places a column: between −3.6 and +3.4 %, in no order. Expected were 2 to 5 % from more borrowed at 4 places. Three of the nine had borders clear of zero all the same: these count the luck of the texts, not that of the rounding.
+- **So:** count the text by what one expert reads; `prices` and `rehearse` say it. 35 places a column were 2.3 million here (ESTIMATE, 35 × 2,048 × 256 / 8). With less, trust it less. A judge from the sources learnt from would have hidden all this.
+
+## T53. Can the gauge tell how far few texts may be trusted?
+- **Expected:** by eight texts kept out of those learnt from, damping 0.1 and the quarter off (T51) 4 to 9 % under 0.01 at 12 places a column on A, 0 to 3 % at 37, within 5 % of the judge.
+- **Found:** not by such texts. They come from the very collections that were learnt. By eight texts of other collections, yes. Change of KL against damping 0.01, both sides; foretold from four layers, on C from the thirteen:
+
+| Places a column | Way | Judge | Eight others, same collections | Eight of other collections |
+|---|---|---|---|---|
+| A, 12 | 0.1 | −5.9 % | −2.0 % | −4.9 % |
+| | a quarter off, 0.05 | −5.4 % | **+0.8 %** | −5.0 % |
+| | 1 | −3.5 % | **+6.2 %** | −2.6 % |
+| A, 37 | 0.1 | +0.2 % | −0.6 % | −2.4 % |
+| | a quarter off, 0.05 | +1.9 % | +4.3 % | −0.8 % |
+| B, 17 an expert | 0.1 | −1.5 % | | −0.2 % |
+| | a quarter off, 0.05 | +5.4 % | | +2.0 % |
+| | 1 | +11.8 % | | +8.3 % |
+| C, 26, thirteen layers | a quarter off, 0.05 | −15.8 % | | −16.2 %, by 359 texts |
+
+- On B with 4 and 70 places it was 1 to 5 % off; 24 texts foretold no better than eight.
+- **Where it matters most it was right to half a percent:** on C four quants in the judge's order and distance, 0.836, 0.834, 0.833 and 0.837 of what 359 other texts foretold. By their own squares the closest of the four came last.
+- **Which texts stand for which kind?** On A with 12 places, four texts of one collection alone beside the judge's word for that kind; change for 0.1, the quarter and 1:
+
+| Kind | Judge | Closest | Others |
+|---|---|---|---|
+| Prose | −3, −1, +7 % | News −3, −2, 0 % | Web crawl −14, −12, −16 % |
+| Law | −5, 0, +2 % | Debates −5, −4, −1 % | |
+| Code | −9, −12, −14 % | Stack Exchange −9, −11, −12 % | Web pages −7, −8, −8 %; GitHub −8, −12, −11 %; Python proposals −3, −7, −6 % |
+
+- **So:** the gauge's texts are a split of their own, `aside`: four each of news, debates and Stack Exchange, which nothing else uses. T33 had had such texts, an encyclopaedia and chats; the tool had then taken its eight out of those learnt from. By the twelve: −7, −8 and −7 % at 12 places, where the judge says −6, −5 and −4; −4 and −3 % at 37, where it says 0 and +2. Less trust looks somewhat better than it is, by less than the 5 % that the gauge asks for: it kept damping 0.1 both times, as the judge would.
+
+## T52. Is it the texts that are learnt by heart, or their collections?
+- **Expected:** on A with 37 places a column four fifths lie in the texts: of 1.5 by heart 1.4 would show on new texts of the same collections as well. As many texts from sixteen collections as from three bring both sides 3 to 8 % closer; with the share of each kind kept, 2 to 4 %.
+- **Found,** A, both sides: what is left of plain's KL on public text, prose, law and code weighed alike.
+
+| Places a column | Texts learnt from | New, same three collections | New, other collections |
+|---|---|---|---|
+| 12 | 0.24 (0.23 to 0.25) | 0.33 (0.32 to 0.35) | 0.43 (0.41 to 0.45) |
+| 37 | 0.25 (0.24 to 0.26) | 0.31 (0.30 to 0.33) | 0.39 (0.38 to 0.40) |
+| 132 | 0.26 (0.25 to 0.28) | 0.28 (0.27 to 0.29) | 0.37 (0.36 to 0.38) |
+
+- More text of the same kind closes the first gap, not the second.
+- **Sixteen collections, as many texts,** 111, the same 15 own answers. First with a share for each collection: +1.8 % (−0.6 to +4.3); prose −7 %, own answers −6 %, but **code +11 %** (7 to 15), for it had 12 texts, not 32. Then with the share of each kind kept: −1.1 % (−2.6 to +0.4), and with columns damped 0.1 −2.6 % (−4.8 to −0.3).
+- **So:** half lies in the texts, and more of them cure it. The other half lies in the collections, and more of those cure little of it. What decides is how much of a kind was learnt from. `fetch` shares the texts of a kind among its collections: thirteen to learn from now, three others for the gauge (T53). From that list KL 0.0581, **3.6 % closer than from three** (1.7 to 5.3), in every kind. A list without web pages left code 6 % farther (0.3 to 12.5).
+
+## T51. What helps when the texts are few?
+- **Expected:** on A with a third of its texts, 12 places for each column of the widest matrix as at 30B, 2 or more by heart. The rule of [KLDQ v4](research.md#against-learning-by-heart-kldq-v4), a quarter off all beside the diagonal and damping 0.05, 5 to 10 % closer than damping 0.01; damping 0.1 alone 2 to 6 %; 1 level. With all texts the rule 0 to 4 % closer. On B damping 0.1 5 to 10 % closer with 6 texts, 2 to 5 % with 24, level with 96.
+- **Found,** both sides, rows damped 1: KL on new texts with the columns damped 0.01, by heart in brackets, and what other settings change.
+
+| Places a column | 0.01 | 0.1 | A quarter off, 0.05 | 1 |
+|---|---|---|---|---|
+| A, 12 | 0.0661 (1.8) | **−5.9 %** (−7.9 to −4.0) | −5.4 % (−8.0 to −2.9) | −3.5 % (−7.1 to −0.1) |
+| A, 37 | 0.0602 (1.5) | +0.2 % (−1.4 to +1.8) | +1.9 % (+0.2 to +3.8) | |
+| A, 132 | 0.0581 (1.4) | **−2.3 %** (−4.0 to −0.6) | +0.1 % (−2.0 to +2.3) | |
+| B, 4 an expert | 0.0968 (1.7) | −2.3 % (−4.8 to +0.4) | −1.4 % (−4.0 to +1.3) | +3.7 % (+0.4 to +7.0) |
+| B, 17 | 0.0854 (1.3) | −1.5 % (−3.9 to +1.1) | +5.4 % (+2.8 to +8.1) | +11.8 % (+8.9 to +15.1) |
+| B, 70 | 0.0795 (1.1) | +3.0 % (−0.3 to +6.3) | +4.9 % (+2.0 to +8.0) | +13.7 % (+9.9 to +17.6) |
+| C, 26, thirteen layers | 0.0060; tight form 0.0064 | **−6.4 %** (−8.4 to −4.4) | tight form **−15.8 %** (−17.7 to −13.8) | |
+
+- C learnt from 286 texts, 528,000 places. The quarter off helped in all eight kinds, and more than paid for the tight form (T47): 10.6 % under the ordinary one without it.
+- **How strong hardly matters there.** By the squares of 359 other texts, four layers: a quarter off −17 %, half off −16 %, a quarter off with damping 0.3 −17 %. The rows trusted less as well: nothing, or worse.
+- On the texts learnt from 0.01 looks best or level every time, by up to 30 %: who looks only there never finds this.
+- **So:** damp the columns by 0.1: clear gains on A and C, no clear loss. `make` does so from here on, 0.01 before. The quarter off is worth far more at 30B and costs 5 % on B: `gauge` tells which a model wants (T53).
+
 ## T50. How much does a quant know by heart?
 - **Expected:** on A both sides leave 0.25 to 0.30 of plain's KL on the texts they learnt from, 0.38 on new ones. Less by heart than at 30B, which was judged first: it had seen 12 places for each column of its widest matrix, A 37.
 - **Found,** KL against plain on A, against the maker's quant on C (48 of the texts it learnt from, 79,298 places). By heart: what is left on new texts over what is left on those learnt from.
@@ -152,6 +226,7 @@ C by kind, KL in thousandths, ours and the maker's:
 | 0.01 | −5.4, −3.1 % | +4.6, +12.4 % | +2.4, +1.9 % | −0.5, −2.2 % | +0.7, +2.0 % | −0.5, −4.6 % |
 
 - **Against the usual setting** (no limit, rows 1) a limit of 0.1 with rows 0.1 gives −1.3 % (−3.2 to +0.6) and −3.2 % (−6.4 to +0.4) on A, −7.9 % (−10.5 to −5.4) and −5.6 % (−8.6 to −2.5) on B.
+- **Later, at 30B,** attention of four layers, learnt from 359 texts and priced by 286 others: a limit of 0.01 −5.9 %, of 0.001 −8.3 % against 0.1. Not judged.
 - **So:** a limit of 0.1 lets the rows be damped less. The usual setting stays until a model with a place that rules a matrix has been judged. 43 minutes, 30 quants, a busy card.
 
 ## T36. Do T23, T25 and T27 come out again, from one command?
@@ -184,7 +259,7 @@ C by kind, KL in thousandths, ours and the maker's:
 | Columns 0.05, rows 0.1 | **+3 %** (1 to 6) | −2 % | −1 % | **−7 %** |
 
 - **The trap:** the last layer is unlike all others. With it among the four, the forecast named a setting that the judge then found worse.
-- **So:** `gauge` takes the middles of four equal parts of the model and eight texts kept aside. It is right within 5 %, and changes the usual setting only for more. One model.
+- **So:** `gauge` takes the middles of four equal parts of the model and eight texts kept aside. It is right within 5 %, and changes the usual setting only for more. One model; two more, and where those texts must come from, in T53.
 
 ## T32. Does rounding by both sides hold at 30B?
 - **Expected:** both sides 0.019 on C full, one side 0.021; the maker's own has 0.0333, plain 0.0502. ESTIMATE: 0.38 and 0.42 of plain, as in T25 and T23. Harder on its own answers: there another maker's rounding only drew level with the maker's own (UPSTREAM, [F6](findings.md#findings)).

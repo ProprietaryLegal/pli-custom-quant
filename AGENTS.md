@@ -37,7 +37,7 @@ python3 skills/pli-custom-quant/tests/test_requant.py Rounding
 - **Every figure** is MEASURED (hardware, date, texts, runs), UPSTREAM (whose, under which conditions) or an ESTIMATE (with its arithmetic). Nothing else.
 - **Every instruction** in the skill names the trial or the paper it rests on. One that has neither says so.
 - **A new method enters by a trial** against today's best, on a model of its own. Write the figure you expect before the run. A result that contradicts a rule changes the rule the same day. Numbers of trials never change.
-- **A judge first shows that it sees:** the original against itself gives 0, and a quant spoiled on purpose fails. Settings are chosen by the judge or by other texts, never by the forecast of the data that made the quant.
+- **A judge first shows that it sees:** the original against itself gives 0, and a quant spoiled on purpose fails. Settings are chosen by the judge, or by texts of other collections; never by what the quant learnt from, for it knows that by heart.
 - **Tests** take their expected values from outside the code: a definition, every way tried, a changed model. Never weaken one to pass.
 - **Fail at once.** No retry, no fallback. "Could not look" is not "found nothing".
 - **The repository is public.** No private text or model, no name of a machine, person, client or folder of ours, no serial number, no credential.
