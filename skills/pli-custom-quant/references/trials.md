@@ -21,7 +21,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 
 ## T56. Does twice the text bring more, once it is trusted less?
 - **Expected:** yes, for what chance puts into a square falls with the number of texts. No figure was written.
-- **Found at 30B: no.** C, thirteen layers, tight form. From 645 texts, 57 places a column, with 13 % off and damping 0.022, scaled to so much text by that very sum: KL 0.00553. From the 286 of T51, 26 places, a quarter off and damping 0.05: 0.00539. **+2.6 %** (0.1 to 5.1); code +9.8 % (4 to 16), the model's own answers level.
+- **Found at 30B: no.** C, thirteen layers, tight form. From 645 texts, 57 places a column, with 13 % off and damping 0.022, scaled to so much text by that very sum: KL 0.00553. From the 286 of T51, 26 places, a quarter off and damping 0.05: 0.00539. **+2.6 %** (0.1 to 5.1); code +9.8 % (4 to 16), the model's own answers level. The other 359 of the 645 alone, a quarter off, loud places under 0.001 (T37): 0.00536, **closer than all 645** by 3.1 % (0.9 to 5.3).
 - **On small models yes, a little,** the trust left alone; KL against the smaller set:
 
 | Places a column | Damping 0.01 | 0.1 | A quarter off, 0.05 |
@@ -32,7 +32,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | B, 17 to 70 | −7.0 % (−9.4 to −4.5) | −2.7 % (−5.2 to −0.2) | −7.4 % (−9.5 to −5.3) |
 
 - **So:** few texts want less trust first. That costs nothing and brings most; three to four times the text on top brought the small models 2 to 11 %. **Do not trust them more again by arithmetic** when they grow: on A 0.1 was still the best at 132 places. `gauge` measures it.
-- Open: whether at 30B it was the trust, set too high, or a few loud places that rule its squares however many texts there are (T37).
+- Open: what twice the text brings at 30B with the quarter left alone. Either set, about half as large and trusted less, beat both together trusted more: that speaks for the trust, not for the text.
 
 ## T55. How far ahead of the maker's quant does less trust bring a 30B?
 - **Expected,** C, all layers, both sides: 645 texts in place of 142, 57 places for each column of the widest matrix in place of 12, more than half of them from seventeen other collections. What two columns seem to have in common shrunk by 13 %, damping 0.022: T51's quarter, scaled to so much text. Loud places limited to 0.1 (T37), tight form (T47). KL 0.020 on the full set.
@@ -256,7 +256,7 @@ C by kind, KL in thousandths, ours and the maker's:
 | 0.01 | −5.4, −3.1 % | +4.6, +12.4 % | +2.4, +1.9 % | −0.5, −2.2 % | +0.7, +2.0 % | −0.5, −4.6 % |
 
 - **Against the usual setting** (no limit, rows 1) a limit of 0.1 with rows 0.1 gives −1.3 % (−3.2 to +0.6) and −3.2 % (−6.4 to +0.4) on A, −7.9 % (−10.5 to −5.4) and −5.6 % (−8.6 to −2.5) on B.
-- **Later, at 30B,** four layers, learnt from 359 texts and priced by 286 others: a limit of 0.001 costs **8.2 % less** than one of 0.1, in all eight kinds of matrix, by 5 to 12 %; 0.01, tried on attention alone, 5.9 % less. One place had held 25 % of a query matrix's mass. Not judged.
+- **Later, at 30B,** four layers, learnt from 359 texts and priced by 286 others: a limit of 0.001 costs **8.2 % less** than one of 0.1, in all eight kinds of matrix, by 5 to 12 %; 0.01, tried on attention alone, 5.9 % less. One place had held 25 % of a query matrix's mass. **The judge does not show it:** the thirteen layers of T51 from those 359 texts under 0.001 came to KL 0.00536, level with the 286 others under 0.1 (−0.6 %, −3.3 to +2.2); public text +1.2 %, own answers −4.0 % (−7.8 to −0.2). The two sets come from different collections, so it is no clean comparison.
 - **So:** a limit of 0.1 lets the rows be damped less. The usual setting stays until a model with a place that rules a matrix has been judged. 43 minutes, 30 quants, a busy card.
 
 ## T36. Do T23, T25 and T27 come out again, from one command?

@@ -37,7 +37,7 @@ On the 30B model's own answers both sides took 60 % off, trusted less 64 %, the 
 | Three more passes, that fault mended | 7 % closer by the squares, 1.6 % farther by the judge (T35) | They learn the texts by heart (T50) |
 | A setting chosen by texts kept out of those learnt from | Up to 10 % beside the judge (T53) | They come from the same collections, whose manner is learnt as well |
 | Experts of a 35B model, fitted as closely as their texts allow | On new sources no closer than the best published ones (T54) | One expert read ten places for each of its columns. Trusted less, the same squares gave 10 % |
-| Twice the text at 30B, and half the distrust, by arithmetic | 2.6 % farther (T56) | Too much trust, or a few loud places that rule however many texts there are |
+| Twice the text at 30B, and half the distrust, by arithmetic | 2.6 % farther (T56) | Likely too much trust: either half, trusted less, came closer |
 | A damping for each matrix | Nothing (T34) | Not known |
 | Norms tuned after both sides, 30B | 0.6 % (T44) | Likely both sides leave them little to mend |
 | The mixers of a model of experts in NVFP4 | Alone 0.062, all its experts 0.036 (T43) | Not known. Every word passes them, in every layer |
@@ -126,7 +126,7 @@ The second released the lesser quant, because no page said of which weights more
 
 ## Open, in the order worth trying
 
-1. **At 30B: a lower limit on loud places,** priced 8 % closer than today's in every kind of matrix (T37). If it holds: does more text help then, where it did not before (T56)? And one side beside both.
+1. **At 30B: more text with the quarter left alone** (T56). Then a lower limit on loud places, on the same texts: priced 8 % closer, level by the judge so far (T37). And one side beside both.
 2. **The drafter's accepted words.** UPSTREAM (second test under F6): on structured text the rounding of the original accepted 92.9 %, the maker's quant 96.3 %, and was 9 % slower. Count them before a quant goes into service.
 3. **Four-bit scales pay for FP8.** They free 5.6 % of the bytes (ESTIMATE, 4.25 for 4.5 bits); F5 needs 3 %. The quant would be smaller, faster and closer at once.
 4. **The speed of a model of experts with all else in 8 bits** (F17): by its bytes the largest gain that is left.
