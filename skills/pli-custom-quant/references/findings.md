@@ -33,6 +33,7 @@ On the 30B model's own answers both sides took 60 % off, the maker's retraining 
 | A rare expert borrows from a layer that is itself unknown | 11 % worse (T22) | The average is wrong too |
 | Squares stored in FP16 | No Cholesky factor (T30) | Its rounding is larger than the small eigenvalues |
 | A second pass over all groups at once | Cost up a millionfold in layer 2 of 30B (T35) | Rows that feel each other mended the same error together |
+| Three more passes, that fault mended | 7 % closer by the squares, 1.6 % farther by the judge (T35) | They learn the texts by heart (T50) |
 | A damping for each matrix | Nothing (T34) | Not known |
 | Norms tuned after both sides, 30B | 0.6 % (T44) | Likely both sides leave them little to mend |
 | The mixers of a model of experts in NVFP4 | Alone 0.062, all its experts 0.036 (T43) | Not known. Every word passes them, in every layer |
@@ -59,7 +60,7 @@ On the 30B model's own answers both sides took 60 % off, the maker's retraining 
 
 **F9. A rare expert borrows from a layer that is well known:** 11 to 39 % less KL. From an unknown one it loses 11 % (T22). Likely, one small model.
 
-**F10. Price a form before anyone writes its reader, and count its bytes.** The price takes seconds, a reader most of an hour. On a V100 time follows bytes alone; in a 0.6B model on an RTX 3090 a tenth more bytes did not show (T42). Four-bit scales behind one base a row: 3 to 5 % faster for 0.3 % more error. Scales told by the codes: 11 to 13 % faster for 12 % (T18, T19). Likely. In KL the last costs 8 % at 30B, three more passes included (T47).
+**F10. Price a form before anyone writes its reader, and count its bytes.** The price takes seconds, a reader most of an hour. On a V100 time follows bytes alone; in a 0.6B model on an RTX 3090 a tenth more bytes did not show (T42). Four-bit scales behind one base a row: 3 to 5 % faster for 0.3 % more error. Scales told by the codes: 11 to 13 % faster for 12 % (T18, T19). Likely. In KL the last costs 6 % at 30B (T47).
 
 **F11. Weight error may compare scales, never tables of values** (T10). Likely.
 
@@ -125,5 +126,5 @@ The second released the lesser quant, because no page said of which weights more
 4. **The speed of a model of experts with all else in 8 bits** (F17): by its bytes the largest gain that is left.
 5. **Tool calls** among the texts: 0.3 % of the places so far.
 6. **Values with a signed scale** with both sides: −16 % with one (T10). Needs its own kernel.
-7. **A second pass over all groups,** by the judge (T35).
+7. **Against learning by heart** (T50), beside more text: columns damped more than 0.01 at 30B.
 8. **The gauge on a second model** (T33).

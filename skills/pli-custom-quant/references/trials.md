@@ -46,8 +46,8 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 
 ## T47. What do scales that the codes tell cost in KL?
 - **Expected:** −2 to +5 % against free scales. The squares foretold −2 %; by T18 the form makes 7 to 12 % more error, and three more passes took 5 to 9 % off the foretold cost. C full, every fourth layer rounded (T46), the same squares, RTX 3090.
-- **Found:** **+7.9 %** (5.7 to 10.2), public text +9.7 %, own answers +4.4 % (1.4 to 7.6). Loss level.
-- **So:** a V100 reads such matrices 11 to 13 % faster (T19), and the quant is 8 % farther. Take it where speed was ordered, and say what it cost. The squares flatter this too (F4).
+- **Found:** with the passes +7.9 % (5.7 to 10.2). **The form alone, in one pass, +6.2 %** (4.0 to 8.4): public text +7.8 %, own answers +3.1 % (−0.1 to +6.3). Loss level.
+- **So:** a V100 reads such matrices 11 to 13 % faster (T19), and the quant is 6 % farther. Take it where speed was ordered, and say what it cost. The passes only did harm (T35).
 
 ## T46. Do two rules keep their distance when only every fourth layer is rounded?
 - **Expected:** yes, both sides about 11 % closer than one, as on the whole model. A, one side beside both, the other 21 layers exact.
@@ -153,8 +153,8 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 ## T35. Does a second pass over all groups hold on real squares?
 - **Expected:** 13 to 18 % off the foretold cost, as in T16. C, both sides, V100 32 GB.
 - **Found:** it blew up. In layer 2's output projection the foretold cost rose a millionfold: rows that feel each other each mended the same error, all at once. Now changes made together stand only if together they keep half of what each promised. So mended, three more passes take 12 % off that matrix. Nats a place: plain 6.8e-3, searched 4.3e-3, one side 1.5e-4, both 1.3e-5, with the passes 1.15e-5.
-- **On 30 whole layers of C,** in the form of T47, three more passes took 7 % off the foretold cost, 15 % in layer 0, 4 to 6 % from layer 21 on, for six to nine times the time.
-- **So:** made-up squares had shown nothing of this. Not judged by itself yet; `make` has one pass.
+- **On whole layers of C,** in the form of T47, three more passes took 7 % off the foretold cost, for six to nine times the time. **By the judge the quant was 1.6 % farther** (0.9 to 2.3), every fourth layer rounded (T46): they learn the texts by heart (T50).
+- **So:** one pass, as `make` has it. Made-up squares had shown nothing of all this.
 
 ## T34. Does it pay to choose the damping matrix by matrix?
 - **Expected:** 2.6 % less KL, by the squares of other texts. Set A, each matrix from whichever quant of T33 costs least there.
