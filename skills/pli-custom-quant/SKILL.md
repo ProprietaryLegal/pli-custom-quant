@@ -40,7 +40,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | 7 | **Decide** by the judge, never by a forecast. | [What decides](references/proof.md#what-decides) |
 | 8 | **Deliver:** write it as others can load it, start it in the engine, see that it reads what was judged, time it beside the best other. | `checkpoint`, [`engine`](references/proof.md#then-the-engine) |
 | 9 | **Publish** with its [card](templates/model-card.md), then start it from the card alone, as a stranger would. | |
-| 10 | **Learn:** what is new goes into [the record](references/trials.md), and rules it contradicts are changed. | |
+| 10 | **Learn, then clear up:** what is new goes into [the record](references/trials.md), and rules it contradicts are changed. Your own [squares, trial quants and copies](references/prices.md#time-and-room) go, unasked. | |
 
 ## What settles a choice
 

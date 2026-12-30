@@ -186,8 +186,9 @@ So it helps where the layer is well known and the expert is not. It does not rep
 
 `rehearse` foretells them for your model and machine. What they are made of:
 
-- **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares.
+- **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares. If others keep the drive busy, take another one for `work`, or memory (`/dev/shm`) where there is room.
 - **Card:** one layer, twice that much for its squares, one batch. MEASURED: 2.4 GiB for Qwen3-0.6B.
 - **Host:** what every layer reads, 4 bytes × places × width × layers. `--every 6` keeps a sixth and walks forward twice.
 - **Rounding on a card:** [rounding.cu](../scripts/rounding.cu), compiled, by `--program`. MEASURED on an RTX 3090: all of Qwen3-0.6B in 42 s for both sides, 22 s for one.
+- **When the list is closed** delete its `squares`, `aside`, `quants` and the judge's `original.safetensors`, after the public folder has been read back. The book, the figures and the logs stay; of our 17 GB they were 0.1.
 - **Refused, loudly:** models whose layers share more than they hand on, weights in an unknown form, layers that are not in one list.
