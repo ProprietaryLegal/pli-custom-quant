@@ -38,14 +38,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any
 
-import numpy as np
-
-from judge import Texts, between, enough, parts, verdict
+from judge import Texts, between, by_heart, enough, got_of, parts, verdict
 from several import tied
 
 KINDS = ("prices", "make", "judge")
 GAUGED = "gauged"
 SILENT, BEAT, GONE = 300.0, 10.0, 120.0  # seconds: quiet for so long is worth a question; a step's runner shows a sign of life; without one it is gone
+HEART = 2.0  # so much by heart asks for more texts
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------------------------------------ the plan
@@ -99,6 +98,10 @@ class Place:
 
     def words(self, kind: str) -> list[str]:
         return self.options["all"] + self.options[kind]
+
+    def learnt(self, prices: str = "") -> list[str]:
+        """For the judge: the texts learnt from. None where only the first of them were read: it would take others."""
+        return [] if "--first" in self.words("prices") + shlex.split(prices) else ["--learnt", str(self.fit)]
 
 
 @dataclass(frozen=True)
@@ -173,7 +176,7 @@ def steps_of(plan: Plan) -> list[Step]:
                     lambda at: ["prices", "--model", str(at.model), "--texts", str(at.fit), "--out", str(at.work / folder), *at.words("prices"), *shlex.split(options)])
 
     prices = {"squares": price("squares", "")}
-    out = [prices["squares"], Step("original", "judge", (), judge("original"))]
+    out = [prices["squares"], Step("original", "judge", (), lambda at: judge("original")(at) + at.learnt())]
     gauging = [Step("aside", "prices", (), lambda at: ["prices", "--model", str(at.model), "--texts", str(at.aside), "--few", "--out", str(at.work / "aside"), *at.words("prices")]),
                Step("gauge", "make", ("prices", "aside"), lambda at: ["gauge", *squares(at), "--other", str(at.work / "aside"), "--out", str(at.work / "gauge.json"), *at.options["all"],
                                                                       *only(at.options["make"], "--device", "--memory", "--program", "--borrow")])]
@@ -190,7 +193,8 @@ def steps_of(plan: Plan) -> list[Step]:
     makers = lambda name: (makes[name].name,) if name in makes else ()
 
     def judging(quant: Quant, after: str) -> Step:
-        return Step(f"judge {quant.name}", "judge", (after, *makers(quant.name)), lambda at: judge("quant", "--name", quant.name)(at) + ["--quant", where[quant.name](at)], quant)
+        return Step(f"judge {quant.name}", "judge", (after, *makers(quant.name)),
+                    lambda at: judge("quant", "--name", quant.name)(at) + at.learnt(quant.prices) + ["--quant", where[quant.name](at)], quant)
 
     out += [judging(one, "original") for one in first if one.name == "plain"]
     out.append(Step("trial", "judge", ("judge plain", *makers("spoiled")), lambda at: judge("trial", "--name", "plain")(at) + ["--quant", where["spoiled"](at)]))
@@ -394,15 +398,15 @@ def line_of(quant: Quant, plan: Plan, place: Place, desk: Desk, texts: Texts) ->
         making = Waits("a finished quant") if isinstance(quant.source, Path) else desk.state(f"make {quant.name}")
         now = judged if not isinstance(judged, Waits) else making
         word = {Ended: "made, to be judged", Waits: "waits"}.get(type(now), now.text)
-        return f"| {quant.name} | {word} | | | | |", ""
-    told = json.loads((folder / f"{quant.name}.json").read_text())["by_kind"]
-    row, load = told["all"], lambda name: dict(np.load(folder / f"{name}.npz"))
+        return f"| {quant.name} | {word} | | | | | |", ""
+    told = json.loads((folder / f"{quant.name}.json").read_text())
+    row = told["by_kind"]["all"]
     low, high = row["ci95"]["kl"] if row["ci95"] else (float("nan"),) * 2
     kl = f"{row['kl']:.4f} ({low:.4f} to {high:.4f})"
     change = beside = ""
     held = (desk.held(f"judge {quant.name}") or {}).get("expect")
     if quant.name != quant.against and (folder / f"{quant.against}.npz").exists():
-        ours, theirs = load(quant.name), load(quant.against)
+        ours, theirs = got_of(folder, quant.name), got_of(folder, quant.against)
         share, least, most = (100 * x for x in between(theirs, ours, texts, "all"))
         word = verdict(least, most)
         change = f"{share:+.1f} % ({least:+.1f} to {most:+.1f}), " + (f"no difference seen from {quant.against}" if word == "INCONCLUSIVE" else f"{word} than {quant.against}")
@@ -415,10 +419,16 @@ def line_of(quant: Quant, plan: Plan, place: Place, desk: Desk, texts: Texts) ->
             beside = f"- **{quant.name}**, expected before the run: {held['low']:+g} to {held['high']:+g} %{' for ' + held['why'] if held['why'] else ''}. Came out {share:+.1f} %: {word}. By kind: {kinds}.{tells}"
         else:
             beside = f"- **{quant.name}**: nobody wrote down what to expect. By kind: {kinds}.{tells}"
+    learnt = f"{told['learnt']['kl']:.4f}" if "learnt" in told else ""
+    if learnt and isinstance(quant.source, str) and quant.name != "plain" and (folder / "plain.json").exists():
+        plain = json.loads((folder / "plain.json").read_text())
+        known = by_heart((plain["by_kind"]["all"]["kl"], plain["learnt"]["kl"]), (row["kl"], told["learnt"]["kl"]))
+        learnt += f", by heart {known:.1f}"
+        beside += f" **It knows its texts by heart, {known:.1f}:** more of them, or less trust in the few, before a cleverer rule." if beside and known >= HEART else ""
     made = place.work / "quants" / quant.name / "made.json"
     size = f"{json.loads(made.read_text())['bytes'] / 1e9:.3f}" if made.exists() else ""
     how = "finished: " + quant.source.name if isinstance(quant.source, Path) else ("gauged: " if quant.gauged else "") + shlex.join(quant.words(place)) + (f", squares by {quant.prices}" if quant.prices else "")
-    return f"| {quant.name} | {how} | {size} | {kl} | {100 * row['agreement']:.2f} %, {row['loss']:.4f} | {change} |", beside
+    return f"| {quant.name} | {how} | {size} | {kl} | {learnt} | {100 * row['agreement']:.2f} %, {row['loss']:.4f} | {change} |", beside
 
 
 def book(plan: Plan, place: Place) -> str:
@@ -429,7 +439,7 @@ def book(plan: Plan, place: Place) -> str:
     if isinstance(gauge := desk.state("gauge"), Ended):
         seen += f". The gauge: {gauge.said}"
     out = [f"# {plan.path.stem}", "", f"{place.model.name}, judged on {len(texts.kinds)} texts, {int(texts.counted.sum())} places. {seen}", "",
-           "| Quant | Made with | GB | KL, 95 % | Same first word, loss | Against |", "|---|---|---|---|---|---|"]
+           "| Quant | Made with | GB | KL, 95 % | On texts learnt from | Same first word, loss | Against |", "|---|---|---|---|---|---|---|"]
     rows = [line_of(one, plan, place, desk, texts) for one in plan.quants if one.name != "spoiled"]
     out += [row for row, _ in rows] + [""] + [word for _, word in rows if word]
     bad = [(step.name, state) for step in steps_of(plan) if isinstance(state := desk.state(step.name), (Failed, Dead))]

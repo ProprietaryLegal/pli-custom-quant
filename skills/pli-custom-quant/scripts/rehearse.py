@@ -27,6 +27,7 @@ from typing import Any
 import torch
 from safetensors.torch import load_file, save_file
 
+from judge import LEARNT
 from prices import spread
 from texts import in_turn
 from trials import GAUGED, Dead, Desk, Ended, Failed, Place, Plan, do, place_of, steps_of, work
@@ -206,6 +207,9 @@ def tell(plan: Plan, place: Place, cut: Cut, texts: dict[str, int], counts: dict
     tokens = {kind: load_file(path)["tokens"].numel() for kind, path in (("fit", place.fit), ("test", place.test), ("aside", place.aside)) if path}
     config = Walk(out / place.name / "model", Checkpoint(out / place.name / "model"), empty=True).model.config.get_text_config()
     one_set = {kind: 4 * count * int(config.hidden_size) for kind, count in tokens.items()}
+    for count in (texts, *counts.values()):  # the judge reads some of the texts learnt from as well
+        count["judged"] = count["test"] + (min(LEARNT, count["fit"]) if place.learnt() else 0)
+    one_set["judged"] = one_set["test"] + one_set["fit"] * (texts["judged"] - texts["test"]) // texts["fit"]
     every = int(option(place.words("prices"), "--every", "1"))
     small = desks["few"].work
 
@@ -218,7 +222,7 @@ def tell(plan: Plan, place: Place, cut: Cut, texts: dict[str, int], counts: dict
     for step in steps_of(plan):
         if step.kind not in place.does:
             continue
-        kind = "aside" if step.name == "aside" else "fit" if step.kind == "prices" else "test"
+        kind = "aside" if step.name == "aside" else "fit" if step.kind == "prices" else "test" if step.name == "trial" else "judged"
         a = took(desks["few"], step.name, counts["few"][kind])
         if a is None:
             break
@@ -232,7 +236,7 @@ def tell(plan: Plan, place: Place, cut: Cut, texts: dict[str, int], counts: dict
         base = a.memory - held(cut.layers) * one_set[kind] * counts["few"][kind] // texts[kind]
         memory = max(a.memory, base + held(len(cut.kinds)) * one_set[kind])
         made = small / Path(option(step.words(place), "--out", "")).name if step.kind == "prices" else small / "quants" / step.quant.name if step.kind == "make" and step.quant else None
-        disk = files(made, gauged) if made else one_set["test"] if step.name == "original" else 0
+        disk = files(made, gauged) if made else one_set["judged"] if step.name == "original" else 0
         rows.append((step.name, seconds, max(a.card, b.card if b else 0), memory, disk))
 
     print(f"\nWHAT THE WHOLE TAKES, an ESTIMATE from {cut.layers} of {len(cut.kinds)} layers; {counts['few']['fit']} and {counts['more']['fit']} of {texts['fit']} texts to fit, "

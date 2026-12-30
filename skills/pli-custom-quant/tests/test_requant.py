@@ -618,6 +618,36 @@ class Whole(InAFolder):
         with self.assertRaisesRegex(OSError, "invalid ELF header|file too short"):
             OnCard(Path("rounding.so"))
 
+    def test_texts_learnt_from_are_judged_in_the_same_walk(self) -> None:
+        """Of 24 texts in three blocks, 10, 7 and 7 of a kind, 16 are taken, every kind in turn. Both sets must come out as if each had been judged alone, and what is known by
+        heart is the quotient of four means."""
+        model, turn = model_in(self.at, "qwen3"), [0, 10, 17, 1, 11, 18, 2, 12, 19, 3, 13, 20, 4, 14, 21, 5]
+        test = texts_in(self.at / "test.safetensors", words(12, 40, 4))
+        fit = texts_in(self.at / "fit.safetensors", words(24, 24, 3), ["law"] * 10 + ["prose"] * 7 + ["code"] * 7)
+        some = texts_in(self.at / "some.safetensors", words(24, 24, 3)[turn])
+        self.do("prices", "--model", model, "--texts", fit, "--out", self.at / "squares", "--rows", 8)
+        both, alone = (("--model", model, "--rows", 8, "--out", self.at / name) for name in ("both", "alone"))
+        self.do("judge", "original", *alone, "--texts", test)
+        with self.assertRaisesRegex(ValueError, "without --learnt"):
+            tool("judge", "quant", *alone, "--texts", test, "--learnt", fit, "--name", "itself", "--quant", model)
+        self.do("judge", "original", *alone, "--texts", some)
+        self.do("judge", "original", *both, "--texts", test, "--learnt", fit)
+        kl = {}
+        for rule in ("plain", "both"):
+            self.do("make", "--model", model, "--squares", self.at / "squares", "--out", self.at / rule, "--rule", rule)
+            quant = ("--name", rule, "--quant", self.at / rule)
+            said = self.do("judge", "quant", *both, "--texts", test, "--learnt", fit, *quant)
+            for texts in (test, some):
+                self.do("judge", "quant", *alone, "--texts", texts, *quant)
+            for where, there in (("test", "test"), ("test/learnt", "some")):
+                got, want = (np.load(self.at / at / f"{rule}.npz")["kl"] for at in (f"both/{where}", f"alone/{there}"))
+                np.testing.assert_array_equal(got, want)
+                kl[rule, there] = want.mean()
+            self.assertRegex(said, rf"{rule} +learnt from +KL {kl[rule, 'some']:.5f}")
+        heart = kl["both", "test"] / kl["plain", "test"] / (kl["both", "some"] / kl["plain", "some"])
+        self.assertGreater(heart, 1.1)
+        self.assertIn(f"By heart: {heart:.1f}", self.do("judge", "compare", *both, "--texts", test, "--learnt", fit, "--pair", "plain", "both"))
+
     def test_a_judge_that_was_never_tried_gives_no_verdict(self) -> None:
         model, test = model_in(self.at, "qwen3"), texts_in(self.at / "test.safetensors", words(4))
         judge = ("--model", model, "--texts", test, "--out", self.at / "judge")
@@ -727,6 +757,12 @@ class Trials(InAFolder):
         self.assertEqual({key: str(json.loads((self.at / "work" / "quants" / "both" / "options.json").read_text())[key]) for key in ("rule", "borrow")}, {"rule": took.split()[1], "borrow": "9.0"})
         self.assertIn(f"Came out {100 * (kl['both'] / kl['plain'] - 1):+.1f} %: as expected", book)
         self.assertIn("| little | --rule one, squares by --first 6 |", book)
+        cell = {line.split(" | ")[0][2:]: line.split(" | ")[4] for line in book.splitlines() if line.startswith("| ")}
+        old = {name: np.load(self.at / "work" / "judged" / "test" / "learnt" / f"{name}.npz")["kl"].mean() for name in ("plain", "both", "worse", "itself")}
+        heart = {name: kl[name] / kl["plain"] / (old[name] / old["plain"]) for name in ("both", "worse")}
+        self.assertEqual({name: cell[name] for name in (*old, "little")}, {"plain": f"{old['plain']:.4f}", "itself": f"{old['itself']:.4f}", "little": ""}
+                         | {name: f"{old[name]:.4f}, by heart {heart[name]:.1f}" for name in heart})  # what only the first texts were read of is not held against others of them
+        self.assertEqual("**It knows its texts by heart" in book, max(heart.values()) >= 2)
         self.assertIn("Came out +0.0 %: CLOSER than expected", book)
         self.assertEqual(kl["itself"], 0)
         self.assertIn("`make unknown` FAILED with 1: ValueError: no such form: nvfp5", book)

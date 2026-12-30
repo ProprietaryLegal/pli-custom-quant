@@ -7,6 +7,7 @@ first), whether both put the same word first, whether they differ where the orig
     judge quant    --model ORIGINAL --texts SET --out OUT --name NAME --quant FOLDER [--rule rule.json]
     judge compare  --texts SET --out OUT --pair FIRST SECOND                  is the second closer than the first?
 
+With --learnt FIT, the texts a quant learnt from, 16 of them are judged in the same walk, every kind in turn: what is won there and not on SET is learnt by heart.
 FOLDER is a whole checkpoint, plain or in NVFP4, MXFP4 or FP8, or what `make` wrote. Weights alone are judged: scales for activations in a checkpoint are not applied.
 Borders are those of 95 % when whole texts are drawn anew.
 """
@@ -27,13 +28,15 @@ from torch import Tensor
 
 from checkpoint import HEAD, is_tied
 from quality import METRICS, Groups, judge_report, parse_rule, summarize
+from texts import in_turn
 from walk import Checkpoint, Over, Source, Walk
 
 Got = dict[str, NDArray[Any]]
+LEARNT = 16  # texts learnt from: with so many what is known by heart is told to within a fifth
 
 
 class Texts:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, few: int | None = None):
         held = load_file(path)
         self.tokens: Tensor = held["tokens"].long()
         self.counted: NDArray[np.bool_] = held["counted"].bool().numpy()
@@ -42,6 +45,9 @@ class Texts:
         self.own: set[str] = set(told.get("own", ["answers"]))  # the kinds that are the model's own answers; older sets do not name them: they have one, so called
         if not len(self.kinds) == len(self.tokens) == len(self.counted):
             raise ValueError(f"{path}: kinds and texts disagree")
+        if few:
+            turn = in_turn(self.kinds, few)
+            self.tokens, self.counted, self.kinds = self.tokens[turn], self.counted[turn], [self.kinds[i] for i in turn]
 
 
 class Headed:
@@ -65,13 +71,13 @@ def source_of(folder: Path, original: Source) -> Source:
     return Headed(made, heads[0]) if heads and is_tied(json.loads((folder / "config.json").read_text())) else made
 
 
-def read(walk: Walk, tokens: Tensor, rows: int) -> Tensor:
-    """What stands behind the last layer, for every place: [texts, length, wide] on the host."""
-    walk.prove(tokens)
-    calls = walk.begin(tokens, rows)
+def read(walk: Walk, sets: list[Texts], rows: int) -> list[Tensor]:
+    """What stands behind the last layer, for every place of every set: [texts, length, wide] on the host. The weights are read once."""
+    walk.prove(sets[0].tokens)
+    calls = [walk.begin(one.tokens, rows) for one in sets]
     for number in range(len(walk.layers)):
-        walk.forward(number, calls)
-    return torch.cat([call.hidden for call in calls])
+        walk.forward(number, [call for some in calls for call in some])
+    return [torch.cat([call.hidden for call in some]) for some in calls]
 
 
 @torch.no_grad()
@@ -154,40 +160,60 @@ def enough(low: float, high: float, texts: int, share: float = 0.01) -> tuple[fl
     return least, max(1, math.ceil(texts * (least / share) ** 2))
 
 
+def by_heart(first: tuple[float, float], second: tuple[float, float]) -> float:
+    """From the KL of two quants on new texts and on texts the second learnt from: what it leaves of the first one's on the new, over what it leaves on the others. 1: nothing by heart."""
+    return second[0] / first[0] / (second[1] / first[1])
+
+
 def verdict(low: float, high: float) -> str:
     return "closer" if high < 0 else "farther" if low > 0 else "INCONCLUSIVE"
 
 
+def got_of(folder: Path, name: str) -> Got:
+    return dict(np.load(folder / f"{name}.npz"))
+
+
 def run(o: argparse.Namespace) -> None:
-    texts = Texts(o.texts)
+    texts, learnt = Texts(o.texts), Texts(o.learnt, LEARNT) if o.learnt else None
     folder = o.out / o.texts.stem
-    folder.mkdir(parents=True, exist_ok=True)
-    load: Callable[[str], Got] = lambda name: dict(np.load(folder / f"{name}.npz"))
+    heart = folder / "learnt"
+    (heart if learnt else folder).mkdir(parents=True, exist_ok=True)
     if o.what == "compare":
         if not o.pair:
             raise ValueError("judge compare needs --pair with two names judged before")
-        first, second = map(load, o.pair)
+        first, second = (got_of(folder, name) for name in o.pair)
         for kind in (*(kind for part in parts(texts) for kind in part), "all"):
             share, low, high = between(first, second, texts, kind)
             print(f"{kind:12} KL of {o.pair[1]} against {o.pair[0]}: {100 * share:+.1f} % ({100 * low:+.1f} to {100 * high:+.1f}), {verdict(low, high)}")
         least, many = enough(low, high, len(texts.kinds))
         print(f"These {len(texts.kinds)} texts tell two such quants apart from {100 * least:.1f} % up. For 1 % it would take about {many}.")
+        if learnt:
+            pair = [got_of(heart, name) for name in o.pair]
+            share, low, high = between(pair[0], pair[1], learnt, "all")
+            known = by_heart(*((float(new["kl"][texts.counted].mean()), float(old["kl"][learnt.counted].mean())) for new, old in zip((first, second), pair)))
+            print(f"On {len(learnt.kinds)} of the texts learnt from: {100 * share:+.1f} % ({100 * low:+.1f} to {100 * high:+.1f}). By heart: {known:.1f}")
         return
     if o.model is None:
         raise ValueError(f"judge {o.what} needs --model")
     source = Checkpoint(o.model)
     original = Walk(o.model, source, o.device, o.fast)
+    sets = [texts, learnt] if learnt else [texts]
     if o.what == "original":
-        save_file({"last": read(original, texts.tokens, o.rows).contiguous()}, folder / "original.safetensors")
+        save_file(dict(zip(("last", "learnt"), read(original, sets, o.rows))), folder / "original.safetensors")
         print("saved", folder / "original.safetensors")
         return
-    last = load_file(folder / "original.safetensors")["last"]
+    held = load_file(folder / "original.safetensors")
+    if learnt and "learnt" not in held:
+        raise ValueError(f"{folder}/original.safetensors was made without --learnt: run judge original again, with it")
 
     def judged(name: str, quant: Source | None) -> Got:
         """Against the original; `None` is the original once more."""
         other = original if quant is None else Walk(o.model, quant, o.device, o.fast)
-        got = distance(original, last, other, read(other, texts.tokens, o.rows), texts)
+        seen = read(other, sets, o.rows)
+        got = distance(original, held["last"], other, seen[0], texts)
         np.savez(folder / f"{name}.npz", **got)  # type: ignore[arg-type]
+        if learnt:
+            np.savez(heart / f"{name}.npz", **distance(original, held["learnt"], other, seen[1], learnt))  # type: ignore[arg-type]
         return got
 
     if o.what == "trial":
@@ -195,7 +221,7 @@ def run(o: argparse.Namespace) -> None:
             raise ValueError("judge trial needs --quant with two folders, made by the rules plain and spoiled; or --name, under which the plain one was judged before, and --quant with the other")
         again = judged("repeat", None)
         worst = float(again["kl"][texts.counted].max())
-        plain = load(o.name) if o.name else judged("plain", source_of(o.quant[0], source))
+        plain = got_of(folder, o.name) if o.name else judged("plain", source_of(o.quant[0], source))
         bad = judged("spoiled", source_of(o.quant[-1], source))
         for name, got in (("original again", again), ("plain", plain), ("spoiled", bad)):
             show(name, report(got, None, texts)["by_kind"])
@@ -208,9 +234,12 @@ def run(o: argparse.Namespace) -> None:
     if len(o.quant) != 1 or not o.name:
         raise ValueError("judge quant needs --name and one folder with --quant")
     got = judged(o.name, source_of(o.quant[0], source))
-    tried = load("repeat") if (folder / "repeat.npz").exists() else None
+    tried = got_of(folder, "repeat") if (folder / "repeat.npz").exists() else None
     told = report(got, tried, texts)
     show(o.name, told["by_kind"])
+    if learnt:
+        told["learnt"] = report(got_of(heart, o.name), None, learnt)["by_kind"]["all"]
+        show(o.name, {"learnt from": told["learnt"]})
     status = 0
     if o.rule:
         rule = parse_rule(o.rule.read_bytes())
@@ -231,6 +260,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     common(p)
     next(a for a in p._actions if a.dest == "model").required = False
     p.add_argument("--texts", type=Path, required=True)
+    p.add_argument("--learnt", type=Path, help=f"the set the quants learnt from; {LEARNT} of its texts are judged as well")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--name")
     p.add_argument("--quant", type=Path, nargs="*", default=[])
