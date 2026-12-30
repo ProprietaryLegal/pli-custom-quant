@@ -18,6 +18,7 @@ It is short. Settle the rest yourself, write it into [the plan](templates/plan.m
 | "4-bit", no form named | The form that an engine reads on those very cards today; settle it before the download. For V100 and older [Volta Builder](https://github.com/ProprietaryLegal/pli-volta-builder) names the engines. |
 | "faster" | Fewer bytes read for each word: [the head first](references/prices.md#the-head), and in a model of experts all that is not an expert. Or a form the kernels read faster. Timed on the engine beside the best other: one chat and sixteen, and with no use named neither may lose. How well the values are rounded changes no speed. |
 | "for our engine" | [A form its loader reads](references/prices.md#publish) on that very card, today. Any other is [priced](references/formats.md) before someone writes a reader. |
+| "as much as fits in full precision" | Eight bits for what counts least and 16 for the rest, before any NVFP4: at 30B that was eighteen times closer in fewer bytes ([T60](references/trials.md)). |
 | "make it fit", "for these cards" | [Budget](references/machine.md) first, the longest chats and the drafter reserved. |
 | "good at my work" | [Texts](references/fit.md) of that work. They stay on the owner's machine. |
 | "use X if needed" | Do without it first. If it is needed, say what stops there and for how long. |
@@ -55,7 +56,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | Rounding | Errors passed on, in one pass | [GPTQ](references/research.md#errors-passed-on-gptq), T10, T23, T35 |
 | One side or both | Both, columns damped by 0.1 and rows by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T32, T51 |
 | **Few texts are learnt by heart** | The book shows it beside the KL on new texts. From 2 up trust them less, as far as `gauge` says: worth 16 % at 30B, 10 % in a 35B model of experts, and it costs nothing | [KLDQ v4](references/research.md#against-learning-by-heart-kldq-v4), T50 to T55 |
-| How much text | Then this: [35 places](references/fit.md#texts-for-requantpy) for each column of the widest matrix, in a model of experts of what one expert reads; a quarter of them the model's own words. Twice as much brought a 30B 5 %, trusted no more than before | T24, T31, T32, T41, T54, T56 |
+| How much text | Then this: [35 places](references/fit.md#texts-for-requantpy) for each column of the widest matrix, in a model of experts of what one expert reads; a quarter of them the model's own words. Twice as much brought a 30B 5 % and a 35B model of experts 3 %, trusted no more than before | T24, T31, T32, T41, T54, T56, T61 |
 | Norms | Left alone; tuned after both sides they gave 0.6 % | [Norm Tweaking](references/research.md#norms), T44 |
 | Rare experts | Borrow from a layer that is well known | [FEED](references/research.md#rare-experts-feed) goes another way, T22 |
 | Drafter | Trained on the original, tested on the quant | [Speculators](references/research.md#drafters), no trial of ours |

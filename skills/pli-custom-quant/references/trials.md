@@ -14,6 +14,30 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T61. Does twice the text bring the experts more?
+- **Expected:** yes. One expert of T54 read ten places for each of its columns, where 35 is our rule.
+- **Found,** E's model, all 40 layers of experts from 730 texts for 375: 480 public for 240, 250 of RadixArk's own answers for 135. The rest as before: a quarter off, a rare expert borrows up to 4,096 places. On the 72 texts it was chosen by −3.1 % (−5.2 to −1.2). On 136 others, both beside RadixArk's 0.0483: the first 0.0433, −10.4 % (−12.1 to −8.9), this one 0.0417, **−13.8 %** (−15.4 to −12.0), closer in all eight kinds; court opinions −13.3 %, tool calls −29.6 %.
+- **So:** at the same trust twice the text brings 3 to 5 %, here as in a dense 30B (T56). The squares add up, so a second set of texts can follow later, on another machine.
+
+## T60. More room than four bits: where do the bytes go?
+- **Expected:** NVFP4 for the three tenths of the layers that count least, 16 bits for the rest, as ordered: two 32 GB cards, four million tokens of chats beside it.
+- **Found,** C, full set, 135 texts, RTX 3090. NVFP4 is the closest of ours, 8 bits are plain: 128 weights a scale, the largest over 127, no texts.
+
+| In 16 bits | In 8 | In NVFP4 | GB on the cards | KL | Same first word |
+|---|---|---|---|---|---|
+| all | | | 40 | 0 | 100 % |
+| all but the MLPs | MLPs | | **29.7** | **0.00025** | **99.5 %** |
+| table, attention | MLPs, head | | | 0.00026 | 99.5 % |
+| head and table | every layer | | | 0.00047 | 99.3 % |
+| all but the table | | table | | 0.00062 | 99.3 % |
+| all but the head | | head | | 0.00102 | 98.9 % |
+| attention | MLPs | head, table | | 0.00181 | 98.6 % |
+| seven tenths of the layers, head, table | | three tenths of the layers | 32.7 | 0.00446 | 98.0 % |
+| | | all | 16 | 0.02121 | 95.5 % |
+
+- On 144 texts that nothing was chosen by: 0.00024, 99.5 %; with the chats' keys and values in 8 bits besides 0.00028, 99.5 %. The maker's NVFP4 0.03360, 94.3 %.
+- **So:** eight bits everywhere come before four bits anywhere, and no text is needed for them. One head in four bits costs four times what all MLPs in eight do. In four bits it is cheap only beside much that is dearer (T15).
+
 ## T59. Does the judge lean toward the quant whose words it reads?
 - **Expected:** in KL no more than 3 points; in loss yes, each quant below the original on its own words. Asked because of T54.
 - **Found,** A's model, RTX 3090. The same 96 questions answered by the original, by the best other of T38, and by one of ours in NVFP4 and INT8, 45,000 places each; both quants judged on all three.
