@@ -17,7 +17,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 ## T57. What if every direction of a square were trusted by itself?
 - **Expected:** at least 5 % better on other texts than the quarter off (T51), or it is dropped. C, layers 4, 32 and 48, tight form: the directions of 286 texts, each trusted as far as 359 others bear it out.
 - **Found:** priced by those 359, 4.1 % less with the columns so treated, 6.2 % with the rows as well: 0.00143 nats a place for 0.00152. **At most,** for what a direction is worth and the price come from the same texts. The directions of 6,656 columns take a second, those of 19,968 take 18 (V100). Not judged.
-- **Where the truth is known** the two are level as well. A made-up square of 512 columns, how far the damped inverse is from the true one:
+- **Where the truth is known** plain shrinking does as well. A made-up square of 512 columns, how far the damped inverse is from the true one:
 
 | Places | As it is | Best shrinking | Directions, by a second half |
 |---|---|---|---|
@@ -53,7 +53,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **Ours, tight form** | 645 texts | 13 % off, damping 0.022 | **0.0228** | **−31.6 %** (−33.3 to −29.7) |
 
 - On public text and on its own answers alike, in each of eight kinds, by 20 to 39 %. Against the first quant −17.4 % (−19.2 to −15.5); tool calls alone, 1,291 places, 11 % farther. The forecast was too good by an eighth.
-- **By heart it knows less:** 1.7 where the first had 2.8 (T50). On the 48 texts that both learnt from it is **34 % farther** than the first (29 to 39). Whoever had judged on those would have kept the wrong one.
+- **By heart it knows less:** 1.7 where the first had 2.8 (T50). On the 48 texts that both learnt from it is **34.5 % farther** than the first (29.2 to 39.5). Whoever had judged on those would have kept the wrong one.
 - **So:** the lead over the maker's quant went from 17 to 32 %, in the same bytes and in the form that a V100 reads faster: 23.4 ms a word in place of 26.1 on our engine, one chat, one card at 185 W. **The smaller trust did it:** alone it had brought 15.8 % on thirteen layers (T51), and twice the text brought nothing on top (T56).
 
 ## T54. Do our experts win on texts of sources they never read?
