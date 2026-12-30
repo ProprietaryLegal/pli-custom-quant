@@ -1,6 +1,6 @@
 # Price, round and judge any Transformers model
 
-`scripts/requant.py` turns original weights into NVFP4, MXFP4, FP8 or INT8. One layer is in memory at a time and the maker's own code runs, so dense models, fused expert banks and unusual attention all pass the same way. Install [requirements-models.txt](https://github.com/ProprietaryLegal/pli-custom-quant/blob/main/requirements-models.txt).
+`scripts/requant.py` turns original weights into NVFP4, MXFP4, FP8 or INT8. One layer is in memory at a time and the maker's own code runs, so dense models, fused expert banks and unusual attention all pass the same way. Install [requirements-models.txt](https://github.com/ProprietaryLegal/pli-custom-quant/blob/main/requirements-models.txt). **For V100 and older** `torch==2.10.0` from `https://download.pytorch.org/whl/cu128`: newer builds leave these cards out.
 
 ## The commands
 
@@ -24,7 +24,7 @@ T="texts rows --model $MODEL --documents documents.jsonl"
 $R $T --split fit   --answers answers-fit.jsonl  --out fit.safetensors
 $R $T --split test  --answers answers-test.jsonl --out test.safetensors
 $R $T --split aside --out aside.safetensors                                    # a few for the gauge
-cp $S/templates/trials.json list.json                                            # then fill it in: the next section; "make": "--program rounding.so"
+cp $S/templates/trials.json list.json                                         # then fill it in: the next section; "make": "--program rounding.so"
 $R rehearse list.json --out rehearsal                                         # minutes: what fails, how long the rest takes
 $R trials list.json                                                           # again after every change: it does only what is open
 $R checkpoint --model $MODEL --made work/quants/ours --out public              # which form: see Publish
@@ -127,7 +127,7 @@ $R gauge  $M --squares squares --other aside
 
 One setting for the whole model: chosen matrix by matrix it gained nothing (T34).
 
-**More texts later?** Take the squares of the new ones alone, into a folder of their own, and name both: `make --squares squares more`, and `gauge` likewise. They add up as if all texts had been read at once. So a long price run can also be cut into parts, or shared among machines. Two whole sets from different collections serve as each other's gauge first.
+**More texts later?** Take the squares of the new ones alone, into a folder of their own, and name both: `make --squares squares more`, and `gauge` likewise. They add up as if all texts had been read at once. So a long price run can also be cut into parts, or shared among machines. Two whole sets from different collections serve as each other's gauge first. **No room for two?** `prices --texts more.safetensors --out squares --onto` adds the new ones into the files that lie there; every file says whose texts it holds, and none goes in twice. The squares of a 35B model of experts take 296 GB a set.
 
 **Two ways the gauge cannot tell apart, on a large model:** round every fourth layer in both and keep the rest exact. The judge tells them apart for a quarter of the rounding: at 0.6B they lay 12 % apart so, 11 % as whole quants (T46).
 
@@ -200,6 +200,7 @@ So it helps where the layer is well known and the expert is not. It does not rep
 `rehearse` foretells them for your model and machine. What they are made of:
 
 - **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares. If others keep the drive busy, take another one for `work`, or memory (`/dev/shm`) where there is room. From a hard drive read them into memory first, in one stream: `cat work/squares/* > /dev/null`. MEASURED: 180 MB/s so, 63 for four programs that read at once.
+- **Know what the drive does when its fast part is full.** A cheap 4 TB NVMe drive took 160 GB fast, then 40 to 90 MB/s, and every reader on it waited (MEASURED). Squares of a large model go into memory or onto a drive that nobody else reads from.
 - **Card:** one layer, twice that much for its squares, one batch. MEASURED: 2.4 GiB for Qwen3-0.6B.
 - **Host:** what every layer reads, 4 bytes × places × width × layers. `--every 6` keeps a sixth and walks forward twice.
 - **Rounding on a card:** [rounding.cu](../scripts/rounding.cu), compiled, by `--program`. MEASURED on an RTX 3090: all of Qwen3-0.6B in 42 s for both sides, 22 s for one.
