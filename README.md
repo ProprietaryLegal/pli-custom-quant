@@ -21,7 +21,7 @@ It works on causal Transformers models, mixtures of experts included, one layer 
 
 MEASURED 2026-12-29 on one RTX 3090, one run each, 121 texts, 25 of them the model's own answers. [Borders, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
 
-On a model of 30B the same way came **32 % closer than the maker's own retrained quant**, on public text and on the model's own answers ([T55](skills/pli-custom-quant/references/trials.md)), and in a 35B mixture of experts **10 % closer than the best published one** ([T54](skills/pli-custom-quant/references/trials.md)). With the head and the dearest matrices in INT8 the small one came 70 % closer than the best other and wrote 7 % faster in vLLM, from a larger file, 0.80 GB for 0.56 ([T42](skills/pli-custom-quant/references/trials.md)).
+On a model of 30B the same way came **32 % closer than the maker's own retrained quant**, on public text and on the model's own answers ([T55](skills/pli-custom-quant/references/trials.md)), and in a 35B mixture of experts **10 % closer than the best published one** ([T54](skills/pli-custom-quant/references/trials.md)). With its head in INT8 and 10 % more bytes for the dearest matrices the small one came 70 % closer than the best other and wrote 7 % faster in vLLM, from a larger file, 0.80 GB for 0.56 ([T42](skills/pli-custom-quant/references/trials.md)).
 
 ## Install
 
@@ -35,6 +35,8 @@ python3 -m pip install -r requirements-models.txt   # Transformers models too (P
 ./install.sh --both                                 # or --claude, --codex
 ./check.sh                                          # no card and no network needed
 ```
+
+**V100 or older:** newer builds of PyTorch leave these cards out. Ours run on `torch==2.10.0` from `https://download.pytorch.org/whl/cu128`, with the `nvcc` of CUDA 12.
 
 Start a fresh session, invoke `/pli-custom-quant` or `$pli-custom-quant` and say what you want. One sentence is enough:
 

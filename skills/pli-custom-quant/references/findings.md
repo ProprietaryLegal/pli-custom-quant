@@ -1,10 +1,10 @@
 # What the trials say
 
-[The record](trials.md), T1 to T55, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
+[The record](trials.md), T1 to T57, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
 
 ## The answer
 
-**Two steps do nearly all the work:** choose every scale by what its weights do to the output, and let later weights make good the error of earlier ones. Together they take 56 to 66 % off the KL of the plain rule, which most published quants follow. With the second side of the matrix it is 62 to 69 %. The steps cost no byte, and minutes on a small model. **At 30B they beat the maker's own retrained quant,** by 17 % at first (T32), by 32 % from five times the text, trusted less (T55). **In a 35B model of experts ours are 10 % closer than the best published ones** (T54). **Two more buy speed and closeness:** eight bits for the head, and in a model of experts for all that is not an expert (F16, F17), and 3 to 10 % more bytes where the prices say, a quarter to a half less KL (F5).
+**Two steps do nearly all the work:** choose every scale by what its weights do to the output, and let later weights make good the error of earlier ones. Together they take 56 to 66 % off the KL of the plain rule, which most published quants follow. With the second side of the matrix it is 62 to 69 %. The steps cost no byte, and minutes on a small model. **At 30B they beat the maker's own retrained quant,** by 17 % at first (T32), by 32 % once the texts were trusted less (T51, T55). **In a 35B model of experts ours are 10 % closer than the best published ones** (T54). **Two more buy speed and closeness:** eight bits for the head, and in a model of experts for all that is not an expert (F16, F17), and 3 to 10 % more bytes where the prices say, a quarter to a half less KL (F5).
 
 | KL, and change against plain | B: 2M, experts | A: 0.6B, dense | A, other texts | C: 30B, dense, public text |
 |---|---|---|---|---|
@@ -14,11 +14,11 @@
 | Scales searched by what the column reads | 0.164, −29 % | 0.093, −41 % | 0.087, −45 % | not tried |
 | Errors passed on over the columns: one side | 0.102, −56 % | 0.066, −58 % | 0.054, −66 % | not judged |
 | Over the rows too: both sides, rows damped 1 | 0.082, −64 % | 0.060, −62 % | 0.048, −69 % | **0.0304, −34 %** |
-| Both, columns damped 0.1, more collections; at 30B more text and less trust | | 0.058, −63 % | | **0.0242, −47 %** |
+| Both, texts trusted less, from more collections; at 30B from more text too | | 0.058, −63 % | | **0.0242, −47 %** |
 | Both, and 3 % more bytes where prices say | | 0.045, −72 % | | not tried |
 | The maker's own quant, retrained | | | | 0.0355, −23 % |
 
-On the 30B model's own answers both sides took 60 % off, with more text and less trust 64 %, the maker's retraining 48 % (T14, T32, T55).
+On the 30B model's own answers both sides took 60 % off, trusted less 64 %, the maker's retraining 48 % (T14, T32, T55).
 
 **What did not work, and why**
 
@@ -37,6 +37,7 @@ On the 30B model's own answers both sides took 60 % off, with more text and less
 | Three more passes, that fault mended | 7 % closer by the squares, 1.6 % farther by the judge (T35) | They learn the texts by heart (T50) |
 | A setting chosen by texts kept out of those learnt from | Up to 10 % beside the judge (T53) | They come from the same collections, whose manner is learnt as well |
 | Experts of a 35B model, fitted as closely as their texts allow | On new sources no closer than the best published ones (T54) | One expert read ten places for each of its columns. Trusted less, the same squares gave 10 % |
+| Twice the text at 30B, and half the distrust, by arithmetic | 2.6 % farther (T56) | Too much trust, or a few loud places that rule however many texts there are |
 | A damping for each matrix | Nothing (T34) | Not known |
 | Norms tuned after both sides, 30B | 0.6 % (T44) | Likely both sides leave them little to mend |
 | The mixers of a model of experts in NVFP4 | Alone 0.062, all its experts 0.036 (T43) | Not known. Every word passes them, in every layer |
@@ -59,7 +60,7 @@ On the 30B model's own answers both sides took 60 % off, with more text and less
 
 **F7. Give KL and loss.** Over 19 quants of A they rank alike (0.97). Yet a quant level with the maker's in KL lost 0.0073 more on the real next word (T13), and on B both sides won in KL and lost 0.012 in loss (0.003 to 0.020). With both sides the loss was level on public text and better on its own answers (T32). In the second test under F6 it was the other way: level in KL, perplexity 1.4 % better for the rounding. School sums are blunter still: a quant at half the KL of another got no more right, one at under a third did (T45). Sure that they can part; why is not known.
 
-**F8. How much text goes by the width of the model, which text by the work.** With 35 places for each column of the widest matrix four times as many bring little: 4 % on A, 5 % on B, one side nothing (T24, T31). At 30B twelve were too few: 26, with a limit on loud places, gave 12 % less KL (T32), 57 and less trust 17 % (T55). So a model 20,000 wide wants about 700,000 places (ESTIMATE, 35 × 20,000); [others](research.md#texts-to-learn-from) take a million and more. **In a model of experts count what one expert reads:** Qwen4's saw ten places a column, and won nothing on new sources until they were trusted less (T54). Among the places the shares decide: three times its own answers brought those 11 % closer, code 5 % farther, all together level (T41); 12 texts of code in place of 32 left code 11 % farther. More collections bring less: sixteen for three 1 to 3 % (T52). Likely.
+**F8. How much text goes by the width of the model, which text by the work.** With 35 places for each column of the widest matrix four times as many bring little: 4 % on A, 5 % on B, one side nothing (T24, T31). At 30B twelve were too few: 26, with a limit on loud places, gave 12 % less KL (T32). **Trust comes before number:** 57 places gave no more there than 26 that were trusted less, and on A three times the text brought 9 % at damping 0.01, 3 % at 0.1 (T56). So a model 20,000 wide wants about 700,000 places at most (ESTIMATE, 35 × 20,000); [others](research.md#texts-to-learn-from) take a million and more. **In a model of experts count what one expert reads:** Qwen4's saw ten places a column, and won nothing on new sources until they were trusted less (T54). Among the places the shares decide: three times its own answers brought those 11 % closer, code 5 % farther, all together level (T41); 12 texts of code in place of 32 left code 11 % farther. More collections bring less: sixteen for three 1 to 3 % (T52). Likely.
 
 **F9. A rare expert borrows from a layer that is well known:** 11 to 39 % less KL. From an unknown one it loses 11 % (T22). Likely, one small model.
 
@@ -79,7 +80,7 @@ On the 30B model's own answers both sides took 60 % off, with more text and less
 
 **F17. In a model of experts the rest is what a word reads: give it 8 bits.** In Qwen4-35B-A3B it is nine tenths of 5.2 GB, and the best published NVFP4 leaves it in 16 bits. In 8 bits it added 2.9 % to the KL of the best published experts and takes 44 % off the bytes (T43, ESTIMATE). In NVFP4 its kinds cost 0.012 to 0.062 each. Hint: one model, not timed.
 
-**F18. A quant learns few texts by heart.** Judge it on new ones, and hold beside that what it gains on those it learnt from: at 30B it was 71 % closer than the maker's there, 17 % on new ones; in law 86 and 17 % (T50). Passing errors on does it, a search does not. So every figure from the texts learnt from flatters: the foretold cost (F4), three more passes (T35), weak damping. Half lies in the texts, and more of them cure it; half in the manner of their collections (T52). **Learn from more, and trust few texts less.** A quarter off all that two columns seem to have in common took 16 % off the KL at 30B, in every kind of text, and 10 % in Qwen4's experts; damping 0.1 alone took 6 % (T51, T54). On small models with text enough it cost up to 5 %: the gauge tells (F4). Both remedies together took the 30B quant from 17 to 32 % ahead of the maker's (T55). Sure, on two large models. **We had read of it.** Someone who had rounded this very model says on the card that few texts are learnt by heart, and by how much to trust them less. Our sweep noted two other figures from that card and passed this one over. *Ask of every source: how many words, from how many collections, how damped, how shrunk?*
+**F18. A quant learns few texts by heart.** Judge it on new ones, and hold beside that what it gains on those it learnt from: at 30B it was 71 % closer than the maker's there, 17 % on new ones; in law 86 and 17 % (T50). Passing errors on does it, a search does not. So every figure from the texts learnt from flatters: the foretold cost (F4), three more passes (T35), weak damping. Half lies in the texts, and more of them cure it; half in the manner of their collections (T52). **Trust them less; more text comes second.** A quarter off all that two columns seem to have in common took 16 % off the KL at 30B, in every kind of text, and 10 % in Qwen4's experts; damping 0.1 alone took 6 % (T51, T54). That took the 30B quant from 17 to 32 % ahead of the maker's (T55). Small models foretell the damping, not the quarter: with text enough it cost them up to 5 %. The gauge tells (F4), again when the texts grow (T56). Sure, on two large models. **We had read of it.** Someone who had rounded this very model says on the card that few texts are learnt by heart, and by how much to trust them less. Our sweep noted two other figures from that card and passed this one over. *Ask of every source: how many words, from how many collections, how damped, how shrunk?*
 
 ## Forecasts and results
 
@@ -96,7 +97,7 @@ On the 30B model's own answers both sides took 60 % off, with more text and less
 | Speed of three forms: 6, 12 and 14 to 17 % | 0, 5 and 11 %, and not for the reason given (T19) |
 | Time of a step known from a smaller model | A third too short (T30) |
 
-Of the 24 trials of this requant five had a figure that somebody wrote down before the run, six only the tool's own, thirteen none. Where one stood, the error showed within the hour.
+Of the first 24 trials (T9 to T32) five had a figure that somebody wrote down before the run, six only the tool's own, thirteen none. Where one stood, the error showed within the hour.
 
 ## Where the time went
 
@@ -125,11 +126,11 @@ The second released the lesser quant, because no page said of which weights more
 
 ## Open, in the order worth trying
 
-1. **At 30B: a lower limit on loud places,** priced 8 % closer than today's (T37); still more text; and one side beside both.
+1. **At 30B: a lower limit on loud places,** priced 8 % closer than today's in every kind of matrix (T37). If it holds: does more text help then, where it did not before (T56)? And one side beside both.
 2. **The drafter's accepted words.** UPSTREAM (second test under F6): on structured text the rounding of the original accepted 92.9 %, the maker's quant 96.3 %, and was 9 % slower. Count them before a quant goes into service.
 3. **Four-bit scales pay for FP8.** They free 5.6 % of the bytes (ESTIMATE, 4.25 for 4.5 bits); F5 needs 3 %. The quant would be smaller, faster and closer at once.
 4. **The speed of a model of experts with all else in 8 bits** (F17): by its bytes the largest gain that is left.
 5. **Tool calls** among the texts: 0.3 % of the places so far.
 6. **Values with a signed scale** with both sides: −16 % with one (T10). Needs its own kernel.
-7. **How much of a quarter off for how much text?** At 30B anything from a quarter to a half did as well (T51); T55 took half as much for twice the text, by arithmetic, not by trial.
+7. **Every direction trusted by itself:** at most 6 % beyond the quarter at 30B (T57). Wants a third set of texts.
 8. **Own answers among the gauge's texts.** So far it goes by public ones alone.

@@ -1,10 +1,10 @@
 # What have others made of this model?
 
-Ask before any work. Someone may have done it, and what they learnt is free.
+Ask before any work. Someone may have done it, and what they learnt is free. `$R` is `requant.py`, as in [the commands](prices.md#the-commands).
 
 ```sh
-python3 scripts/requant.py others list ORG/MODEL --form nvfp4
-python3 scripts/requant.py others same ORG/MODEL ORG/QUANT
+$R others list ORG/MODEL --form nvfp4
+$R others same ORG/MODEL ORG/QUANT
 ```
 
 `list` finds the quants that name the model as their base, and those that only bear its name: look what those were made from. `same` reads a few megabytes of both and answers two questions:
@@ -27,7 +27,7 @@ python3 scripts/requant.py others same ORG/MODEL ORG/QUANT
 **One judge for all.** KL figures from two tests cannot be compared: texts, precision and activations differ. Fetch the quant and put it on [the list](prices.md#the-list), or run your own judge on it:
 
 ```sh
-python3 scripts/requant.py judge quant --model ORIGINAL --texts test.safetensors --out judge --name theirs --quant THEIR_FOLDER
+$R judge quant --model ORIGINAL --texts test.safetensors --out judge --name theirs --quant THEIR_FOLDER
 ```
 
 It reads plain weights, NVFP4 and INT8 from Model Optimizer and llm-compressor, DeepSeek's MXFP4 and FP8 with one scale a matrix. It judges weights alone.

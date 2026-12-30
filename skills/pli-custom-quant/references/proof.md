@@ -19,16 +19,17 @@ Read the book of `trials` in this order:
 
 ## The judge
 
-For a Transformers model `requant.py judge` runs the original and the quant layer by layer. `trials` calls it for every quant of a list; by hand:
+For a Transformers model `requant.py judge` runs the original and the quant layer by layer. `trials` calls it for every quant of a list; by hand, `$R` as in [the commands](prices.md#the-commands):
 
 ```sh
 J="--model $MODEL --texts test.safetensors --out judge"
-python3 scripts/requant.py judge original $J
-python3 scripts/requant.py judge trial $J --quant plain spoiled        # judges both, and the original once more
-python3 scripts/requant.py judge quant $J --name both --quant both --rule "$RUN/rule.json"
-python3 scripts/requant.py judge compare $J --pair plain both
+$R judge original $J
+$R judge trial $J --quant plain spoiled        # judges both, and the original once more
+$R judge quant $J --name both --quant both --rule rule.json
+$R judge compare $J --pair plain both
 ```
 
+* **Its texts come from collections that nothing was learnt from.** Give `--learnt fit.safetensors` and it stops if they share one. A judge from the same collections hid that experts of ours were no better than the best published ([T54](trials.md)).
 * **The original against itself must give 0.** Whatever it gives is the floor.
 * **A quant spoiled on purpose must be farther.** `make --rule spoiled` sets every hundredth code one level too high. If the judge cannot see that, take more texts.
 * **A rule written before** (`--rule`) turns the figures into pass, fail or inconclusive: [rule.json](../templates/rule.json), [registered](#another-runtime) if the decision is contested.

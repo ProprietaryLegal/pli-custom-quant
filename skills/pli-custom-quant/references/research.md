@@ -30,7 +30,7 @@ Albert Tseng and two others, *Model-Preserving Adaptive Rounding*, 2025. [arXiv 
 Akahsizrr, *Muse-Glimmer-1.5-30B-KLDQ-v4-GGUF*, 2026. [Card, 19 December](https://huggingface.co/Akahsizrr/Muse-Glimmer-1.5-30B-KLDQ-v4-GGUF/tree/ceddba8cf73e74c76dae1dfb22422260ef6536ac)
 
 - **Showed:** a quarter off everything beside the diagonal of the columns' square, and 5 % of the mean diagonal on top, "to prevent overfitting to low-variance calibration directions". On eight layers and texts not learnt from this beat both the full square and the diagonal alone; no figures. It had learnt from 131,072 words.
-- **Here:** at 30B with 26 places for each column 16 % less KL, in every kind of text; damping 0.1 alone 6 %. In a 35B model of experts 10 % (T54). With more text beside it the 30B quant went from 17 to 32 % ahead of the maker's (T55). At 0.6B with 12 places each took 5 to 6 % off; on a small model of experts with enough text it cost 5 % (T51). We damp by 0.1, and `gauge` decides on the quarter (T53).
+- **Here:** at 30B with 26 places for each column 16 % less KL, in every kind of text; damping 0.1 alone 6 %. In a 35B model of experts 10 % (T54). With it the 30B quant went from 17 to 32 % ahead of the maker's (T55). At 0.6B with 12 places each took 5 to 6 % off; on a small model of experts with enough text it cost 5 % (T51). We damp by 0.1, and `gauge` decides on the quarter (T53).
 - **In:** `make --shrink 0.25 --damp 0.05`; among the ways that `gauge` tries.
 - **Open it** before you fit a wide model to few texts. Our own sweep for this very model had read this card, noted two other figures and passed over this one.
 
@@ -77,7 +77,7 @@ What others learn from when they pass errors on, and what we did:
 
 | Who, for what | Words | Against learning by heart |
 |---|---|---|
-| YAQA | 20 million by the sketch we use. By its other one, Qwen3-8B at 2 bits, 4 million gave KL 0.227 and 130 million 0.205 | Next to no damping: 0.0001 |
+| YAQA | 20 million by the sketch we use. By its other one, Qwen3-8B at 2 bits, 4 million gave KL 0.227, 16 million 0.212 and 130 million 0.205 | Next to no damping: 0.0001 |
 | H-Scale, NVFP4 | 34 million | |
 | [GSQ](https://arxiv.org/abs/2604.18556v3) (Alireza Dadgarnia and six others, 2026), 2 bits | 17 million | Three collections, not one: Qwen3.6-35B-A3B scored 2.6 points higher |
 | G²PTQ | 2 million; experts 17 million | |
@@ -86,7 +86,7 @@ What others learn from when they pass errors on, and what we did:
 | **We, the same model,** first quant | 0.23 million, 12 for each column | Nothing: it knew them by heart (T50) |
 | **We,** the last quant | 1.15 million, 57 for each column | Shrinking by 13 %, damping 0.022 (T55) |
 
-**A method comes with its amount of text.** We took YAQA's rule and a hundredth of its words. Take both, or trust the few less (T51).
+**A method comes with its amount of text.** We took YAQA's rule and a hundredth of its words. Trust the few less (T51): that did more than twice the words (T56).
 
 - Miles Williams and Nikolaos Aletras, *On the Impact of Calibration Data in Post-training Quantization and Pruning*, 2023, [arXiv 2311.09755v2](https://arxiv.org/abs/2311.09755v2). Fifty sets of texts moved GPTQ's mean score on OPT-6.7B by up to 1.6 points.
 - Shigeng Wang and four others, *Attend to Your Own Thoughts*, 2026, [arXiv 2608.01078v1](https://arxiv.org/abs/2608.01078v1). Three-valued weights: a reasoning model collapses on mathematics and code unless it learns from its own reasoning.

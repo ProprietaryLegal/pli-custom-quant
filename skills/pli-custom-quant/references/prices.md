@@ -4,24 +4,27 @@
 
 ## The commands
 
-Save them as a script: with `set -e` no step starts without the one before it.
+Save them as a script: with `set -e` no step starts without the one before it. **Never work in the skill's own folder:** with a file of yours in it, it can no longer be updated.
 
 ```sh
 set -e
+S=~/.claude/skills/pli-custom-quant                                           # Codex: ~/.codex/skills/pli-custom-quant
+mkdir -p /own/disk/run && cd /own/disk/run
+R="python3 $S/scripts/requant.py"
 HF_HUB_DISABLE_XET=1 hf download ORG/MODEL --local-dir $MODEL                 # to the machine's own disk, in the background; look after a minute whether it grows
-nvcc -O3 -std=c++17 --shared -Xcompiler -fPIC -arch=all-major scripts/rounding.cu -o rounding.so     # once: rounding on a card many times faster
+nvcc -O3 -std=c++17 --shared -Xcompiler -fPIC -arch=all-major $S/scripts/rounding.cu -o rounding.so     # once: rounding on a card many times faster. A V100: nvcc of CUDA 12
 
-R="python3 scripts/requant.py"
 $R untie --model $MODEL --out untied; MODEL=untied                            # only if config.json says "tie_word_embeddings": true (see The head)
 M="--model $MODEL --device cuda:0 --fast"                                     # a processor: leave out the last two. A card others use: --memory 5 (GiB), in the list as well
 $R texts fetch --out documents.jsonl                                          # or write your own, a line a text
 # a 30B model wants more: fetch --each 100 --characters 12000 here and rows --length 2048 below. rehearse says from how many places a column learns
+# too large for one card: start the original in the engine and add --server http://localhost:8000 to the next line; for V100 cards Volta Builder names the engines
 for s in fit test; do $R texts answers $M --rows 8 --documents documents.jsonl --split $s --out answers-$s.jsonl; done
 T="texts rows --model $MODEL --documents documents.jsonl"
 $R $T --split fit   --answers answers-fit.jsonl  --out fit.safetensors
 $R $T --split test  --answers answers-test.jsonl --out test.safetensors
 $R $T --split aside --out aside.safetensors                                    # a few for the gauge
-cp templates/trials.json list.json                                            # then fill it in: the next section; "make": "--program rounding.so"
+cp $S/templates/trials.json list.json                                            # then fill it in: the next section; "make": "--program rounding.so"
 $R rehearse list.json --out rehearsal                                         # minutes: what fails, how long the rest takes
 $R trials list.json                                                           # again after every change: it does only what is open
 $R checkpoint --model $MODEL --made work/quants/ours --out public              # which form: see Publish
@@ -29,7 +32,7 @@ $R engine loss  --texts test.safetensors --judged work/judged ours=http://localh
 $R engine speed --texts test.safetensors theirs=http://localhost:8002 ours=http://localhost:8001
 ```
 
-The three sets come from different collections; `texts` refuses a source that is in two. A model without a chat form has no `answers`. `trials` calls `prices`, `gauge`, `make` and `judge`; each also works alone. **For a model under 2 GB leave out `rehearse`:** the list itself takes minutes.
+The three sets come from different collections, for the judge must not know what was learnt from. A set names its collections; `trials`, `gauge` and `judge` stop where two sets share one, **also when two people made them** ([T54](trials.md)). A model without a chat form has no `answers`. `trials` calls `prices`, `gauge`, `make` and `judge`; each also works alone. **For a model under 2 GB leave out `rehearse`:** the list itself takes minutes.
 
 ## The list
 
@@ -51,7 +54,13 @@ The gauge runs once; `work/gauge.json` keeps its answer for every `gauged` quant
 
 **If a step fails,** its log is named, what does not need it goes on, and the same command takes it up again. A step without a word for five minutes is asked where it stands, and the answer is in its log.
 
-**Several cards:** `--device cuda:0,cuda:1` for `prices`, `gauge` and `make`, one process a card. **Several machines:** a folder all of them see, the same command on each with `--at NAME`, and in the list:
+**Several cards:** one process a card for `prices`, `gauge` and `make`; the judge takes one card. In the list:
+
+```json
+"options": {"prices": "--fast --device cuda:0,cuda:1", "make": "--program rounding.so --device cuda:0,cuda:1", "judge": "--fast --device cuda:0"}
+```
+
+**Several machines:** a folder all of them see, the same command on each with `--at NAME`, and in the list:
 
 ```json
 "places": {
@@ -73,7 +82,7 @@ Know its limits:
 - It is right for small errors. In our test on small random models it foretold the KL of a change within 15 percent on average, single matrices within a factor of two.
 - Whole quants cost more than the sum: see the last column under [Measured](#measured).
 - **It does not see an expert exchanged for another.** A changed router input can do that. The judge does see it.
-- **A few places can rule a matrix.** `prices` shows the loudest ten. If 0.1 % of the places hold most of one, try `prices --most 0.1` with `make --damp-out 0.1`, and judge it beside the usual setting ([T37](trials.md)). At 30B the limit and three times the public text, rows still damped by 1, took 12 % off (T32).
+- **A few places can rule a matrix.** `prices` shows the loudest ten. If 0.1 % of the places hold most of one, try `prices --most 0.1` with `make --damp-out 0.1`, and judge it beside the usual setting ([T37](trials.md)). At 30B the limit and three times the public text, rows still damped by 1, took 12 % off (T32); there 0.001 is foretold 8 % closer than 0.1 (T37).
 - **It cannot choose between ways of rounding.** Squares flatter the rule that was fitted to them, up to four times ([F4](findings.md#findings)). Those of other texts can: [the gauge](#the-damping).
 
 ## Choose
@@ -117,6 +126,8 @@ $R gauge  $M --squares squares --other aside
 ```
 
 One setting for the whole model: chosen matrix by matrix it gained nothing (T34).
+
+**More texts later?** Take the squares of the new ones alone, into a folder of their own, and name both: `make --squares squares more`, and `gauge` likewise. They add up as if all texts had been read at once. So a long price run can also be cut into parts, or shared among machines. Two whole sets from different collections serve as each other's gauge first.
 
 **Two ways the gauge cannot tell apart, on a large model:** round every fourth layer in both and keep the rest exact. The judge tells them apart for a quarter of the rounding: at 0.6B they lay 12 % apart so, 11 % as whole quants (T46).
 
@@ -188,7 +199,7 @@ So it helps where the layer is well known and the expert is not. It does not rep
 
 `rehearse` foretells them for your model and machine. What they are made of:
 
-- **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares. If others keep the drive busy, take another one for `work`, or memory (`/dev/shm`) where there is room.
+- **Disk:** 2 × (rows² + columns²) bytes a matrix for the squares. If others keep the drive busy, take another one for `work`, or memory (`/dev/shm`) where there is room. From a hard drive read them into memory first, in one stream: `cat work/squares/* > /dev/null`. MEASURED: 180 MB/s so, 63 for four programs that read at once.
 - **Card:** one layer, twice that much for its squares, one batch. MEASURED: 2.4 GiB for Qwen3-0.6B.
 - **Host:** what every layer reads, 4 bytes × places × width × layers. `--every 6` keeps a sixth and walks forward twice.
 - **Rounding on a card:** [rounding.cu](../scripts/rounding.cu), compiled, by `--program`. MEASURED on an RTX 3090: all of Qwen3-0.6B in 42 s for both sides, 22 s for one.

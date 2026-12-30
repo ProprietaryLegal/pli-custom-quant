@@ -14,10 +14,38 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
-## T55. What do more text and less trust bring at 30B together?
-- **Expected,** C, all layers: both sides from 645 texts in place of 142, 57 places for each column of the widest matrix in place of 12, more than half of them from seventeen other collections. What two columns seem to have in common shrunk by 13 %, damping 0.022: T51's quarter, scaled to so much text. Loud places limited to 0.1 (T37), tight form (T47). KL 0.020 on the full set; the first quant had 0.0276, the maker's has 0.0333.
-- **Found:** 0.0228. **31.6 % closer than the maker's quant** (29.7 to 33.3), on public text and on its own answers alike, in each of eight kinds, by 20 to 39 %. 17.4 % closer than the first (15.4 to 19.4); tool calls alone, 1,291 places, 11 % farther. The forecast was too good by an eighth.
-- **So:** the lead over the maker's quant went from 17 to 32 %, in the same bytes and in the form that a V100 reads faster: 23.4 ms a word in place of 26.1 on our engine, one chat, one card at 185 W. What the text did alone and what the smaller trust, nobody has judged at all layers.
+## T57. What if every direction of a square were trusted by itself?
+- **Expected:** at least 5 % better on other texts than the quarter off (T51), or it is dropped. C, layers 4, 32 and 48, tight form: the directions of 286 texts, each trusted as far as 359 others bear it out.
+- **Found:** priced by those 359, 4.1 % less with the columns so treated, 6.2 % with the rows as well: 0.00143 nats a place for 0.00152. **At most,** for what a direction is worth and the price come from the same texts. The directions of 6,656 columns take a second, those of 19,968 take 18 (V100). Not judged.
+- **So:** not in the tool. A fair trial wants three sets of texts: two to learn from, one for the price.
+
+## T56. Does twice the text bring more, once it is trusted less?
+- **Expected:** yes, for what chance puts into a square falls with the number of texts. No figure was written.
+- **Found at 30B: no.** C, thirteen layers, tight form. From 645 texts, 57 places a column, with 13 % off and damping 0.022, scaled to so much text by that very sum: KL 0.00553. From the 286 of T51, 26 places, a quarter off and damping 0.05: 0.00539. **+2.6 %** (0.1 to 5.1); code +9.8 % (4 to 16), the model's own answers level.
+- **On small models yes, a little,** the trust left alone; KL against the smaller set:
+
+| Places a column | Damping 0.01 | 0.1 | A quarter off, 0.05 |
+|---|---|---|---|
+| A, 12 to 37 | −9.0 % (−11.4 to −6.7) | −3.1 % (−5.1 to −1.2) | −2.0 % (−3.9 to −0.1) |
+| A, 37 to 132 | −3.5 % (−5.1 to −1.8) | −5.9 % (−8.4 to −3.5) | −5.3 % (−7.2 to −3.2) |
+| B, 4 to 17 | −11.7 % (−14.9 to −8.8) | −10.9 % (−13.3 to −8.6) | −5.7 % (−7.8 to −3.4) |
+| B, 17 to 70 | −7.0 % (−9.4 to −4.5) | −2.7 % (−5.2 to −0.2) | −7.4 % (−9.5 to −5.3) |
+
+- **So:** few texts want less trust first. That costs nothing and brings most; three to four times the text on top brought the small models 2 to 11 %. **Do not trust them more again by arithmetic** when they grow: on A 0.1 was still the best at 132 places. `gauge` measures it.
+- Open: whether at 30B it was the trust, set too high, or a few loud places that rule its squares however many texts there are (T37).
+
+## T55. How far ahead of the maker's quant does less trust bring a 30B?
+- **Expected,** C, all layers, both sides: 645 texts in place of 142, 57 places for each column of the widest matrix in place of 12, more than half of them from seventeen other collections. What two columns seem to have in common shrunk by 13 %, damping 0.022: T51's quarter, scaled to so much text. Loud places limited to 0.1 (T37), tight form (T47). KL 0.020 on the full set.
+- **Found:**
+
+| All layers | Learnt from | Trust | KL | Against the maker's |
+|---|---|---|---|---|
+| The maker's own, retrained | | | 0.0333 | |
+| Ours, the first (T32) | 142 texts | damping 0.01 | 0.0276 | −17 % (−19 to −15) |
+| **Ours, tight form** | 645 texts | 13 % off, damping 0.022 | **0.0228** | **−31.6 %** (−33.3 to −29.7) |
+
+- On public text and on its own answers alike, in each of eight kinds, by 20 to 39 %. Against the first quant −17.4 % (−19.2 to −15.5); tool calls alone, 1,291 places, 11 % farther. The forecast was too good by an eighth.
+- **So:** the lead over the maker's quant went from 17 to 32 %, in the same bytes and in the form that a V100 reads faster: 23.4 ms a word in place of 26.1 on our engine, one chat, one card at 185 W. **The smaller trust did it:** alone it had brought 15.8 % on thirteen layers (T51), and twice the text brought nothing on top (T56).
 
 ## T54. Do our experts win on texts of sources they never read?
 - **Expected:** no figure was written. The first judge had drawn its texts from the very files the experts learnt from, 14 of them the same. A second was made before the first was believed.
@@ -45,6 +73,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 
 - On B with 4 and 70 places it was 1 to 5 % off; 24 texts foretold no better than eight.
 - **Where it matters most it was right to half a percent:** on C four quants in the judge's order and distance, 0.836, 0.834, 0.833 and 0.837 of what 359 other texts foretold. By their own squares the closest of the four came last.
+- **Is that factor one for every quant of a model?** On the small ones within 3 to 8 %: on A 11.2 to 11.8 for seven quants, four of 28 layers priced, on B 1.24 to 1.33 for twelve, whose KL ran from 0.079 to 0.100. Less trust has the higher factor, so it looks a little better than it is. Another model or other texts, another factor: it ranks ways, and foretells KL only once one quant has been judged.
 - **Which texts stand for which kind?** On A with 12 places, four texts of one collection alone beside the judge's word for that kind; change for 0.1, the quarter and 1:
 
 | Kind | Judge | Closest | Others |
@@ -84,6 +113,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | C, 26, thirteen layers | 0.0060; tight form 0.0064 | **−6.4 %** (−8.4 to −4.4) | tight form **−15.8 %** (−17.7 to −13.8) | |
 
 - C learnt from 286 texts, 528,000 places. The quarter off helped in all eight kinds, and more than paid for the tight form (T47): 10.6 % under the ordinary one without it.
+- **The small models foretold the damping, not the quarter.** Where C gained by it, priced by 359 other texts: down projections −22 %, gate and up −16 %, Q, K and V −12 to −13 %, O −8 %. Few places a column do not explain it: gate and up have 79 there. Likely a few loud places rule its squares, so that 286 texts count for fewer (T37). Not tested.
 - **How strong hardly matters there.** By the squares of 359 other texts, four layers: a quarter off −17 %, half off −16 %, a quarter off with damping 0.3 −17 %. The rows trusted less as well: nothing, or worse.
 - On the texts learnt from 0.01 looks best or level every time, by up to 30 %: who looks only there never finds this.
 - **So:** damp the columns by 0.1: clear gains on A and C, no clear loss. `make` does so from here on, 0.01 before. The quarter off is worth far more at 30B and costs 5 % on B: `gauge` tells which a model wants (T53).
@@ -226,7 +256,7 @@ C by kind, KL in thousandths, ours and the maker's:
 | 0.01 | −5.4, −3.1 % | +4.6, +12.4 % | +2.4, +1.9 % | −0.5, −2.2 % | +0.7, +2.0 % | −0.5, −4.6 % |
 
 - **Against the usual setting** (no limit, rows 1) a limit of 0.1 with rows 0.1 gives −1.3 % (−3.2 to +0.6) and −3.2 % (−6.4 to +0.4) on A, −7.9 % (−10.5 to −5.4) and −5.6 % (−8.6 to −2.5) on B.
-- **Later, at 30B,** attention of four layers, learnt from 359 texts and priced by 286 others: a limit of 0.01 −5.9 %, of 0.001 −8.3 % against 0.1. Not judged.
+- **Later, at 30B,** four layers, learnt from 359 texts and priced by 286 others: a limit of 0.001 costs **8.2 % less** than one of 0.1, in all eight kinds of matrix, by 5 to 12 %; 0.01, tried on attention alone, 5.9 % less. One place had held 25 % of a query matrix's mass. Not judged.
 - **So:** a limit of 0.1 lets the rows be damped less. The usual setting stays until a model with a place that rules a matrix has been judged. 43 minutes, 30 quants, a busy card.
 
 ## T36. Do T23, T25 and T27 come out again, from one command?
