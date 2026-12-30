@@ -15,7 +15,7 @@
 - **Against it, first less trust:** `make --shrink 0.25 --damp 0.05` in place of damping 0.1. That took 16 % off at 30B, 10 % in a 35B model of experts, and cost 5 % on a small one (T51, T54): a `gauged` quant finds out. **Then more text:** three to four times as much brought small models 2 to 11 %, twice as much a 30B 5 %; trusted more again, nothing (T56). Only the new texts need [squares](prices.md#the-damping).
 - **A quarter of the places in the model's own words,** in both sets, counted only where it speaks: so `fetch` brings three times as many questions as texts of a kind. Raised from a tenth to three tenths of `fit`, they brought its own answers 11 % closer and code 5 % farther, all together level (T41). Four times the public text alone made its own answers 6 % worse (T24).
 - **For work of one kind** write `documents.jsonl` yourself, a line a text: `{"split", "kind", "source", "text"}`, and `"prompt": true` for a question to the model, with a kind of its own. `source` is the collection, then `#` and a number. One collection, one split: where two sets share one, the tools stop.
-- **A model too large for one card** answers from the server that runs it: `texts answers --server`. For the judge that server runs the original. To learn from, a quant's answers did no worse at 30B (T56).
+- **A model too large for one card** answers from the server that runs it: `texts answers --server`. If only a quant of it runs there, its words do for learning (T56) and for KL, not for the loss on the real next word (T59).
 
 What follows is for traces of a running system: routing, experts, packs of `quant.py`.
 

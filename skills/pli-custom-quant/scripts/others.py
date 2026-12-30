@@ -89,6 +89,10 @@ class Far(Checkpoint):
                 if name != "__metadata__":
                     start, stop = held["data_offsets"]
                     self.at[name] = (held["dtype"], held["shape"], file, 8 + size + start, 8 + size + stop)
+        for name, (kind, shape, file, start, stop) in list(self.at.items()):  # a bank of experts in one piece: published quants have each expert for itself
+            if len(shape) == 3 and (bank := re.fullmatch(r"(.*\.experts)\.(\w+)", name)):
+                size = (stop - start) // shape[0]
+                self.at |= {f"{bank[1]}.{i}.{bank[2]}.weight": (kind, shape[1:], file, start + i * size, start + (i + 1) * size) for i in range(shape[0])}
         self.places, self.names = {name: place[2] for name, place in self.at.items()}, plain_names(self.at)
 
     def form(self, name: str) -> tuple[str, list[int]]:
@@ -118,9 +122,12 @@ def same(original: Far, quant: Far, most: int = 48) -> tuple[int, int, int]:
 
 def like_plain(original: Far, quant: Far, count: int = 4) -> tuple[float, float] | None:
     """The share of codes and of scales that the makers' plain rule gives as well, with the quant's own matrix scales. Of the smallest NVFP4 matrices, evenly through the model."""
-    fours = [name for name in quant.names if name in original.at and any(name + end in quant.at for end in ("_scale_2", "_global_scale"))]
+    fours = [name for name in quant.names if any(name + end in quant.at for end in ("_scale_2", "_global_scale"))]
     if not fours:
         return None
+    if not (fours := [name for name in fours if name in original.at]):
+        print("INCONCLUSIVE, by which rule: none of its NVFP4 matrices has a name that the original knows")
+        raise SystemExit(3)
     size = lambda name: torch.Size(original.form(name)[1]).numel()
     least, codes, scales = min(map(size, fours)), [], []
     for name in evenly([name for name in fours if size(name) == least], count):

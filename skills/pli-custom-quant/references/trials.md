@@ -14,6 +14,18 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T59. Does the judge lean toward the quant whose words it reads?
+- **Expected:** in KL no more than 3 points; in loss yes, each quant below the original on its own words. Asked because of T54.
+- **Found,** A's model, RTX 3090. The same 96 questions answered by the original, by the best other of T38, and by one of ours in NVFP4 and INT8, 45,000 places each; both quants judged on all three.
+
+| Who wrote | KL: the other's | Ours | Ours against it | Loss over the original's: the other's | Ours |
+|---|---|---|---|---|---|
+| The original | 0.1091 | 0.0367 | −66.4 % (−67.7 to −65.1) | +0.106 | +0.042 |
+| The other quant | 0.1087 | 0.0358 | −67.1 % (−68.3 to −65.8) | **−0.064** | +0.026 |
+| Ours | 0.1095 | 0.0367 | −66.5 % (−67.5 to −65.4) | +0.093 | **−0.016** |
+
+- **So:** KL can be judged on anybody's words. The loss on the real next word cannot: a quant that lies below the original there has read itself. Take that loss on public text, or on answers that the original wrote.
+
 ## T58. Is another's rounding of the 30B closer than the maker's quant?
 - **Expected:** no figure of ours. [Its page](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-NVFP4) says 29 % closer: 159 windows of 512 tokens from WikiText-2, chats and held-out text (UPSTREAM).
 - **Found,** C, full set, 135 texts, RTX 3090. Xylolabs' NVFP4, 21.45 GB for the maker's 17.40: rounded from the original, not by the plain rule (`others same`). KL 0.0312 for 0.0333, **−6.2 %** (−9.6 to −2.9): public text −14.1 % (−18.7 to −9.3), **the model's own answers +9.2 %** (+5.4 to +13.8). Ours of T55 is 27.0 % closer than it (24.6 to 29.3).
@@ -88,16 +100,16 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 - **So:** the lead over the maker's quant went from 17 to 32 %, in the same bytes and in the form that a V100 reads faster: 23.4 ms a word in place of 26.1 on our engine, one chat, one card at 185 W. **The smaller trust did it:** alone it had brought 15.8 % on thirteen layers (T51). The further texts brought nothing, for they were trusted more again (T56). From 1,459 texts, a quarter off, it is being made once more.
 
 ## T54. Do our experts win on texts of sources they never read?
-**Experts alone.** Ours were judged with all else the original's; [RadixArk's file](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4) whole, and there the table of word groups stands in eight bits. What that costs is in its figure and not in ours. The package as it goes out is being judged (2026-12-30, 05:15 UTC), another published quant as well.
-
 - **Expected:** no figure was written. The first judge had drawn its texts from the very files the experts learnt from, 14 of them the same. A second was made before the first was believed.
-- **Found,** E, 72 texts of three other sources, 147,000 places: the experts rounded by both sides, columns damped 0.01, came to KL 0.0392, RadixArk's to 0.0391: +0.3 % (−1.7 to +2.2). Law −3.5 % (−6.2 to −0.9), prose level, code +7.2 % (2.1 to 12.5). **No better.**
+- **Found,** E, 72 texts of three other sources, 147,000 places: the experts rounded by both sides, columns damped 0.01, came to KL 0.0392, [RadixArk's](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4) to 0.0391: +0.3 % (−1.7 to +2.2). Law −3.5 % (−6.2 to −0.9), prose level, code +7.2 % (2.1 to 12.5). **No better.**
 - **Why:** they had read 648,000 places. Of 256 experts 8 serve a word, so each saw 20,000, **ten for each of its columns.** That is where A knew its texts by heart (T51).
 - **The same squares, trusted less:** a quarter off with damping 0.05 (T51), and 4,096 places borrowed from the layer's average in place of 256. KL 0.0354, **9.6 % closer than RadixArk's** (7.7 to 11.4): prose 8, law 12, code 8 %. Twelve minutes on four cards.
-- **Once more, on texts that no trial had seen:** 72 others and 200 answers in the model's own words, 243,000 places. KL 0.0427, RadixArk's 0.0483: **−11.6 %** (−13.1 to −10.0), public text −10 %, own answers −13 %, in each of eight kinds, by 9 to 24 %. Trusted as at first they had 0.0473, −2.2 %.
-- **The loss on the real next word went the other way on those answers:** ours is 0.039 above RadixArk's (0.030 to 0.049), and 0.0024 below it on public text (0.0006 to 0.0043). But its quant had written the answers: on them its loss lies 0.034 *below the original's*, ours 0.005 above. A quant knows its own words. KL compares whole distributions, not the one word; whether it leans as well, nobody has tried.
+- **Once more, on texts that no trial had seen, and as the quant goes out:** our experts in RadixArk's file. 72 other texts and 200 answers in the model's own words, 243,000 places. KL 0.0433, RadixArk's 0.0483: **−10.4 %** (−12.1 to −8.9), public text −8.8 %, own answers −12.4 %, in each of eight kinds, by 8 to 21 %.
+- **Experts alone had flattered us:** −11.6 %. Until then all else beside ours was the original's, while RadixArk's file has the table of word groups in eight bits. That costs 1.3 % (0.4 to 2.3). Trusted as at first the experts so judged had 0.0473, −2.2 %.
+- **The loss on the real next word went the other way on those answers:** ours is 0.039 above RadixArk's (0.030 to 0.049), and 0.0025 below it on public text (0.0007 to 0.0044). But its quant had written the answers: on them its loss lies 0.034 *below the original's*, ours 0.005 above. A quant knows its own words; KL does not lean so (T59).
 - **Which of the two did it?** Most likely the quarter. On B, 0, 1,024 and 4,096 borrowed in place of 256, for experts with 4, 17 and 70 places a column: between −3.6 and +3.4 %, in no order. Expected were 2 to 5 % from more borrowed at 4 places. Three of the nine had borders clear of zero all the same: these count the luck of the texts, not that of the rounding.
-- **So:** count the text by what one expert reads; `prices` and `rehearse` say it. 35 places a column were 2.3 million here (ESTIMATE, 35 × 2,048 × 256 / 8). With less, trust it less. A judge from the sources learnt from would have hidden all this.
+- **So:** count the text by what one expert reads; `prices` and `rehearse` say it. 35 places a column were 2.3 million here (ESTIMATE, 35 × 2,048 × 256 / 8). With less, trust it less. A judge from the sources learnt from would have hidden all this. Judge the file that goes out, whole.
+- **A second published quant,** [AdrienBrault's](https://huggingface.co/AdrienBrault/Qwen4-35B-A3B-NVFP4A16-4o6), as large, its scales searched without texts: KL 0.0487, level with RadixArk's (+0.7 %, −0.8 to +2.4). Ours is 11.1 % closer (9.3 to 12.8). Its page has it 38 % closer than RadixArk's (UPSTREAM), for there RadixArk's runs with its activations rounded too.
 
 ## T53. Can the gauge tell how far few texts may be trusted?
 - **Expected:** by eight texts kept out of those learnt from, damping 0.1 and the quarter off (T51) 4 to 9 % under 0.01 at 12 places a column on A, 0 to 3 % at 37, within 5 % of the judge.
@@ -247,7 +259,7 @@ C by kind, KL in thousandths, ours and the maker's:
 | All but the experts, 8 bits | 4.63 | 0.0117 |
 | The same, over RadixArk's experts | 5.20 with them | 0.0313 |
 
-- That last is 2.9 % farther than RadixArk's file (2.0 to 3.9), and a word reads about 2.9 GB for 5.2 (ESTIMATE, half of 4.63 and 0.57). Its file has the table of word groups in FP8, every other row in 16 bits: the true cost is a little higher.
+- That last is 2.9 % farther than RadixArk's file (2.0 to 3.9), and a word reads about 2.9 GB for 5.2 (ESTIMATE, half of 4.63 and 0.57). Its file has the table of word groups in FP8, every other row in 16 bits. That table costs 1.3 % (T54), so the true figure is about 4 % (ESTIMATE).
 - Small parts do not add: the large matrices in 8 bits 0.0110, the small ones 0.0094, both 0.0117.
 - **Floor:** the original with its factors in FP16, as engines compute, is 0.0045 from itself in FP32 (0.0040 to 0.0052), with the same first word in 97.9 %. For the quant in 8 bits both ways of judging agree (−0.2 %, −0.9 to +0.5).
 - **The engine says what the judge says:** on four V100, with the published experts, 0.0304 to 0.0305 for the judge's 0.0304.

@@ -1313,6 +1313,25 @@ class Others(unittest.TestCase):
         self.assertIn("judge it", said["better"])
         self.assertNotIn("plain rounding", said["full"])
 
+    def test_experts_are_found_in_the_bank_the_maker_keeps_them_in(self) -> None:
+        """Four experts in one tensor there, each for itself in the quant, the last two rounded with searched scales: half of the scales and more are plain. Under names nobody knows
+        the rule cannot be told, and that is said."""
+        torch.manual_seed(3)
+        bank = torch.randn(4, 64, 256) * 0.02 * torch.rand(4, 64, 1).exp()
+        made = [searched(one, plain=i < 2) for i, one in enumerate(bank)]
+        norm = {"norm.weight": torch.ones(8)}
+        with tempfile.TemporaryDirectory() as folder:
+            for name, held in (("original", {"x.mlp.experts.down_proj": bank}), ("quant", {key: value for i, one in enumerate(made) for key, value in one.published(f"x.mlp.experts.{i}.down_proj").items()}),
+                               ("other", made[0].published("y.lin"))):
+                Path(folder, name).mkdir()
+                save_file({key: value.contiguous() for key, value in (held | norm).items()}, f"{folder}/{name}/model.safetensors")
+            _, said = tool("others", "same", f"{folder}/original", f"{folder}/quant")
+            status, unknown = tool("others", "same", f"{folder}/original", f"{folder}/other")
+        alike = [float((one.scales == searched(weight, scale=one.matrix_scale, plain=True).scales).float().mean()) for one, weight in zip(made, bank)]
+        self.assertEqual(alike[:2], [1, 1])
+        self.assertIn(f"{100 * sum(alike) / 4:.0f} % of its scales are those of plain rounding", said)
+        self.assertEqual((status, "INCONCLUSIVE, by which rule" in unknown), (3, True))
+
 
 if __name__ == "__main__":
     unittest.main()

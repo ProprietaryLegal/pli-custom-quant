@@ -21,7 +21,7 @@ It works on causal Transformers models, mixtures of experts included, one layer 
 
 MEASURED 2026-12-29 on one RTX 3090, one run each, 121 texts, 25 of them the model's own answers. [Borders, and a mixture of experts](skills/pli-custom-quant/references/prices.md#measured).
 
-On a model of 30B the same way came **32 % closer than the maker's own retrained quant**, on public text and on the model's own answers ([T55](skills/pli-custom-quant/references/trials.md)), and in a 35B mixture of experts **12 % closer than RadixArk's published one** ([T54](skills/pli-custom-quant/references/trials.md), experts alone). With its head in INT8 and 10 % more bytes for the dearest matrices the small one came 70 % closer than the best other and wrote 7 % faster in vLLM, from a larger file, 0.80 GB for 0.56 ([T42](skills/pli-custom-quant/references/trials.md)).
+On a model of 30B the same way came **32 % closer than the maker's own retrained quant**, on public text and on the model's own answers ([T55](skills/pli-custom-quant/references/trials.md)), and in a 35B mixture of experts **10 % closer than the better of the two published ones we judged** ([T54](skills/pli-custom-quant/references/trials.md)). With its head in INT8 and 10 % more bytes for the dearest matrices the small one came 70 % closer than the best other and wrote 7 % faster in vLLM, from a larger file, 0.80 GB for 0.56 ([T42](skills/pli-custom-quant/references/trials.md)).
 
 ## Install
 
