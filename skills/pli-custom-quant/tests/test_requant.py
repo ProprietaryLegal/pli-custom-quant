@@ -38,7 +38,7 @@ import trials
 from checkpoint import tied_heads
 from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, int8, nearest_code, searched, spoiled
 from make import budget, choose, joined
-from prices import Squares, average, fed, folded, limit_of, show_loud, unfolded
+from prices import Squares, average, fed, folded, held_by, limit_of, show_loud, told_by, unfolded
 from rounding import OnCard, cost, halves, in_torch, rounded
 from walk import Checkpoint, Walk
 
@@ -72,9 +72,9 @@ def words(rows: int = 6, length: int = 40, seed: int = 2) -> torch.Tensor:
     return torch.randint(3, 96, (rows, length), generator=torch.Generator().manual_seed(seed))
 
 
-def texts_in(path: Path, tokens: torch.Tensor, kinds: list[str] | None = None) -> Path:
+def texts_in(path: Path, tokens: torch.Tensor, kinds: list[str] | None = None, *homes: str) -> Path:
     save_file({"tokens": tokens.int(), "counted": torch.ones_like(tokens, dtype=torch.uint8)}, path)
-    path.with_suffix(".json").write_text(json.dumps({"kinds": kinds or ["prose"] * len(tokens)}))
+    path.with_suffix(".json").write_text(json.dumps({"kinds": kinds or ["prose"] * len(tokens), "collections": homes or [path.stem]}))
     return path
 
 
@@ -371,6 +371,36 @@ class Prices(unittest.TestCase):
             old.out += (some_d * some_x.square().sum(-1, keepdim=True).sqrt()).T @ (some_d * some_x.square().sum(-1, keepdim=True).sqrt())
         self.assertTrue(torch.equal(free.into, old.into) and torch.equal(free.out, old.out))
         self.assertEqual(free.loud()["taken"], 0.0)
+
+    def test_squares_of_two_sets_add_up_to_those_of_all_their_texts(self) -> None:
+        """Twelve texts at once, or in two parts, every text with the same dice: the sum of the parts must be what the twelve left, experts and their average, head and table of words.
+        A quant within a budget, chosen and made by the sum, costs what one made by the whole costs, and the gauge says the same. The parts themselves stay as they were."""
+        real = torch.Generator
+        with tempfile.TemporaryDirectory() as folder:
+            at = Path(folder)
+            by, every, other = ("--model", model_in(at, "mixtral")), words(12, 40, 3), words(4, 40, 5)
+            with mock.patch.object(torch, "Generator", lambda device: mock.Mock(manual_seed=lambda seed: real(device).manual_seed(7))):
+                for name, some in (("all", every), ("one", every[:5]), ("two", every[5:]), ("other", other)):
+                    self.assertEqual(tool("prices", *by, "--texts", texts_in(at / f"{name}.safetensors", some), "--out", at / name, "--rows", 1)[0], 0)
+            parts = at / "one", at / "two"
+            before = {path: path.read_bytes() for part in parts for path in part.iterdir()}
+            for path in (at / "all").glob("*.safetensors"):
+                held, sums = load_file(path), held_by(list(parts), path.name)
+                self.assertEqual(held.keys(), sums.keys())
+                for key, value in held.items():
+                    np.testing.assert_allclose(sums[key], value, rtol=1e-4, atol=1e-4 * float(value.nan_to_num().abs().max()), err_msg=key)
+            whole, summed = told_by([at / "all"]), told_by(list(parts))
+            of = lambda told: {(one["layer"], one["matrix"]): one["reads"] for one in told["matrices"]}
+            self.assertEqual((summed["places"], of(summed)), (12 * 40, of(whole)))
+            made = {}
+            for name, squares in (("whole", [at / "all"]), ("summed", parts)):
+                self.assertEqual(tool("make", *by, "--squares", *squares, "--out", at / name, "--forms", "nvfp4,int8", "--budget", "+10%")[0], 0)
+                self.assertEqual(tool("gauge", *by, "--squares", *squares, "--other", at / "other", "--out", at / f"{name}.json", "both")[0], 0)
+                made[name] = json.loads((at / name / "made.json").read_text()), json.loads((at / f"{name}.json").read_text())["nats"]
+            self.assertAlmostEqual(made["summed"][0]["foretold"] / made["whole"][0]["foretold"], 1, places=2)
+            for way, nats in made["whole"][1].items():
+                np.testing.assert_allclose(made["summed"][1][way], nats, rtol=0.01)
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
 
     def test_the_loudest_matrices_are_shown(self) -> None:
         """Twelve layers, layer n with n / 100 in a thousandth of its places: ten lines, 11 to 2; and of two experts the louder."""
@@ -724,11 +754,12 @@ class Gauge(InAFolder):
         for way, nats in found[0]["nats"].items():
             np.testing.assert_allclose(found[2]["nats"][way], nats, rtol=1e-5)
 
-    def test_its_own_texts_are_no_other_texts(self) -> None:
+    def test_texts_of_the_same_collection_are_no_other_texts(self) -> None:
         model = model_in(self.at, "qwen3")
-        self.do("prices", "--model", model, "--texts", texts_in(self.at / "fit.safetensors", words(4)), "--out", self.at / "fit")
-        with self.assertRaisesRegex(ValueError, "never saw"):
-            tool("gauge", "--model", model, "--squares", self.at / "fit", "--other", self.at / "fit")
+        for name, seed, homes in (("first", 3, ("a book", "a court")), ("second", 4, ("a store",)), ("aside", 5, ("a paper", "a court"))):
+            self.do("prices", "--model", model, "--texts", texts_in(self.at / f"{name}.safetensors", words(4, 40, seed), None, *homes), "--out", self.at / name)
+        with self.assertRaisesRegex(ValueError, "first and .*aside both have texts from a court:"):
+            tool("gauge", "--model", model, "--squares", self.at / "second", self.at / "first", "--other", self.at / "aside")
 
 
 class Trials(InAFolder):
@@ -971,6 +1002,29 @@ class Texts(unittest.TestCase):
                     of[split] = json.loads((at / f"{split}.json").read_text())["from"], ["".join(map(chr, row))[:7] for row in load_file(at / f"{split}.safetensors")["tokens"].tolist()]
             self.assertEqual(of, {"fit": (["fit#0", "fit#3"], ["fit 0 w", "fit 3 w"]), "aside": (["aside#1", "aside#4"], ["aside 1", "aside 4"])})
 
+    def test_two_sets_made_apart_share_no_collection(self) -> None:
+        """Two people each write a list that is right by itself: one learns from a book, the other judges by a paper, and both asked their questions from one collection. The judge, the
+        list of trials and its rehearsal must say so before they begin; so must a set that names no collection. With other questions the judge begins."""
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "tokenizer_of", return_value=lambda text: mock.Mock(input_ids=[3 + ord(letter) % 90 for letter in text])):
+            at = Path(folder)
+            model, quiet = model_in(at, "qwen3"), contextlib.redirect_stdout(io.StringIO())
+            for split, text, asked in (("fit", "a book", "questions"), ("test", "a paper", "questions"), ("other", "a paper", "more questions")):
+                (at / f"{split}.jsonl").write_text(json.dumps({"split": split, "kind": "prose", "source": f"{text}#7", "text": "word " * 20}) + "\n")
+                (at / f"said-{split}.jsonl").write_text(json.dumps({"kind": "answers", "source": f"{asked}#1", "given": 9, "words": list(range(3, 43))}) + "\n")
+                with quiet:
+                    tool("texts", "rows", "--model", model, "--documents", at / f"{split}.jsonl", "--split", split, "--length", 40, "--answers", at / f"said-{split}.jsonl", "--out", at / f"{split}.safetensors")
+            plan = at / "plan.json"
+            plan.write_text(json.dumps({"model": model.name, "fit": "fit.safetensors", "test": "test.safetensors", "work": "work", "quants": []}))
+            judge_ = ("judge", "original", "--model", model, "--learnt", at / "fit.safetensors", "--out", at / "judged", "--texts")
+            for order in ((*judge_, at / "test.safetensors"), ("trials", plan), ("rehearse", plan, "--out", at / "small")):
+                with self.assertRaisesRegex(ValueError, "both have texts from questions:"):
+                    tool(*order)
+            self.assertFalse((at / "judged").exists() or list(at.glob("**/steps/*")))
+            self.assertEqual(tool(*judge_, at / "other.safetensors")[0], 0)
+            (at / "other.json").write_text((at / "other.json").read_text().replace("collections", "places"))
+            with self.assertRaisesRegex(ValueError, "other.json does not say from which collections"):
+                tool(*judge_, at / "other.safetensors")
+
     def test_answers_of_a_server(self) -> None:
         """A server that repeats the last word it was given as often as asked for: once as words, once only as text. Prompt and answer must come back in the prompts' order, with the
         maker's temperature asked for; and what a server refuses is told in its own words."""
@@ -1026,7 +1080,7 @@ class Texts(unittest.TestCase):
             at = Path(folder)
             asked = [{"split": "test", "kind": kind, "source": f"{kind}#{i}", "text": "word " * 9} for kind in ("prose", "law") for i in range(2)]
             (at / "documents.jsonl").write_text("".join(json.dumps(one) + "\n" for one in asked))
-            (at / "said.jsonl").write_text(json.dumps({"kind": "talk", "words": list(range(8)), "given": 1}) + "\n")
+            (at / "said.jsonl").write_text(json.dumps({"kind": "talk", "source": "talk#1", "words": list(range(8)), "given": 1}) + "\n")
             rows = ("texts", "rows", "--model", at, "--documents", at / "documents.jsonl", "--split", "test", "--length", 8, "--out", at / "test.safetensors", "--answers", at / "said.jsonl")
             with mock.patch.object(sets, "tokenizer_of", return_value=lambda text: mock.Mock(input_ids=[ord(letter) for letter in text])):
                 tool(*rows)

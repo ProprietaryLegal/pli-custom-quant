@@ -23,12 +23,12 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from safetensors.torch import load_file, save_file
+from safetensors.torch import save_file
 from torch import Tensor
 
 from allocate import Choice, select
 from fourbit import EIGHTS, FORMS, NVFP4, Blocks, Eight, Form, Int8, eight, int8, searched, size_of, spoiled
-from prices import HEAD, Squares, reads_of
+from prices import HEAD, Squares, held_by, reads_of, told_by
 from rounding import Found, Inner, OnCard, in_torch, rounded
 from several import Share
 from several import run as on_all
@@ -153,7 +153,7 @@ def by_rule(way: Way, weight: Tensor, squares: Squares, form: Form, scale: float
 
 def run(o: argparse.Namespace) -> None:
     begin = time.time()
-    source, told = Checkpoint(o.model), json.loads((o.squares / "prices.json").read_text())
+    source, told = Checkpoint(o.model), told_by(o.squares)
     keep = re.compile(o.keep if o.only_keep else f"{ALONE}|{o.keep}" if o.keep else ALONE)
     forms = o.forms.split(",")
     if unknown := {*forms, *filter(None, [o.head])} - {*FORMS, *EIGHTS}:
@@ -162,8 +162,8 @@ def run(o: argparse.Namespace) -> None:
     devices, share = o.device.split(","), Share.mine()
     device = torch.device(devices[0])
     by, way = OnCard(o.program) if o.program else in_torch, Way(o.rule, o.damp, o.damp_out, o.shrink, o.shrink_out)
-    told_apart = ("model", "squares", "rule", "forms", "head", "keep", "only_keep", "budget", "damp", "damp_out", "shrink", "shrink_out", "borrow")
-    options: dict[str, Any] = {key: str(getattr(o, key)) for key in told_apart} | {"chosen": chosen}
+    told_apart = ("model", "rule", "forms", "head", "keep", "only_keep", "budget", "damp", "damp_out", "shrink", "shrink_out", "borrow")
+    options: dict[str, Any] = {key: str(getattr(o, key)) for key in told_apart} | {"squares": " ".join(map(str, o.squares)), "chosen": chosen}
     o.out.mkdir(parents=True, exist_ok=True)
     start = o.out / "options.json"
     if start.exists() and json.loads(start.read_text()) != options:
@@ -197,7 +197,7 @@ def run(o: argparse.Namespace) -> None:
         tensors: dict[str, Tensor] = {}
         costs: dict[str, dict[str, Any]] = {}
         with spent("make", number, device):
-            held = load_file(o.squares / done.name)
+            held = held_by(o.squares, done.name)
             for lot, members in lots(some).items():
                 form = chosen.get(lot, "kept")
                 if form == "kept":
@@ -240,7 +240,7 @@ def run(o: argparse.Namespace) -> None:
 def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p = sub.add_parser("make", help="round the matrices", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     common(p)
-    p.add_argument("--squares", type=Path, required=True, help="the folder that prices made")
+    p.add_argument("--squares", type=Path, nargs="+", required=True, help="the folder that prices made. Several, of one model and several sets of texts, are added up")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--rule", choices=RULES, default="both")
     p.add_argument("--forms", default="nvfp4", help="nvfp4, mxfp4, fp8, int8. With --budget several, by commas: each lot of matrices gets one of them or stays as it is")

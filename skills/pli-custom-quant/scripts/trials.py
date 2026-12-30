@@ -40,6 +40,7 @@ from typing import IO, Any
 
 from judge import Texts, between, by_heart, enough, got_of, parts, verdict
 from several import tied
+from texts import apart
 
 KINDS = ("prices", "make", "judge")
 GAUGED = "gauged"
@@ -424,7 +425,7 @@ def line_of(quant: Quant, plan: Plan, place: Place, desk: Desk, texts: Texts) ->
         plain = json.loads((folder / "plain.json").read_text())
         known = by_heart((plain["by_kind"]["all"]["kl"], plain["learnt"]["kl"]), (row["kl"], told["learnt"]["kl"]))
         learnt += f", by heart {known:.1f}"
-        beside += f" **It knows its texts by heart, {known:.1f}:** more of them, or less trust in the few, before a cleverer rule." if beside and known >= HEART else ""
+        beside += f" **It knows its texts by heart, {known:.1f}:** trust them less, then take more of them, before a cleverer rule." if beside and known >= HEART else ""
     made = place.work / "quants" / quant.name / "made.json"
     size = f"{json.loads(made.read_text())['bytes'] / 1e9:.3f}" if made.exists() else ""
     how = "finished: " + quant.source.name if isinstance(quant.source, Path) else ("gauged: " if quant.gauged else "") + shlex.join(quant.words(place)) + (f", squares by {quant.prices}" if quant.prices else "")
@@ -464,6 +465,7 @@ def do(step: Step, place: Place, desk: Desk) -> bool:
 
 def work(plan: Plan, place: Place) -> bool:
     """Everything open that this place does, in the plan's order; waits where another place has to come first. True if nothing failed."""
+    apart(place.fit, place.test, *filter(None, [place.aside]))
     desk, steps = Desk(place.work), steps_of(plan)
     for step in steps:  # what failed or died before is open again, once
         if step.kind in place.does and isinstance(desk.state(step.name), (Failed, Dead)):

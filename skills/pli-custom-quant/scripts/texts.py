@@ -7,7 +7,8 @@
     texts rows     --model M --documents documents.jsonl --split S --out S.safetensors [--answers answers.jsonl]
 
 `fit` is what a quant is calibrated on, `test` what it is judged on, `aside` a few texts by which `gauge` finds how far `fit` may be trusted: each from collections of its own,
-always, for the manner of a collection is learnt with its texts. For your own work write documents.jsonl yourself: a line a text,
+always, for the manner of a collection is learnt with its texts. A set names its collections, and wherever two sets meet, `trials`, `gauge` and the judge stop if they share one,
+whoever made them. For your own work write documents.jsonl yourself: a line a text,
 {"split", "kind", "source", "text"}, and "prompt": true where the text is a question to the model. It stays on your machine; only `fetch` uses the network.
 
 A row is the beginning of one text; texts that are too short are left out, and a kind without a single row is an error. Answers of a kind fill rows one after another. The
@@ -24,6 +25,7 @@ import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -68,14 +70,33 @@ def fetch(o: argparse.Namespace) -> None:
     o.out.write_text("".join(json.dumps(one, ensure_ascii=False) + "\n" for one in out), encoding="utf-8")
 
 
+def home(one: dict[str, Any]) -> str:
+    return str(one["source"]).partition("#")[0]
+
+
+def collections(path: Path) -> set[str]:
+    """Where the texts of a set were taken from, or those of a folder of squares."""
+    note = path / "prices.json" if path.is_dir() else path.with_suffix(".json")
+    told: dict[str, Any] = json.loads(note.read_text())
+    if "collections" not in told:
+        raise ValueError(f'{note} does not say from which collections its texts are, as older ones did not. Write them in: "collections": ["one", "another"]')
+    return set(told["collections"])
+
+
+def apart(*sets: Path) -> None:
+    """Two sets made hours apart, each rightly, may still share a collection, and then the judge flatters what was learnt from it (T54)."""
+    for one, other in combinations(sets, 2):
+        if both := collections(one) & collections(other):
+            raise ValueError(f"{one} and {other} both have texts from {', '.join(sorted(both))}: neither the judge nor the gauge may know what was learnt from")
+
+
 def documents(path: Path, split: str, prompt: bool) -> list[dict[str, Any]]:
     raw = path.read_text(encoding="utf-8")
     every = json.loads(raw) if raw.lstrip().startswith("[") else [json.loads(line) for line in raw.split("\n") if line]  # splitlines would also part a text at U+2028
     homes: dict[str, str] = {}
     for one in every:
-        home = one["source"].partition("#")[0]
-        if homes.setdefault(home, one["split"]) != one["split"]:
-            raise ValueError(f"{home} is in the splits {homes[home]} and {one['split']}: neither the judge nor the gauge may know what was learnt from")
+        if homes.setdefault(home(one), one["split"]) != one["split"]:
+            raise ValueError(f"{home(one)} is in the splits {homes[home(one)]} and {one['split']}: neither the judge nor the gauge may know what was learnt from")
     return [one for one in every if one["split"] == split and bool(one.get("prompt")) == prompt]
 
 
@@ -165,21 +186,23 @@ def in_turn(kinds: list[str], count: int) -> list[int]:
     return sorted(range(len(kinds)), key=lambda i: (kinds[:i].count(kinds[i]), i))[:count]
 
 
-def written(got: list[Row], own: set[str], split: str, out: Path) -> None:
+def written(got: list[Row], own: set[str], homes: set[str], split: str, out: Path) -> None:
     counted = torch.tensor([places for _, _, places, _ in got], dtype=torch.uint8)
     save_file({"tokens": torch.tensor([words for _, words, _, _ in got], dtype=torch.int32), "counted": counted}, out)
-    out.with_suffix(".json").write_text(json.dumps({"split": split, "own": sorted(own), "kinds": [kind for kind, *_ in got], "from": [where for *_, where in got]}, indent=0))
-    print(f"{out}: {dict(Counter(kind for kind, *_ in got))} rows of {len(got[0][1])} words, {int(counted.sum())} places that count")
+    out.with_suffix(".json").write_text(json.dumps({"split": split, "own": sorted(own), "collections": sorted(homes), "kinds": [kind for kind, *_ in got], "from": [where for *_, where in got]}, indent=0))
+    print(f"{out}: {dict(Counter(kind for kind, *_ in got))} rows of {len(got[0][1])} words, {int(counted.sum())} places that count, from {len(homes)} collections")
 
 
 def rows(o: argparse.Namespace) -> None:
     tokenizer = tokenizer_of(o.model)
     got: list[Row] = []
+    homes = {home(json.loads(line)) for line in o.answers.read_text().splitlines()} if o.answers else set()  # of the questions: the answers follow their manner
     wanted = documents(o.documents, o.split, False)
     for one in wanted:
         words = tokenizer(one["text"][: 20 * o.length]).input_ids[: o.length]
         if len(words) == o.length:
             got.append((one["kind"], words, [1] * o.length, one["source"]))
+            homes.add(home(one))
     said = list(packed(o.answers, o.length)) if o.answers else []
     own = {kind for kind, *_ in said}
     if both := own & {kind for kind, *_ in got}:
@@ -190,7 +213,7 @@ def rows(o: argparse.Namespace) -> None:
         raise ValueError(f"no text of {o.length} words in {', '.join(sorted(missing))}")
     if not got:
         raise ValueError(f"no texts in the split {o.split}")
-    written(got, own, o.split, o.out)
+    written(got, own, homes, o.split, o.out)
 
 
 def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:

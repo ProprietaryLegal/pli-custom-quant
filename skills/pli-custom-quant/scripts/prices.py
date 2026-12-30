@@ -31,11 +31,12 @@ from fourbit import FORMS, Rounded, eight, int8, searched, size_of, slices
 from rounding import cost
 from several import Share
 from several import run as on_all
+from texts import collections
 from walk import Checkpoint, Matrix, Part, Walk, Watch, product
 
 LOUD = 100.0  # the largest number of a factor in FP16: far from its end, and what is a billionth of it is still held
 WIDEST = 32768  # a side with more rows than this, such as the head's words, keeps only its diagonal
-ENOUGH = 35  # places for each column of a matrix: four times as many bring 4 to 5 % more (T24, T31), a third of them is learnt by heart (T51, T54)
+ENOUGH = 35  # places for each column of a matrix: four times as many bring 3 to 6 % more (T24, T31, T56), a third of them is learnt by heart (T51, T54)
 HEAD, TABLE = Matrix("head"), Matrix("table")
 
 
@@ -186,6 +187,32 @@ def load_texts(path: Path, first: int | None = None) -> tuple[Tensor, Tensor]:
     return held["tokens"].long()[:first], held["counted"].float()[:first]
 
 
+def told_by(folders: list[Path]) -> dict[str, Any]:
+    """What prices.json says. Squares of the same model from several sets of texts count as those of all these texts: places and reads add up, nats are the mean of all places."""
+    first, *more = (json.loads((folder / "prices.json").read_text()) for folder in folders)
+    of = lambda told: {(one["layer"], one["matrix"]): one for one in told["matrices"]}
+    sums = of(first)
+    for folder, told in zip(folders[1:], more):
+        others, before = of(told), first["places"]
+        if others.keys() != sums.keys():
+            raise ValueError(f"{folder} holds the squares of other matrices than {folders[0]}: only those of one model add up")
+        first["places"] += told["places"]
+        for key, one in sums.items():
+            one["reads"] += others[key]["reads"]
+            one["nats"] = {form: (before * nats + told["places"] * others[key]["nats"][form]) / first["places"] for form, nats in one["nats"].items()}
+    return dict(first)
+
+
+def held_by(folders: list[Path], name: str) -> dict[str, Tensor]:
+    """One file of squares, summed over the folders: what all their texts together would have left."""
+    held = load_file(folders[0] / name)
+    for folder in folders[1:]:
+        more = load_file(folder / name)
+        for key, value in held.items():
+            value += more.pop(key)
+    return held
+
+
 def kind(name: str) -> str:
     return re.sub(r"\.\d+(?=\.|$)", ".*", name.removesuffix(".weight"))
 
@@ -220,7 +247,7 @@ def fed(told: dict[str, Any], times: float = 1.0) -> str:
         if one["matrix"] != str(TABLE):
             kinds.setdefault(kind(one["parts"][0][0]), []).append(times * one["reads"] / one["columns"])
     places, name = min((median(some), name) for name, some in kinds.items())
-    return f"Text: a column of {name} learns from {places:.0f} places" + (f", fewer than the {ENOUGH} it wants. More text, or it learns these by heart." if places < ENOUGH else ".")
+    return f"Text: a column of {name} learns from {places:.0f} places" + (f", fewer than the {ENOUGH} it wants. Trust them less, as gauge says; more text comes second." if places < ENOUGH else ".")
 
 
 def spread(depth: int, count: int = 4) -> list[int]:
@@ -248,6 +275,7 @@ def run(o: argparse.Namespace) -> None:
     begin, share = time.time(), Share.mine()
     first = share.number == 0
     say = lambda *words: print(f"{time.time() - begin:6.0f} s", *words, flush=True) if first else None
+    homes = sorted(collections(o.texts))
     tokens, counted = load_texts(o.texts, o.first)
     if len(tokens) < share.of:
         raise ValueError(f"{len(tokens)} texts for {share.of} cards")
@@ -375,7 +403,7 @@ def run(o: argparse.Namespace) -> None:
     if not tied:
         price(HEAD, None, whole(head_name, walk.head.weight), walk.head.weight, head, head.loud())
     save_file(outside | table.packed(str(TABLE)), o.out / "outside.safetensors")
-    told = {"places": places, "borrow": o.borrow, "most": o.most, "tied": tied, "texts": str(o.texts), "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
+    told = {"places": places, "borrow": o.borrow, "most": o.most, "tied": tied, "texts": str(o.texts), "collections": homes, "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
     (o.out / "prices.json").write_text(json.dumps(told, indent=0))
     show_loud(matrices, o.most)
     show(told)

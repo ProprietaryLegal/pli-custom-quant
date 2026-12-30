@@ -6,7 +6,7 @@ of other collections, on four layers, each way's forecast against the usual one 
 another is foretold more than 5 % closer.
 
     prices --model M --texts aside.safetensors --few --out aside
-    gauge  --model M --squares squares --other aside [WAY ...]
+    gauge  --model M --squares squares [MORE ...] --other aside [WAY ...]
 
 A WAY is a rule with its settings: one   both   both,damp-out=0.1   both,damp=0.05,shrink=0.25. Without any, eight are tried. `trials` does all this by itself where its plan names `aside`.
 """
@@ -21,14 +21,14 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from safetensors.torch import load_file
 
 from fourbit import FORMS
 from make import ALONE, Way, by_rule, choose, lots, squares_of, weights_of
-from prices import spread
+from prices import held_by, spread, told_by
 from rounding import OnCard, in_torch
 from several import Share
 from several import run as on_all
+from texts import apart
 from walk import Checkpoint, spent
 
 USUAL = ("one", "one,damp=0.01", "both", "both,damp=0.01", "both,damp=1", "both,damp-out=0.1", "both,damp-out=10", "both,damp=0.05,shrink=0.25")
@@ -46,9 +46,9 @@ def run(o: argparse.Namespace) -> None:
         return on_all(devices)
     begin, share = time.time(), Share.mine()
     source, device = Checkpoint(o.model), torch.device(o.device)
-    told, others = (json.loads((folder / "prices.json").read_text()) for folder in (o.squares, o.other))
-    if told["texts"] == others["texts"]:
-        raise ValueError(f"both squares are of {told['texts']}: those of --other must come from texts the rounding never saw")
+    for folder in o.squares:
+        apart(folder, o.other)
+    told, others = told_by(o.squares), told_by([o.other])
     chosen = choose(source, told, re.compile(ALONE), [o.form], None)
     layers = [int(one) for one in o.layers.split(",")] if o.layers else spread(1 + max(one["layer"] for one in told["matrices"] if one["layer"] is not None))
     if missing := [number for number in layers if not (o.other / f"layer-{number:03}.safetensors").exists()]:
@@ -60,7 +60,7 @@ def run(o: argparse.Namespace) -> None:
         if not share.takes(item):
             continue
         with spent("gauge", number, device):
-            mine, theirs = (load_file(folder / f"layer-{number:03}.safetensors") for folder in (o.squares, o.other))
+            mine, theirs = (held_by(folders, f"layer-{number:03}.safetensors") for folders in (o.squares, [o.other]))
             for lot, members in lots([one for one in told["matrices"] if one["layer"] == number]).items():
                 if lot not in chosen:
                     continue
@@ -94,7 +94,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p = sub.add_parser("gauge", help="which rule and damping: a few layers, priced by other texts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     common(p)
     p.add_argument("ways", nargs="*", metavar="WAY")
-    p.add_argument("--squares", type=Path, required=True, help="what the quant will be rounded by")
+    p.add_argument("--squares", type=Path, nargs="+", required=True, help="what the quant will be rounded by, as for make")
     p.add_argument("--other", type=Path, required=True, help="the squares of a few texts from other collections")
     p.add_argument("--layers", help="by commas; the middles of four equal parts, if not given")
     p.add_argument("--form", default="nvfp4", choices=tuple(FORMS))

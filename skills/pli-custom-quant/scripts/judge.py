@@ -28,7 +28,7 @@ from torch import Tensor
 
 from checkpoint import HEAD, is_tied
 from quality import METRICS, Groups, judge_report, parse_rule, summarize
-from texts import in_turn
+from texts import apart, in_turn
 from walk import Checkpoint, Over, Source, Walk
 
 Got = dict[str, NDArray[Any]]
@@ -174,6 +174,8 @@ def got_of(folder: Path, name: str) -> Got:
 
 
 def run(o: argparse.Namespace) -> None:
+    if o.learnt:
+        apart(o.learnt, o.texts)
     texts, learnt = Texts(o.texts), Texts(o.learnt, LEARNT) if o.learnt else None
     folder = o.out / o.texts.stem
     heart = folder / "learnt"
