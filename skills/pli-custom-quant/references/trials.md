@@ -44,7 +44,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 - **On 139 other texts the same:** −7.1 % (−10.2 to −3.9), public text −14.8 %, own answers +7.0 %, reasoning and code +22.4 % each, tool calls +33.1 %.
 - **Why farther on its own answers?** Not because it did badly there: it took more off plain than in law or code. The maker's retraining gained most there (T14).
 - **Its page is right for what it measured:** −33.6 % on WikiText-2, −32.3 % here in prose. It has no figure for reasoning, code or tool calls.
-- **So:** judge by kind, and every quant that claims to be close by one judge. No page gives you their figure.
+- **So:** judge by kind, and put every quant that claims to be close before the same judge.
 
 ## T57. What if every direction of a square were trusted by itself?
 - **Expected:** at least 5 % better on other texts than the quarter off (T51), or it is dropped. C, layers 4, 32 and 48, tight form: the directions of 286 texts, each trusted as far as 359 others bear it out.
@@ -104,7 +104,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 - **Found,** E, 72 texts of three other sources, 147,000 places: the experts rounded by both sides, columns damped 0.01, came to KL 0.0392, [RadixArk's](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4) to 0.0391: +0.3 % (−1.7 to +2.2). Law −3.5 % (−6.2 to −0.9), prose level, code +7.2 % (2.1 to 12.5). **No better.**
 - **Why:** they had read 648,000 places. Of 256 experts 8 serve a word, so each saw 20,000, **ten for each of its columns.** That is where A knew its texts by heart (T51).
 - **The same squares, trusted less:** a quarter off with damping 0.05 (T51), and 4,096 places borrowed from the layer's average in place of 256. KL 0.0354, **9.6 % closer than RadixArk's** (7.7 to 11.4): prose 8, law 12, code 8 %. Twelve minutes on four cards.
-- **Once more, on texts that no trial had seen, and as the quant goes out:** our experts in RadixArk's file. 72 other texts and 200 answers in the model's own words, 243,000 places. KL 0.0433, RadixArk's 0.0483: **−10.4 %** (−12.1 to −8.9), public text −8.8 %, own answers −12.4 %, in each of eight kinds, by 8 to 21 %.
+- **Once more, on texts that no trial had seen, and as the quant goes out:** our experts in RadixArk's file. 72 other texts and 200 of the model's own answers, 243,000 places. KL 0.0433, RadixArk's 0.0483: **−10.4 %** (−12.1 to −8.9), public text −8.8 %, own answers −12.4 %, in each of eight kinds, by 8 to 21 %.
 - **Experts alone had flattered us:** −11.6 %. Until then all else beside ours was the original's, while RadixArk's file has the table of word groups in eight bits. That costs 1.3 % (0.4 to 2.3). Trusted as at first the experts so judged had 0.0473, −2.2 %.
 - **The loss on the real next word went the other way on those answers:** ours is 0.039 above RadixArk's (0.030 to 0.049), and 0.0025 below it on public text (0.0007 to 0.0044). But its quant had written the answers: on them its loss lies 0.034 *below the original's*, ours 0.005 above. A quant knows its own words; KL does not lean so (T59).
 - **Which of the two did it?** Most likely the quarter. On B, 0, 1,024 and 4,096 borrowed in place of 256, for experts with 4, 17 and 70 places a column: between −3.6 and +3.4 %, in no order. Expected were 2 to 5 % from more borrowed at 4 places. Three of the nine had borders clear of zero all the same: these count the luck of the texts, not that of the rounding.
