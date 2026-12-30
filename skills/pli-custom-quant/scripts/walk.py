@@ -8,6 +8,7 @@ and what is sent back to it, in a fused bank of experts (a parameter [experts, r
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import json
 import re
 import threading
@@ -81,6 +82,15 @@ class Checkpoint:
     def raw(self, name: str) -> Tensor:
         held: Tensor = self.file(name).get_tensor(name)
         return held
+
+    def mark(self) -> str:
+        """Tells these weights from any others of the same names and shapes, such as a model trained further: a digest of every tensor's first row."""
+        digest = hashlib.sha256()
+        for name in sorted(self.places):
+            shape = self.form(name)[1]
+            row = self.file(name).get_slice(name)[:1] if shape else self.raw(name)
+            digest.update(f"{name} {shape}".encode() + row.reshape(-1).view(torch.uint8).numpy().tobytes())
+        return digest.hexdigest()[:12]
 
     def rounded(self, name: str) -> Blocks | Eight | Int8 | None:
         """The matrix `name` (with `.weight`) as it was rounded; None if it is plain."""

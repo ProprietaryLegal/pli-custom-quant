@@ -36,7 +36,7 @@ python3 -m pip install -r requirements-models.txt   # Transformers models too (P
 ./check.sh                                          # no card and no network needed
 ```
 
-**V100 or older:** newer builds of PyTorch leave these cards out. Ours run on `torch==2.10.0` from `https://download.pytorch.org/whl/cu128`, with the `nvcc` of CUDA 12.
+**V100 or older:** PyTorch's newer builds for CUDA 12.8 and up leave these cards out. Our V100 run on `torch==2.10.0` from `https://download.pytorch.org/whl/cu128`; newer versions, and older cards, need the builds from `.../whl/cu126`. All with the `nvcc` of CUDA 12.
 
 Start a fresh session, invoke `/pli-custom-quant` or `$pli-custom-quant` and say what you want. One sentence is enough:
 

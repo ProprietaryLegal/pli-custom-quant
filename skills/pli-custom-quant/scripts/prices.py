@@ -10,7 +10,7 @@ the squares; it gets the weight 1 / (1 + c / NATS) in `in`, `out` and `mass`. A 
 
 The squares go into a file a layer, one triangle of each in FP32: about 2 x (rows^2 + columns^2) bytes a matrix. prices.json holds the prices. With --device cuda:0,cuda:1 every
 card takes its share of the texts, and the squares are added up. So are those of more texts: with --onto they go into the files that lie there, each of which says whose texts it
-holds, and none goes in twice; `make --squares ONE TWO` adds up folders that lie side by side.
+holds; `make --squares ONE TWO` adds up folders that lie side by side. Either way they must be of the same weights, taken alike, and no text may be in twice.
 """
 from __future__ import annotations
 
@@ -191,17 +191,29 @@ def load_texts(path: Path, first: int | None = None) -> tuple[Tensor, Tensor]:
     return held["tokens"].long()[:first], held["counted"].float()[:first]
 
 
+def may_add_up(one: dict[str, Any], other: dict[str, Any]) -> None:
+    """Squares add up if they are of the same weights, were taken alike, and no text is in both."""
+    if "marks" not in one or "marks" not in other:
+        raise ValueError("squares made by an older version do not say of which weights and texts they are: nothing can be added to them")
+    if one["weights"] != other["weights"]:
+        raise ValueError(f"the squares of {one['texts']} are of other weights ({one['model']}) than those of {other['texts']} ({other['model']})")
+    for key in ("most", "borrow"):
+        if one[key] != other[key]:
+            raise ValueError(f"the squares of {one['texts']} were taken with --{key} {one[key]:g}, those of {other['texts']} with {other[key]:g}: take them alike")
+    if twice := {*one["marks"]} & {*other["marks"]}:
+        raise ValueError(f"{len(twice)} of the {len(other['marks'])} texts of {other['texts']} are in {one['texts']} already: take only new ones")
+
+
 def both_told(one: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
-    """prices.json of squares that were added up, as if all their texts had been read at once: places and reads add up, nats are the mean of all places."""
+    """prices.json of squares that were added up: places and reads add up as if all texts had been read at once; the prices are the mean of both, by places."""
+    may_add_up(one, other)
     of = lambda told: {(each["layer"], each["matrix"]): each for each in told["matrices"]}
     mine, more, places = of(one), of(other), one["places"] + other["places"]
     if mine.keys() != more.keys():
         raise ValueError(f"the squares of {one['texts']} and of {other['texts']} are not those of the same matrices: only those of one model add up")
-    if twice := {*one.get("sets", [])} & {*other.get("sets", [])}:
-        raise ValueError(f"the squares of {', '.join(sorted(twice))} would go in twice")
     mean = lambda key, form: (one["places"] * mine[key]["nats"][form] + other["places"] * more[key]["nats"][form]) / places
     matrices = [each | {"reads": each["reads"] + more[key]["reads"], "nats": {form: mean(key, form) for form in each["nats"]}} for key, each in mine.items()]
-    names = {key: sorted({*one.get(key, []), *other.get(key, [])}) for key in ("sets", "collections")}
+    names = {key: sorted({*one[key], *other[key]}) for key in ("sets", "marks", "collections")}
     return other | names | {"texts": f"{one['texts']} {other['texts']}", "places": places, "matrices": matrices}
 
 
@@ -211,13 +223,18 @@ def sets_in(file: Path) -> list[str]:
         return sorted(json.loads((held.metadata() or {}).get("sets", "[]")))
 
 
+def record_of(folder: Path, but: str = "") -> dict[str, Any]:
+    """prices.json of a folder whose files all hold the texts it names; `but` is the set that is just being laid onto them."""
+    told: dict[str, Any] = json.loads((folder / "prices.json").read_text())
+    for file in sorted(folder.glob("*.safetensors")):
+        if odd := ({*sets_in(file)} ^ {*told.get("sets", [])}) - {but}:
+            raise ValueError(f"{file} and prices.json do not hold the same texts: a run of prices --onto with {', '.join(sorted(odd))} was broken off. Start that one again first")
+    return told
+
+
 def told_by(folders: list[Path]) -> dict[str, Any]:
     """What prices.json says, of several folders together."""
-    told: list[dict[str, Any]] = [json.loads((folder / "prices.json").read_text()) for folder in folders]
-    for folder, one in zip(folders, told):
-        if odd := [file.name for file in sorted(folder.glob("*.safetensors")) if sets_in(file) != one.get("sets", [])]:
-            raise ValueError(f"{folder}: {', '.join(odd)} hold other texts than prices.json says; prices --onto was broken off there: run it again")
-    return reduce(both_told, told)
+    return reduce(both_told, map(record_of, folders))
 
 
 def added(held: dict[str, Tensor], file: Path) -> dict[str, Tensor]:
@@ -306,16 +323,19 @@ def run(o: argparse.Namespace) -> None:
     say = lambda *words: print(f"{time.time() - begin:6.0f} s", *words, flush=True) if first else None
     homes = sorted(collections(o.texts))
     tokens, counted = load_texts(o.texts, o.first)
-    who = f"{o.texts.stem} {hashlib.sha256(tokens.numpy().tobytes()).hexdigest()[:12]}"
-    before: dict[str, Any] = json.loads((o.out / "prices.json").read_text()) if o.onto else {}
-    if who in before.get("sets", []):
-        raise ValueError(f"{o.out} holds the squares of {who} already")
+    marks = [hashlib.sha256(text.numpy().tobytes()).hexdigest()[:12] for text in tokens]
+    who = f"{o.texts.stem} {hashlib.sha256(' '.join(marks).encode()).hexdigest()[:12]}"
+    source = Checkpoint(o.model)
+    told: dict[str, Any] = {"sets": [who], "marks": marks, "weights": source.mark(), "model": str(o.model), "texts": str(o.texts), "collections": homes, "borrow": o.borrow, "most": o.most}
+    before = record_of(o.out, who) if o.onto else {}
+    if before:
+        may_add_up(before, told)
     if len(tokens) < share.of:
         raise ValueError(f"{len(tokens)} texts for {share.of} cards")
     places = int(counted.sum())
     dice = [torch.Generator(o.device).manual_seed(o.seed * 1_000_003 + text) for text in range(len(tokens)) if share.takes(text)]  # one a text: the draw does not depend on who draws
     tokens, counted = tokens[share.number :: share.of], counted[share.number :: share.of]
-    walk = Walk(o.model, Checkpoint(o.model), o.device, o.fast)
+    walk = Walk(o.model, source, o.device, o.fast)
     say(f"layer by layer the scores are those of the whole model, within {walk.prove(tokens):.2g}; not read: {len(walk.unread)} weights")
     share.meet(walk.device)
     if first and not o.onto:
@@ -441,9 +461,11 @@ def run(o: argparse.Namespace) -> None:
     if not tied:
         price(HEAD, None, whole(head_name, walk.head.weight), walk.head.weight, head, head.loud())
     lay(outside | table.packed(str(TABLE)), o.out / "outside.safetensors", who, o.onto)
-    told = {"places": places, "sets": [who], "borrow": o.borrow, "most": o.most, "tied": tied, "texts": str(o.texts), "collections": homes, "model": str(o.model), "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
+    told |= {"places": places, "tied": tied, "matrices": sorted(matrices, key=lambda one: (one["layer"] is None, one["layer"] or 0))}
     told = both_told(before, told) if o.onto else told
-    (o.out / "prices.json").write_text(json.dumps(told, indent=0))
+    beside = o.out / "prices.new"
+    beside.write_text(json.dumps(told, indent=0))
+    beside.replace(o.out / "prices.json")
     show_loud(matrices, o.most)
     show(told)
     if not o.few:

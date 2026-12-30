@@ -37,15 +37,16 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 ## T57. What if every direction of a square were trusted by itself?
 - **Expected:** at least 5 % better on other texts than the quarter off (T51), or it is dropped. C, layers 4, 32 and 48, tight form: the directions of 286 texts, each trusted as far as 359 others bear it out.
 - **Found:** priced by those 359, 4.1 % less with the columns so treated, 6.2 % with the rows as well: 0.00143 nats a place for 0.00152. **At most,** for what a direction is worth and the price come from the same texts. The directions of 6,656 columns take a second, those of 19,968 take 18 (V100). Not judged.
-- **Where the truth is known** plain shrinking does as well. A made-up square of 512 columns, how far the damped inverse is from the true one:
+- **Where the truth is known:** three made-up squares of 512 columns. How far the damped inverse is from the true one, in the middle one:
 
-| Places | As it is | Best shrinking | Directions, by a second half |
-|---|---|---|---|
-| 800 | 3.74 | 0.43 | 0.49 |
-| 2,000 | 0.78 | 0.34 | 0.38 |
-| 8,000 | 0.25 | 0.20 | 0.23 |
+| Places | As it is | Best shrinking | Directions, each by the other half | All directions, corrected rank by rank |
+|---|---|---|---|---|
+| 800 | 3.740 | 0.432 | 0.487 | 0.742 |
+| 2,000 | 0.777 | 0.342 | 0.384 | 0.333 |
+| 8,000 | 0.253 | 0.204 | 0.226 | 0.197 |
 
-- **So:** not worth it now. The shrinking does most of it, in one number. A fair trial wants three sets of texts: two to learn from, one for the price.
+- With few places nothing beats shrinking. From 2,000 up the last way did, in all three, by 0 to 19 %, though the best shrinking had been picked by the truth, which nobody has.
+- **So:** not worth it yet. The shrinking does most of it, in one number. A fair trial wants three sets of texts: two to learn from, one for the price.
 
 ## T56. Does twice the text bring more, once it is trusted less?
 - **Expected:** yes, for what chance puts into a square falls with the number of texts. No figure at first; before the last run 0.0051.
@@ -94,7 +95,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 - **Why:** they had read 648,000 places. Of 256 experts 8 serve a word, so each saw 20,000, **ten for each of its columns.** That is where A knew its texts by heart (T51).
 - **The same squares, trusted less:** a quarter off with damping 0.05 (T51), and 4,096 places borrowed from the layer's average in place of 256. KL 0.0354, **9.6 % closer than RadixArk's** (7.7 to 11.4): prose 8, law 12, code 8 %. Twelve minutes on four cards.
 - **Once more, on texts that no trial had seen:** 72 others and 200 answers in the model's own words, 243,000 places. KL 0.0427, RadixArk's 0.0483: **−11.6 %** (−13.1 to −10.0), public text −10 %, own answers −13 %, in each of eight kinds, by 9 to 24 %. Trusted as at first they had 0.0473, −2.2 %.
-- **Whose words?** RadixArk's quant had written those 200 answers. On them its loss is 0.034 *below* the original's (0.027 to 0.042), ours 0.005 above it: a quant knows its own words. On public text ours is 0.0024 lower than its. KL compares whole distributions, not the one word; whether it leans as well, nobody has tried.
+- **The loss on the real next word went the other way on those answers:** ours is 0.039 above RadixArk's (0.030 to 0.049), and 0.0024 below it on public text (0.0006 to 0.0043). But its quant had written the answers: on them its loss lies 0.034 *below the original's*, ours 0.005 above. A quant knows its own words. KL compares whole distributions, not the one word; whether it leans as well, nobody has tried.
 - **Which of the two did it?** Most likely the quarter. On B, 0, 1,024 and 4,096 borrowed in place of 256, for experts with 4, 17 and 70 places a column: between −3.6 and +3.4 %, in no order. Expected were 2 to 5 % from more borrowed at 4 places. Three of the nine had borders clear of zero all the same: these count the luck of the texts, not that of the rounding.
 - **So:** count the text by what one expert reads; `prices` and `rehearse` say it. 35 places a column were 2.3 million here (ESTIMATE, 35 × 2,048 × 256 / 8). With less, trust it less. A judge from the sources learnt from would have hidden all this.
 
@@ -299,7 +300,7 @@ C by kind, KL in thousandths, ours and the maker's:
 | 0.01 | −5.4, −3.1 % | +4.6, +12.4 % | +2.4, +1.9 % | −0.5, −2.2 % | +0.7, +2.0 % | −0.5, −4.6 % |
 
 - **Against the usual setting** (no limit, rows 1) a limit of 0.1 with rows 0.1 gives −1.3 % (−3.2 to +0.6) and −3.2 % (−6.4 to +0.4) on A, −7.9 % (−10.5 to −5.4) and −5.6 % (−8.6 to −2.5) on B.
-- **Later, at 30B,** four layers, learnt from 359 texts and priced by 286 others: a limit of 0.001 costs **8.2 % less** than one of 0.1, in all eight kinds of matrix, by 5 to 12 %; 0.01, tried on attention alone, 5.9 % less. One place had held 25 % of a query matrix's mass; in the square of the table of words, which had no limit yet, a few of 600,000 made a table worth 0.0007 nats at most look like 6.2. `--most` now holds there too. **The judge does not show the 8 %:** the thirteen layers of T51 from those 359 texts under 0.001 came to KL 0.00536, level with the 286 others under 0.1 (−0.6 %, −3.3 to +2.2); public text +1.2 %, own answers −4.0 % (−7.8 to −0.2). Open: the two sets come from different collections, and the new ones, science and talk, may serve this judge less.
+- **Later, at 30B,** four layers, learnt from 359 texts and priced by 286 others: a limit of 0.001 costs **8.2 % less** than one of 0.1, in all eight kinds of matrix, by 5 to 12 %; 0.01, tried on attention alone, 5.9 % less. One place had held 25 % of a query matrix's mass; in the square of the table of words, which had no limit yet, one of 600,000 ruled. `--most` now holds there too. **The judge does not show the 8 %:** the thirteen layers of T51 from those 359 texts under 0.001 came to KL 0.00536, level with the 286 others under 0.1 (−0.6 %, −3.3 to +2.2); public text +1.2 %, own answers −4.0 % (−7.8 to −0.2). Open: the two sets come from different collections, and the new ones, science and talk, may serve this judge less.
 - **So:** a limit of 0.1 lets the rows be damped less. The usual setting stays until a model with a place that rules a matrix has been judged. 43 minutes, 30 quants, a busy card.
 
 ## T36. Do T23, T25 and T27 come out again, from one command?

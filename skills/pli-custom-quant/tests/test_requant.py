@@ -79,6 +79,13 @@ def texts_in(path: Path, tokens: torch.Tensor, kinds: list[str] | None = None, *
     return path
 
 
+def broken_off(path: Path, text: str) -> None:
+    """Path.write_text on a disk that is full after half of it."""
+    with path.open("w") as file:
+        file.write(text[: len(text) // 2])
+    raise OSError("no space left on device")
+
+
 def tool(*words_: object) -> tuple[int, str]:
     """requant.py as a person calls it: its exit code and what it says."""
     said = io.StringIO()
@@ -409,22 +416,53 @@ class Prices(unittest.TestCase):
             lay = lambda name: tool("prices", *by, "--texts", at / "two.safetensors", "--rows", 1, "--out", at / name, "--onto")
             with mock.patch.object(torch, "Generator", dice):
                 self.assertEqual(lay("onto")[0], 0)
-                with self.assertRaisesRegex(ValueError, "holds the squares of two .* already"):
+                with self.assertRaisesRegex(ValueError, "7 of the 7 texts of .*two.safetensors are in .* already"):
                     lay("onto")
                 shutil.copy(at / "onto" / "layer-001.safetensors", at / "cut" / "layer-001.safetensors")
-                with self.assertRaisesRegex(ValueError, "layer-001.safetensors hold other texts than prices.json says"):
+                with self.assertRaisesRegex(ValueError, "layer-001.safetensors and prices.json do not hold the same texts: .* with two .* was broken off"):
                     tool("make", *by, "--squares", at / "cut", "--out", at / "never")
+                with self.assertRaisesRegex(ValueError, "with two .* was broken off"):  # nor may a third set hide that
+                    tool("prices", *by, "--texts", at / "other.safetensors", "--out", at / "cut", "--onto")
+                with mock.patch.object(Path, "write_text", broken_off), self.assertRaisesRegex(OSError, "no space left"):  # all files done, and then the disk is full
+                    lay("cut")
+                self.assertEqual(json.loads((at / "cut" / "prices.json").read_text()), json.loads((at / "one" / "prices.json").read_text()))
                 self.assertEqual(lay("cut")[0], 0)
             for name in ("onto", "cut"):
-                self.assertEqual({path.name for path in (at / name).iterdir()}, {path.name for path in (at / "one").iterdir()})
+                self.assertEqual({path.name for path in (at / name).iterdir()}, {path.name for path in (at / "one").iterdir()})  # no half file is left
                 self.assertEqual({key: told_by([at / name])[key] for key in ("places", "sets", "collections", "matrices")}, {key: summed[key] for key in ("places", "sets", "collections", "matrices")})
                 for path in (at / name).glob("*.safetensors"):
                     held, sums = load_file(path), held_by(list(parts), path.name)
                     self.assertEqual(held.keys(), sums.keys())
                     for key, value in held.items():
                         np.testing.assert_array_equal(value, sums[key], err_msg=f"{path} {key}")
-            with self.assertRaisesRegex(ValueError, "two .* would go in twice"):
+            with self.assertRaisesRegex(ValueError, "7 of the 7 texts of .*two.safetensors are in .* already"):
                 tool("make", *by, "--squares", at / "onto", at / "two", "--out", at / "never")
+
+    def test_squares_add_up_only_of_the_same_weights_taken_alike_and_of_new_texts(self) -> None:
+        """Onto the squares of five texts: the same five under another name, twelve that hold them, another limit, another share of the average, a model trained further. Each is told
+        before a file is touched, side by side as well."""
+        with tempfile.TemporaryDirectory() as folder:
+            at = Path(folder)
+            model, every = model_in(at, "mixtral"), words(12, 40, 3)
+            for name, some in (("five", every[:5]), ("renamed", every[:5]), ("twelve", every), ("seven", every[5:])):
+                texts_in(at / f"{name}.safetensors", some)
+            further = shutil.copytree(model, at / "further")
+            held = load_file(further / "model.safetensors")
+            held["model.layers.1.self_attn.v_proj.weight"] += 1e-3
+            save_file(held, further / "model.safetensors", metadata={"format": "pt"})
+            take = lambda of, texts, out, *more: tool("prices", "--model", of, "--texts", at / f"{texts}.safetensors", "--out", at / out, *more)
+            take(model, "five", "squares")
+            before = {path: path.read_bytes() for path in (at / "squares").iterdir()}
+            for number, (of, texts, more, said) in enumerate(((model, "renamed", (), "5 of the 5 texts"), (model, "twelve", (), "5 of the 12 texts"), (further, "seven", (), "are of other weights"),
+                                                              (model, "seven", ("--most", 1e-4), "with --most 0, .* with 0.0001: take them alike"),
+                                                              (model, "seven", ("--borrow", 8), "with --borrow 256, .* with 8: take them alike"))):
+                with self.subTest(said):
+                    with self.assertRaisesRegex(ValueError, said):
+                        take(of, texts, "squares", "--onto", *more)
+                    take(of, texts, f"beside-{number}", *more)
+                    with self.assertRaisesRegex(ValueError, said):
+                        tool("make", "--model", model, "--squares", at / "squares", at / f"beside-{number}", "--out", at / "never")
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
 
     def test_the_table_of_words_hears_the_limit_too(self) -> None:
         """Its square is the sum of what came back to each place of the texts, every place weighed by 1 / (1 + |d|^2 s / (2 most)), where s is what plain rounding leaves of a weight,
