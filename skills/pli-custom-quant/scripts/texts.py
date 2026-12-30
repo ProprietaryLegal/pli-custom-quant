@@ -50,16 +50,19 @@ def records(url: str, most: int) -> Iterator[dict[str, Any]]:
 
 
 def fetch(o: argparse.Namespace) -> None:
-    out = []
-    for place in json.loads(o.collections.read_text()):
-        prompt = bool(place.get("prompt"))
+    out, places = [], json.loads(o.collections.read_text())
+    every, before = Counter((place["split"], place["kind"]) for place in places), Counter[tuple[str, str]]()
+    for place in places:
+        prompt, most, home = bool(place.get("prompt")), place.get("most", o.most) * max(32, o.each) // 32, (place["split"], place["kind"])
+        share = lambda first: o.each * place.get("times", 1) * first // every[home]  # so many of a kind's texts come from its first collections
+        wanted = share(before[home] + 1) - share(before[home])
+        before[home] += 1
         fits = lambda text: 20 < len(text) < 4000 if prompt else len(text) >= o.characters
-        pool = [(i, one[place["field"]]) for i, one in enumerate(lines(place["url"] if isinstance(place["url"], list) else [place["url"]], o.most))
+        pool = [(i, one[place["field"]]) for i, one in enumerate(lines(place["url"] if isinstance(place["url"], list) else [place["url"]], most))
                 if all(one[key] == value for key, value in place.get("where", {}).items()) and fits(one[place["field"]])]
         random.Random(o.seed).shuffle(pool)
-        wanted = o.each * place.get("times", 1)
         if len(pool) < wanted:
-            raise ValueError(f"{place['source']}: {len(pool)} texts that fit among the first {o.most}, {wanted} are wanted")
+            raise ValueError(f"{place['source']}: {len(pool)} texts that fit among the first {most}, {wanted} are wanted")
         out += [{"split": place["split"], "kind": place["kind"], "source": f"{place['source']}#{i}", "text": text, "prompt": prompt} for i, text in pool[:wanted]]
         print(f"{place['split']:5} {place['kind']:8} {wanted} of {len(pool)} from {place['source']} ({place['licence']})")
     o.out.write_text("".join(json.dumps(one, ensure_ascii=False) + "\n" for one in out), encoding="utf-8")
@@ -200,9 +203,9 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     what = p.add_subparsers(dest="what", required=True)
     f = what.add_parser("fetch", help="public texts and prompts")
     f.add_argument("--collections", type=Path, default=HERE)
-    f.add_argument("--each", type=int, default=32, help="texts from every collection, and three times as many questions, for the model's answers to be a quarter of all. The smallest collection of the template holds 147")
+    f.add_argument("--each", type=int, default=32, help="texts of every kind, shared among its collections, and three times as many questions, for the model's answers to be a quarter of all. The template holds 147")
     f.add_argument("--characters", type=int, default=8000, help="the shortest text that is taken")
-    f.add_argument("--most", type=int, default=3000, help="records read of every collection")
+    f.add_argument("--most", type=int, default=3000, help="records read of a collection that does not name its own number; with --each over 32 as many times more")
     f.set_defaults(run=fetch)
     a = what.add_parser("answers", help="the model's own answers to the prompts of a split")
     r = what.add_parser("rows", help="texts and answers as rows of one length")

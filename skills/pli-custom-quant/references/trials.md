@@ -25,7 +25,17 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | A, both sides | −75 % | −62 % | 1.5 |
 | C, both sides, against the maker's | −71 % (−73 to −68) | −17 % (−19 to −15) | 2.8 |
 
-- **So:** passing errors on learns its texts by heart, a search does not. At 1.5 nearly four times the text gave 4 % (T24); at 2.8 more than twice the text, with a limit, gave 12 % (T32). From 2 up take more text before you try a cleverer rule. Two models: a hint.
+C by kind, KL in thousandths, ours and the maker's:
+
+| | Texts learnt from | New texts | By heart |
+|---|---|---|---|
+| Law | 7.7 and 55.2 | 35.2 and 42.2 | 6.0 |
+| Prose | 10.8 and 28.2 | 25.4 and 29.4 | 2.3 |
+| Code | 9.4 and 24.7 | 30.6 and 34.8 | 2.3 |
+| Its own chat | 14.3 and 42.9 | 32.8 and 45.2 | 2.2 |
+| Its own reasoning | 9.1 and 19.8 | 9.4 and 11.5 | 1.8 |
+
+- **So:** passing errors on learns its texts by heart, a search does not. **Whatever is measured on the texts learnt from flatters:** the foretold cost, more passes (T35), weak damping (F4). `trials` now judges every quant on both and sets the two figures side by side; only the one on new texts counts.
 
 ## T49. How many rows may be rounded at once?
 - **Expected:** beside a 64th of a matrix's rows, the rule of `make`, one row at a time takes 1 to 2 % off the foretold cost, twice as many rows add 1.6 % and four times as many 7 % (an earlier run on six of Qwen4's experts, made-up squares). In KL one row at a time does not show. A, both sides, every fourth layer (T46), RTX 3090.

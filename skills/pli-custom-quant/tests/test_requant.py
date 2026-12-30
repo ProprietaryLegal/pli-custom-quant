@@ -919,6 +919,21 @@ class Texts(unittest.TestCase):
         count = lambda split, prompt: sum(one["split"] == split and one["prompt"] == prompt for one in got)
         self.assertEqual([count(split, prompt) for split in ("fit", "test") for prompt in (False, True)], [6, 6, 6, 6])
 
+    def test_the_collections_of_a_kind_share_its_texts(self) -> None:
+        """Eight texts of prose from three collections are 2, 3 and 3; law has one collection and gives all eight. Of the second only the first five records are read."""
+        places = [{"split": "fit", "kind": kind, "source": name, "licence": "", "field": "text", "url": name} | more
+                  for kind, name, more in (("prose", "a", {}), ("law", "d", {}), ("prose", "b", {"most": 5}), ("prose", "c", {}))]
+        read = {}
+        def lines(urls: list[str], most: int) -> list[dict[str, str]]:
+            read[urls[0]] = most
+            return [{"text": "x" * 9000}] * min(most, 20)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "lines", side_effect=lines), contextlib.redirect_stdout(io.StringIO()):
+            Path(folder, "places.json").write_text(json.dumps(places))
+            tool("texts", "fetch", "--collections", Path(folder, "places.json"), "--each", 8, "--most", 50, "--out", Path(folder, "documents.jsonl"))
+            got = [json.loads(line)["source"][0] for line in Path(folder, "documents.jsonl").read_text().splitlines()]
+        self.assertEqual({name: got.count(name) for name in "abcd"}, {"a": 2, "b": 3, "c": 3, "d": 8})
+        self.assertEqual(read, {"a": 50, "b": 5, "c": 50, "d": 50})
+
     def test_some_are_kept_aside(self) -> None:
         """Twelve texts of prose, then thirty of law: aside go the first four of each, the rest stays in order, none is lost or in both."""
         with tempfile.TemporaryDirectory() as folder:
