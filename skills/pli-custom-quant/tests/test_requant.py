@@ -196,6 +196,17 @@ class Rounding(unittest.TestCase):
                 self.assertTrue(torch.allclose(lower[at : at + block, at : at + block], torch.eye(block), atol=1e-5))
                 self.assertEqual(float(lower[at : at + block, at + block :].abs().sum()), 0)
 
+    def test_what_two_columns_have_in_common_is_shrunk(self) -> None:
+        """The formula of KLDQ v4's page: 0.75 of the square, 0.25 of its diagonal, 0.05 of the mean diagonal on top. By hand: [[2, 1], [1, 4]] becomes [[2.15, 0.75], [0.75, 4.15]]."""
+        lower, between = halves(torch.tensor([[2.0, 1.0], [1.0, 4.0]]), 1, 0.05, 0.25)
+        self.assertTrue(torch.allclose(lower @ torch.block_diag(*between) @ lower.T, torch.tensor([[2.15, 0.75], [0.75, 4.15]])))
+        firm = lambda square: 0.75 * square + 0.25 * torch.diag(square.diagonal())
+        for given, by_hand in (({"shrink": 0.25}, (firm(self.into), self.out)), ({"shrink_out": 0.25}, (self.into, firm(self.out)))):
+            self.assertTrue(torch.equal(rounded(self.weight, self.into, self.out, **given).codes, rounded(self.weight, *by_hand).codes), given)
+        for form in FORMS.values():  # all of it taken off: nobody feels anybody, and what is left is the search
+            got = rounded(self.weight, self.into, self.out, form=form, damp=0, damp_out=0, shrink=1, shrink_out=1, room=1.0, by=lambda *a: in_torch(*a, tries=99))
+            self.assertTrue(torch.allclose(got.dense(), searched(self.weight, self.into.diagonal(), form=form).dense()), form.name)
+
     def test_each_side_known_costs_less(self) -> None:
         for form in FORMS.values():
             made = (searched(self.weight, form=form, plain=True), searched(self.weight, self.into.diagonal(), form=form), rounded(self.weight, self.into, None, form=form),
@@ -624,7 +635,8 @@ class Gauge(InAFolder):
         model = model_in(self.at, "qwen3")
         for name, seed in (("fit", 3), ("other", 5)):
             self.do("prices", "--model", model, "--texts", texts_in(self.at / f"{name}.safetensors", words(24, 40, seed)), "--out", self.at / name, "--rows", 8)
-        ways = {"searched": ("searched",), "one": ("one",), "both,damp=0.05,damp-out=0.1": ("both", "--damp", 0.05, "--damp-out", 0.1)}
+        firm = "both,damp=0.05,damp-out=0.1,shrink=0.25"
+        ways = {"searched": ("searched",), "one": ("one",), firm: ("both", "--damp", 0.05, "--damp-out", 0.1, "--shrink", 0.25)}
         said = self.do("gauge", "--model", model, "--squares", self.at / "fit", "--other", self.at / "other", "--layers", "0,1", *list(ways)[1:])
         told = json.loads((self.at / "other" / "prices.json").read_text())
         found = {}
@@ -639,8 +651,8 @@ class Gauge(InAFolder):
                 squares = Squares.unpacked(load_file(self.at / "other" / f"layer-{one['layer']:03}.safetensors"), one["matrix"], "cpu")
                 error, into, out = ((original.tensor(name) - made.tensor(name)).double().numpy(), squares.into.double().numpy(), squares.out.double().numpy())
                 found[way] += float(np.trace(error.T @ out @ error @ into)) / (2 * squares.mass * told["places"])
-        rows = {line[:44].strip(): float(line.split()[-3]) for line in said.splitlines() if line.startswith("--rule")}
-        for way, options in (("searched", "--rule searched"), ("one", "--rule one --damp 0.01"), ("both,damp=0.05,damp-out=0.1", "--rule both --damp 0.05 --damp-out 0.1")):
+        rows = {line.rsplit(None, 4)[0]: float(line.split()[-3]) for line in said.splitlines() if line.startswith("--rule")}
+        for way, options in (("searched", "--rule searched"), ("one", "--rule one --damp 0.01"), (firm, "--rule both --damp 0.05 --damp-out 0.1 --shrink 0.25")):
             self.assertAlmostEqual(rows[options] / found[way], 1, places=2, msg=way)
         best = min(rows, key=lambda options: rows[options])
         self.assertIn(f"Take: make {best}. Foretold against searched scales: {100 * (found[{'--rule one --damp 0.01': 'one', '--rule searched': 'searched'}.get(best, list(ways)[2])] / found['searched'] - 1):+.1f} %", said)

@@ -18,11 +18,13 @@ from torch import Tensor
 from fourbit import NVFP4, Blocks, Form, code_value, nearest_code
 
 
-def halves(square: Tensor, block: int, damp: float) -> tuple[Tensor, Tensor]:
-    """square + damp x its mean diagonal = L D L'. L [n, n] is lower with unit blocks on its diagonal, D [n / block, block, block] is what lies between."""
+def halves(square: Tensor, block: int, damp: float, shrink: float = 0.0) -> tuple[Tensor, Tensor]:
+    """The square, less `shrink` of all that is beside its diagonal, plus `damp` x its mean diagonal, = L D L'. L [n, n] is lower with unit blocks on its diagonal,
+    D [n / block, block, block] is what lies between."""
     n = len(square)
-    full = square.double()
-    full.diagonal().add_(damp * full.diagonal().mean())
+    full = square.to(torch.double, copy=True)
+    diagonal = full.diagonal().clone()
+    full.mul_(1 - shrink).diagonal().copy_(diagonal + damp * diagonal.mean())
     root = torch.linalg.cholesky(full)
     del full
     at = torch.arange(n // block, device=square.device)
@@ -114,8 +116,8 @@ def together(rows: int, most: int = 64) -> int:
 
 
 @torch.no_grad()
-def rounded(weight: Tensor, into: Tensor, out: Tensor | None, scale: float | None = None, form: Form = NVFP4, damp: float = 0.01, damp_out: float = 1.0, room: float = 1.25,
-            by: Callable[[Tensor, Inner, Tensor, float, Form], Found] = in_torch) -> Blocks:
+def rounded(weight: Tensor, into: Tensor, out: Tensor | None, scale: float | None = None, form: Form = NVFP4, damp: float = 0.01, damp_out: float = 1.0, shrink: float = 0.0,
+            shrink_out: float = 0.0, room: float = 1.25, by: Callable[[Tensor, Inner, Tensor, float, Form], Found] = in_torch) -> Blocks:
     """`weight` [rows, columns] in `form`; without `out` the rows do not feel each other. `scale` is that of the matrix, by default its largest weight's; NVFP4's is given
     `room` above it, for what the errors add."""
     rows, columns = weight.shape
@@ -124,10 +126,10 @@ def rounded(weight: Tensor, into: Tensor, out: Tensor | None, scale: float | Non
     if form is NVFP4:
         scale *= room
     weight = weight.float()
-    lower, between = halves(into, group, damp)
+    lower, between = halves(into, group, damp, shrink)
     inner = Inner.of(between)
     high = rows if out is None else together(rows)
-    tall = None if out is None else halves(out, high, damp_out)[0]
+    tall = None if out is None else halves(out, high, damp_out, shrink_out)[0]
     down, across = rows // high, columns // group
     target = weight.clone()  # what a block should become once the errors before it are known
     felt = torch.zeros_like(weight)  # the part of that which comes from later rows

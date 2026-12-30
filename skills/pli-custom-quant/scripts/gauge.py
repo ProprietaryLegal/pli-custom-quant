@@ -16,7 +16,6 @@ import json
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +23,7 @@ import torch
 from safetensors.torch import load_file
 
 from fourbit import FORMS
-from make import ALONE, RULES, by_rule, choose, lots, squares_of, weights_of
+from make import ALONE, Way, by_rule, choose, lots, squares_of, weights_of
 from prices import spread
 from rounding import OnCard, in_torch
 from several import Share
@@ -33,25 +32,6 @@ from walk import Checkpoint, spent
 
 USUAL = ("one", "one,damp=0.05", "both,damp-out=0.1", "both,damp-out=1", "both,damp-out=10", "both,damp=0.05,damp-out=0.1", "both,damp=0.05,damp-out=1", "both,damp=0.05,damp-out=10")
 LEVEL = 0.05  # how far a forecast was from the judge at most
-
-
-@dataclass(frozen=True)
-class Way:
-    rule: str
-    damp: float = 0.01
-    damp_out: float = 1.0
-
-    @classmethod
-    def read(cls, words: str) -> Way:
-        rule, *settings = words.split(",")
-        held = dict(one.split("=", 1) for one in settings)
-        if rule not in RULES or not held.keys() <= {"damp", "damp-out"}:
-            raise ValueError(f"{words}: a way is one of {', '.join(RULES)}, then damp=NUMBER and damp-out=NUMBER, by commas")
-        return cls(rule, float(held.get("damp", 0.01)), float(held.get("damp-out", 1.0)))
-
-    def options(self) -> str:
-        """As `make` takes them."""
-        return f"--rule {self.rule}" + (f" --damp {self.damp:g}" if self.rule in ("one", "both") else "") + (f" --damp-out {self.damp_out:g}" if self.rule == "both" else "")
 
 
 def taken(nats: dict[Way, float]) -> Way:
@@ -87,7 +67,7 @@ def run(o: argparse.Namespace) -> None:
                 for one, weight in zip(members, weights):
                     own, other = (squares_of(held, one, o.borrow, device) for held in (mine, theirs))
                     for way, row in zip(ways, nats[item]):
-                        made = by_rule(way.rule, weight, own, FORMS[o.form], scale, way.damp, way.damp_out, by)
+                        made = by_rule(way, weight, own, FORMS[o.form], scale, by)
                         row += torch.tensor([own.nats(weight, made, told["places"]), other.nats(weight, made, others["places"])], device=device)
         print(f"{time.time() - begin:6.0f} s layer {number}", flush=True)
     share.meet(device)
@@ -97,10 +77,11 @@ def run(o: argparse.Namespace) -> None:
         return
     sums = {way: (float(own), float(other)) for way, (own, other) in zip(ways, nats.sum(0).cpu())}
     base = sums[ways[0]][1]
-    print(f"\n{'nats in layers ' + ','.join(map(str, layers)):44} {'its own texts':>14} {'other texts':>12} {'against searched':>17}")
-    order = sorted(ways, key=lambda way: sums[way][1])
-    for way in order:
-        print(f"{way.options():44} {sums[way][0]:14.3e} {sums[way][1]:12.3e} {100 * (sums[way][1] / base - 1):+16.1f} %")
+    title = f"nats in layers {','.join(map(str, layers))}"
+    wide = max(len(title), *(len(way.options()) for way in ways))
+    print(f"\n{title:{wide}} {'its own texts':>14} {'other texts':>12} {'against searched':>17}")
+    for way in sorted(ways, key=lambda way: sums[way][1]):
+        print(f"{way.options():{wide}} {sums[way][0]:14.3e} {sums[way][1]:12.3e} {100 * (sums[way][1] / base - 1):+16.1f} %")
     take = taken({way: other for way, (_, other) in sums.items()})
     print(f"\nTake: make {take.options()}. Foretold against searched scales: {100 * (sums[take][1] / base - 1):+.1f} %"
           + (f"; no other way is foretold {100 * LEVEL:.0f} % closer than this usual one" if take == Way("both") else ""))

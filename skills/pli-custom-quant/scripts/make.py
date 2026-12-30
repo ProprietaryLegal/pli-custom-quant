@@ -41,6 +41,32 @@ BESIDES = {"w3": "w1", "up_proj": "gate_proj", "k_proj": "q_proj", "v_proj": "q_
 
 
 @dataclass(frozen=True)
+class Way:
+    """A rule, and how far it trusts the squares: `damp` of the mean is added to every column's energy, `shrink` of what any two columns seem to have in common is taken off,
+    which in few texts may be chance. `_out`: the same for the rows."""
+
+    rule: str
+    damp: float = 0.01
+    damp_out: float = 1.0
+    shrink: float = 0.0
+    shrink_out: float = 0.0
+
+    @classmethod
+    def read(cls, words: str) -> Way:
+        rule, *settings = words.split(",")
+        held = {key.replace("-", "_"): float(value) for key, value in (one.split("=", 1) for one in settings)}
+        if rule not in RULES or not held.keys() <= {"damp", "damp_out", "shrink", "shrink_out"}:
+            raise ValueError(f"{words}: a way is one of {', '.join(RULES)}, then damp=NUMBER, damp-out=NUMBER, shrink=NUMBER, shrink-out=NUMBER, by commas")
+        return cls(rule, **held)
+
+    def options(self) -> str:
+        """As `make` takes them."""
+        used = {"one": {"--damp": self.damp, "--shrink": self.shrink},
+                "both": {"--damp": self.damp, "--damp-out": self.damp_out, "--shrink": self.shrink, "--shrink-out": self.shrink_out}}.get(self.rule, {})
+        return " ".join([f"--rule {self.rule}", *(f"{key} {value:g}" for key, value in used.items() if value or "shrink" not in key)])
+
+
+@dataclass(frozen=True)
 class More:
     """A budget: so many percent above what all weights take when the first form is everywhere."""
 
@@ -116,12 +142,13 @@ def squares_of(held: dict[str, Tensor], one: dict[str, Any], borrow: float, devi
     return squares.with_average(Squares.unpacked(held, f"{bank}[*]", device), borrow) if f"{bank}[*]|told" in held else squares
 
 
-def by_rule(rule: str, weight: Tensor, squares: Squares, form: Form, scale: float | None, damp: float = 0.01, damp_out: float = 1.0, by: Program = in_torch) -> Blocks:
+def by_rule(way: Way, weight: Tensor, squares: Squares, form: Form, scale: float | None, by: Program = in_torch) -> Blocks:
     """One matrix rounded by one of the rules above."""
-    if rule in ("one", "both"):
-        return rounded(weight, squares.into, squares.out if rule == "both" and squares.out.ndim == 2 else None, scale, form, damp, damp_out, by=by)
-    made = searched(weight, squares.into.diagonal() if rule == "searched" else None, scale, form, plain=rule != "searched")
-    return spoiled(made) if rule == "spoiled" else made
+    if way.rule in ("one", "both"):
+        out = squares.out if way.rule == "both" and squares.out.ndim == 2 else None
+        return rounded(weight, squares.into, out, scale, form, damp=way.damp, damp_out=way.damp_out, shrink=way.shrink, shrink_out=way.shrink_out, by=by)
+    made = searched(weight, squares.into.diagonal() if way.rule == "searched" else None, scale, form, plain=way.rule != "searched")
+    return spoiled(made) if way.rule == "spoiled" else made
 
 
 def run(o: argparse.Namespace) -> None:
@@ -134,8 +161,9 @@ def run(o: argparse.Namespace) -> None:
     chosen = choose(source, told, keep, forms, o.budget, o.head)
     devices, share = o.device.split(","), Share.mine()
     device = torch.device(devices[0])
-    by = OnCard(o.program) if o.program else in_torch
-    options = {key: str(getattr(o, key)) for key in ("model", "squares", "rule", "forms", "head", "keep", "only_keep", "budget", "damp", "damp_out", "borrow")} | {"chosen": chosen}
+    by, way = OnCard(o.program) if o.program else in_torch, Way(o.rule, o.damp, o.damp_out, o.shrink, o.shrink_out)
+    told_apart = ("model", "squares", "rule", "forms", "head", "keep", "only_keep", "budget", "damp", "damp_out", "shrink", "shrink_out", "borrow")
+    options: dict[str, Any] = {key: str(getattr(o, key)) for key in told_apart} | {"chosen": chosen}
     o.out.mkdir(parents=True, exist_ok=True)
     start = o.out / "options.json"
     if start.exists() and json.loads(start.read_text()) != options:
@@ -150,8 +178,8 @@ def run(o: argparse.Namespace) -> None:
             made: Blocks | Eight | Int8 = eight(weight, scale) if form == "fp8" else int8(weight, squares.into.diagonal(), o.rule == "plain")
             return made, {"made": nats(made)}
         blocks = FORMS[form]
-        plain, best = (by_rule(rule, weight, squares, blocks, scale) for rule in ("plain", "searched"))
-        made = {"plain": plain, "searched": best}.get(o.rule) or by_rule(o.rule, weight, squares, blocks, scale, o.damp, o.damp_out, by)
+        plain, best = (by_rule(Way(rule), weight, squares, blocks, scale) for rule in ("plain", "searched"))
+        made = {"plain": plain, "searched": best}.get(o.rule) or by_rule(way, weight, squares, blocks, scale, by)
         return made, {"plain": nats(plain), "searched": nats(best), "made": nats(made)}
 
     layers: dict[int | None, list[dict[str, Any]]] = {}
@@ -222,6 +250,8 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--only-keep", action="store_true", help="keep what --keep names and nothing else")
     p.add_argument("--damp", type=float, default=0.01, help="share of the mean added to every column's energy")
     p.add_argument("--damp-out", type=float, default=1.0, help="the same for the rows, whose square is far less certain")
+    p.add_argument("--shrink", type=float, default=0.0, help="share of what any two columns seem to have in common that is taken off, against learning few texts by heart: 0.25")
+    p.add_argument("--shrink-out", type=float, default=0.0, help="the same for the rows")
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
     p.add_argument("--program", type=Path, help="rounding.cu, compiled: the same on a card, many times faster")
     p.set_defaults(run=run)
