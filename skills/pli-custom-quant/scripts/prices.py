@@ -20,6 +20,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 import torch
@@ -34,6 +35,7 @@ from walk import Checkpoint, Matrix, Part, Walk, Watch, product
 
 LOUD = 100.0  # the largest number of a factor in FP16: far from its end, and what is a billionth of it is still held
 WIDEST = 32768  # a side with more rows than this, such as the head's words, keeps only its diagonal
+ENOUGH = 35  # places for each column of a matrix: four times as many bring 4 to 5 % more (T24, T31), a third of them is learnt by heart (T51, T54)
 HEAD, TABLE = Matrix("head"), Matrix("table")
 
 
@@ -211,6 +213,16 @@ def show(told: dict[str, Any]) -> None:
         print(f"{name:60} {count:5.0f} {size / 1e6:15.1f} {four:12.5f} {fp8:10.6f} {four / saved * 1e9:15.4f} {a_word / 1e9:14.4f}")
 
 
+def fed(told: dict[str, Any], times: float = 1.0) -> str:
+    """For a person: from how many places a column learns in the kind of matrix that has the fewest, of experts the middle one; or would, from `times` as much text."""
+    kinds: dict[str, list[float]] = {}
+    for one in told["matrices"]:
+        if one["matrix"] != str(TABLE):
+            kinds.setdefault(kind(one["parts"][0][0]), []).append(times * one["reads"] / one["columns"])
+    places, name = min((median(some), name) for name, some in kinds.items())
+    return f"Text: a column of {name} learns from {places:.0f} places" + (f", fewer than the {ENOUGH} it wants. More text, or it learns these by heart." if places < ENOUGH else ".")
+
+
 def spread(depth: int, count: int = 4) -> list[int]:
     """The middles of so many equal parts of the way. Never the ends alone: the last layer is unlike all others, and with it four layers named the wrong setting (T33)."""
     return sorted({int((i + 0.5) * depth / count) for i in range(count)})
@@ -367,6 +379,8 @@ def run(o: argparse.Namespace) -> None:
     (o.out / "prices.json").write_text(json.dumps(told, indent=0))
     show_loud(matrices, o.most)
     show(told)
+    if not o.few:
+        print(fed(told))
     card = f", at most {torch.cuda.max_memory_allocated(walk.device) / 2**30:.1f} GiB of the card" if walk.device.type == "cuda" else ""
     say(f"DONE {places} places, {len(matrices)} matrices{card}")
 
@@ -380,6 +394,6 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
     p.add_argument("--most", type=float, default=0.0, help="nats that one place can cost at most, about; 0: no limit")
     p.add_argument("--first", type=int, help="only so many texts")
-    p.add_argument("--few", action="store_true", help="the squares of four layers only: all that gauge needs of texts kept aside")
+    p.add_argument("--few", action="store_true", help="the squares of four layers only: all that gauge needs of its texts")
     p.add_argument("--seed", type=int, default=1229)
     p.set_defaults(run=run)

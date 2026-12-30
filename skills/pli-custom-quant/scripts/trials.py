@@ -7,7 +7,7 @@
 
 PLAN.json (templates/trials.json is one to begin with; paths are read from its own folder):
 
-    "model", "fit", "test"    the original and two sets made by texts; "aside", the eight kept out of the first, if a quant is "gauged"
+    "model", "fit", "test"    the original and two sets made by texts; "aside", the third, by which a "gauged" quant finds its damping
     "work"                    a folder for all that comes out: squares, quants, judged, steps, BOOK.md
     "options"                 for "all" steps, for "prices", "make" and "judge", written as on a command line
     "against"                 the quant the others are held against, "plain" if nothing else is said
@@ -145,7 +145,7 @@ class Plan:
             raise ValueError(f"{path}: two quants want squares by options that differ only in their marks; write them alike")
         places = tuple(place(name, own) for name, own in raw.get("places", {"here": {}}).items())
         if any(one.gauged for one in quants) and any(one.aside is None for one in places):
-            raise ValueError(f"{path}: a gauged quant needs `aside`, the texts that `texts rows --aside` keeps out of `fit`")
+            raise ValueError(f"{path}: a gauged quant needs `aside`, the set of `texts rows --split aside`")
         return cls(path, tuple(quants), places)
 
 

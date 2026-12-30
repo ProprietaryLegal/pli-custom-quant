@@ -46,7 +46,7 @@ class Way:
     which in few texts may be chance. `_out`: the same for the rows."""
 
     rule: str
-    damp: float = 0.01
+    damp: float = 0.1
     damp_out: float = 1.0
     shrink: float = 0.0
     shrink_out: float = 0.0
@@ -248,9 +248,9 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     p.add_argument("--budget", type=budget, help="bytes for all weights together, or +3%%: so much more than with the first form everywhere")
     p.add_argument("--keep", default="", help="a pattern: matrices left as they are, beside routers, head and table of words")
     p.add_argument("--only-keep", action="store_true", help="keep what --keep names and nothing else")
-    p.add_argument("--damp", type=float, default=0.01, help="share of the mean added to every column's energy")
+    p.add_argument("--damp", type=float, default=0.1, help="share of the mean added to every column's energy: the more, the less the texts are trusted")
     p.add_argument("--damp-out", type=float, default=1.0, help="the same for the rows, whose square is far less certain")
-    p.add_argument("--shrink", type=float, default=0.0, help="share of what any two columns seem to have in common that is taken off, against learning few texts by heart: 0.25")
+    p.add_argument("--shrink", type=float, default=0.0, help="share of what any two columns seem to have in common that is taken off")
     p.add_argument("--shrink-out", type=float, default=0.0, help="the same for the rows")
     p.add_argument("--borrow", type=float, default=256, help="reads of the layer's average expert mixed into every expert")
     p.add_argument("--program", type=Path, help="rounding.cu, compiled: the same on a card, many times faster")

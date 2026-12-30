@@ -110,7 +110,7 @@ def by_chance(one: int, other: int) -> float:
 
 
 def sums(o: argparse.Namespace) -> None:
-    asked = [json.loads(line) for line in o.questions.read_text().splitlines()[: o.first]]
+    asked = [json.loads(line) for line in o.questions.read_text().split("\n") if line][: o.first]
     want = [number(one["answer"]) for one in asked]
     first: list[bool] = []
     for server in map(Server.at, o.servers):

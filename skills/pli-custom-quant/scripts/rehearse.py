@@ -28,7 +28,7 @@ import torch
 from safetensors.torch import load_file, save_file
 
 from judge import LEARNT
-from prices import spread
+from prices import fed, spread
 from texts import in_turn
 from trials import GAUGED, Dead, Desk, Ended, Failed, Place, Plan, do, place_of, steps_of, work
 from walk import BESIDE, Checkpoint, Walk
@@ -257,6 +257,8 @@ def tell(plan: Plan, place: Place, cut: Cut, texts: dict[str, int], counts: dict
         base = rows[0][3] - sets(len(cut.kinds), every) * one_set["fit"]
         fits = next((e for e in range(1, len(cut.kinds) + 1) if base + sets(len(cut.kinds), e) * one_set["fit"] < 0.9 * free), None)
         print("NOT ENOUGH MEMORY for prices: " + (f"--every {fits} needs {gib(base + sets(len(cut.kinds), fits) * one_set['fit'])} and walks forward a second time." if fits else "take fewer texts at a time."))
+    if (priced := small / "squares" / "prices.json").exists():
+        print(fed(json.loads(priced.read_text()), texts["fit"] / counts["few"]["fit"]))
     odd = [one.name for one in plan.quants if not isinstance(one.source, Path) and one.name != "spoiled" and worse(small / "quants" / one.name)]
     for name in odd:
         print(f"LOOK AT {name}: by its own squares it costs more than searched scales do, which this way of rounding should never.")

@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which rule and which damping? Four layers are rounded in every way that is asked for, and each way is priced by the squares of OTHER texts than those it was rounded by.
 
-A forecast by the rounding's own texts flatters the way that fits them best and picks the wrong one. By eight texts kept aside, on four layers, each way's forecast against the
-usual one was within 5 % of what the judge said, for all eight ways that were judged (T33). So the usual way stays unless another is foretold more than 5 % closer.
+A forecast by the rounding's own texts flatters the way that fits them best and picks the wrong one, and so does one by other texts of the same collections (T53). By eight texts
+of other collections, on four layers, each way's forecast against the usual one was within 5 % of what the judge said, on three models (T33, T53). So the usual way stays unless
+another is foretold more than 5 % closer.
 
     prices --model M --texts aside.safetensors --few --out aside
     gauge  --model M --squares squares --other aside [WAY ...]
 
-A WAY is a rule with its settings: one   both   both,damp-out=0.1   one,damp=0.05. Without any, eight are tried. `trials` does all this by itself where its plan names `aside`.
+A WAY is a rule with its settings: one   both   both,damp-out=0.1   both,damp=0.05,shrink=0.25. Without any, eight are tried. `trials` does all this by itself where its plan names `aside`.
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ from several import Share
 from several import run as on_all
 from walk import Checkpoint, spent
 
-USUAL = ("one", "one,damp=0.05", "both,damp-out=0.1", "both,damp-out=1", "both,damp-out=10", "both,damp=0.05,damp-out=0.1", "both,damp=0.05,damp-out=1", "both,damp=0.05,damp-out=10")
+USUAL = ("one", "one,damp=0.01", "both", "both,damp=0.01", "both,damp=1", "both,damp-out=0.1", "both,damp-out=10", "both,damp=0.05,shrink=0.25")
 LEVEL = 0.05  # how far a forecast was from the judge at most
 
 
@@ -94,7 +95,7 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     common(p)
     p.add_argument("ways", nargs="*", metavar="WAY")
     p.add_argument("--squares", type=Path, required=True, help="what the quant will be rounded by")
-    p.add_argument("--other", type=Path, required=True, help="the squares of a few other texts")
+    p.add_argument("--other", type=Path, required=True, help="the squares of a few texts from other collections")
     p.add_argument("--layers", help="by commas; the middles of four equal parts, if not given")
     p.add_argument("--form", default="nvfp4", choices=tuple(FORMS))
     p.add_argument("--borrow", type=float, default=256, help="as for make")

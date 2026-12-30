@@ -4,10 +4,10 @@
     texts fetch    --out documents.jsonl                                   public texts and prompts from the collections of templates/collections.json
     texts answers  --model M --documents documents.jsonl --split S --out answers.jsonl      the model's own answers to the prompts of a split, in its chat form.
                    A model too large for one card answers from the server that runs it: --server http://localhost:8000 (vLLM, SGLang, llama.cpp), --rows questions at once
-    texts rows     --model M --documents documents.jsonl --split S --out S.safetensors [--answers answers.jsonl] [--aside aside.safetensors]
+    texts rows     --model M --documents documents.jsonl --split S --out S.safetensors [--answers answers.jsonl]
 
-`fit` is what a quant is calibrated on, `test` what it is judged on: from different collections, always. --aside keeps eight texts out of `fit`, every kind in turn: by them
-`gauge` chooses the damping. For your own work write documents.jsonl yourself: a line a text,
+`fit` is what a quant is calibrated on, `test` what it is judged on, `aside` a few texts by which `gauge` finds how far `fit` may be trusted: each from collections of its own,
+always, for the manner of a collection is learnt with its texts. For your own work write documents.jsonl yourself: a line a text,
 {"split", "kind", "source", "text"}, and "prompt": true where the text is a question to the model. It stays on your machine; only `fetch` uses the network.
 
 A row is the beginning of one text; texts that are too short are left out, and a kind without a single row is an error. Answers of a kind fill rows one after another. The
@@ -33,7 +33,6 @@ from safetensors.torch import save_file
 from engine import ask
 
 HERE = Path(__file__).resolve().parents[1] / "templates" / "collections.json"
-ASIDE = 8
 
 
 def lines(urls: list[str], most: int) -> Iterator[dict[str, Any]]:
@@ -53,8 +52,9 @@ def fetch(o: argparse.Namespace) -> None:
     out, places = [], json.loads(o.collections.read_text())
     every, before = Counter((place["split"], place["kind"]) for place in places), Counter[tuple[str, str]]()
     for place in places:
-        prompt, most, home = bool(place.get("prompt")), place.get("most", o.most) * max(32, o.each) // 32, (place["split"], place["kind"])
-        share = lambda first: o.each * place.get("times", 1) * first // every[home]  # so many of a kind's texts come from its first collections
+        prompt, home, each = bool(place.get("prompt")), (place["split"], place["kind"]), place.get("each", o.each)  # "each": a number of its own, whatever --each says
+        most = place.get("most", o.most) * max(32, each) // 32
+        share = lambda first: each * place.get("times", 1) * first // every[home]  # so many of a kind's texts come from its first collections
         wanted = share(before[home] + 1) - share(before[home])
         before[home] += 1
         fits = lambda text: 20 < len(text) < 4000 if prompt else len(text) >= o.characters
@@ -70,12 +70,12 @@ def fetch(o: argparse.Namespace) -> None:
 
 def documents(path: Path, split: str, prompt: bool) -> list[dict[str, Any]]:
     raw = path.read_text(encoding="utf-8")
-    every = json.loads(raw) if raw.lstrip().startswith("[") else [json.loads(line) for line in raw.splitlines()]
+    every = json.loads(raw) if raw.lstrip().startswith("[") else [json.loads(line) for line in raw.split("\n") if line]  # splitlines would also part a text at U+2028
     homes: dict[str, str] = {}
     for one in every:
         home = one["source"].partition("#")[0]
         if homes.setdefault(home, one["split"]) != one["split"]:
-            raise ValueError(f"{home} is in the splits {homes[home]} and {one['split']}: a judge must not know what was learnt from")
+            raise ValueError(f"{home} is in the splits {homes[home]} and {one['split']}: neither the judge nor the gauge may know what was learnt from")
     return [one for one in every if one["split"] == split and bool(one.get("prompt")) == prompt]
 
 
@@ -190,12 +190,7 @@ def rows(o: argparse.Namespace) -> None:
         raise ValueError(f"no text of {o.length} words in {', '.join(sorted(missing))}")
     if not got:
         raise ValueError(f"no texts in the split {o.split}")
-    aside = set(in_turn(kinds, ASIDE)) if o.aside else set()
-    if len(got) < 4 * len(aside):
-        raise ValueError(f"{len(got)} texts are too few to keep {ASIDE} of them aside")
-    written([one for i, one in enumerate(got) if i not in aside], own, o.split, o.out)
-    if aside:
-        written([one for i, one in enumerate(got) if i in aside], own, f"{o.split}, aside", o.aside)
+    written(got, own, o.split, o.out)
 
 
 def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
@@ -218,7 +213,6 @@ def add(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> None:
     a.set_defaults(run=answers)
     r.add_argument("--length", type=int, default=1024)
     r.add_argument("--answers", type=Path)
-    r.add_argument("--aside", type=Path, help=f"a second file, for {ASIDE} of the texts, which are then not in the first")
     r.set_defaults(run=rows)
     for q in (f, a, r):
         q.add_argument("--out", type=Path, required=True)

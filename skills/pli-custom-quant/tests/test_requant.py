@@ -9,6 +9,7 @@ import http.server
 import io
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -37,7 +38,7 @@ import trials
 from checkpoint import tied_heads
 from fourbit import FORMS, LEVELS, MXFP4, NVFP4, Blocks, code_value, codes_of, eight, int8, nearest_code, searched, spoiled
 from make import budget, choose, joined
-from prices import Squares, average, folded, limit_of, show_loud, unfolded
+from prices import Squares, average, fed, folded, limit_of, show_loud, unfolded
 from rounding import OnCard, cost, halves, in_torch, rounded
 from walk import Checkpoint, Walk
 
@@ -313,6 +314,17 @@ class Prices(unittest.TestCase):
                             off.append(foretold / found)
                             self.assertTrue(0.5 < foretold / found < 2, (kind, key, layer, foretold, found))
                     self.assertAlmostEqual(float(np.exp(np.mean(np.log(off)))), 1, delta=0.15)
+
+    def test_it_says_from_how_many_places_a_column_learns(self) -> None:
+        """A dense matrix of 100 columns has read 4,000 places: 40 for each. Of three experts of 50 columns, which read 100, 1,000 and 3,000, the middle one has 20. From twice the text
+        it would have 40, as many as the dense one has now, and nothing is short. The table of words, read once a word and 1,000 columns wide, does not count."""
+        matrix = lambda name, held, columns, reads: {"matrix": name, "parts": [[held, 0, 8]], "rows": 8, "columns": columns, "reads": reads}
+        experts = [matrix(f"mlp.experts.up[{i}]", f"layers.0.mlp.experts.{i}.up.weight", 50, reads) for i, reads in enumerate((3000, 100, 1000))]
+        told = {"matrices": [matrix("q", "layers.0.q.weight", 100, 4000), *experts, matrix("table", "words.weight", 1000, 4000)]}
+        self.assertRegex(fed(told), r"a column of layers\.\*\.mlp\.experts\.\*\.up learns from 20 places, fewer than the 35")
+        self.assertRegex(fed(told, 2), r"experts\.\*\.up learns from 40 places\.$")
+        told["matrices"][1:4] = []
+        self.assertRegex(fed(told), r"a column of layers\.\*\.q learns from 40 places\.$")
 
     def test_a_square_comes_back_from_its_triangle(self) -> None:
         """Bit by bit, also where one input is ten thousand times as loud as the rest, as in models with a few massive activations; and it can still be factored."""
@@ -682,10 +694,10 @@ class Gauge(InAFolder):
                 error, into, out = ((original.tensor(name) - made.tensor(name)).double().numpy(), squares.into.double().numpy(), squares.out.double().numpy())
                 found[way] += float(np.trace(error.T @ out @ error @ into)) / (2 * squares.mass * told["places"])
         rows = {line.rsplit(None, 4)[0]: float(line.split()[-3]) for line in said.splitlines() if line.startswith("--rule")}
-        for way, options in (("searched", "--rule searched"), ("one", "--rule one --damp 0.01"), (firm, "--rule both --damp 0.05 --damp-out 0.1 --shrink 0.25")):
+        for way, options in (("searched", "--rule searched"), ("one", "--rule one --damp 0.1"), (firm, "--rule both --damp 0.05 --damp-out 0.1 --shrink 0.25")):
             self.assertAlmostEqual(rows[options] / found[way], 1, places=2, msg=way)
         best = min(rows, key=lambda options: rows[options])
-        self.assertIn(f"Take: make {best}. Foretold against searched scales: {100 * (found[{'--rule one --damp 0.01': 'one', '--rule searched': 'searched'}.get(best, list(ways)[2])] / found['searched'] - 1):+.1f} %", said)
+        self.assertIn(f"Take: make {best}. Foretold against searched scales: {100 * (found[{'--rule one --damp 0.1': 'one', '--rule searched': 'searched'}.get(best, list(ways)[2])] / found['searched'] - 1):+.1f} %", said)
 
     def test_the_usual_way_stays_unless_another_is_clearly_before_it(self) -> None:
         usual, one, light = gauge.Way("both"), gauge.Way("one"), gauge.Way("both", 0.05, 0.1)
@@ -834,7 +846,9 @@ class Rehearsal(InAFolder):
         self.assertTrue(set(cut) < set(all_) and all(torch.equal(value, all_[name]) for name, value in cut.items()))
         self.assertEqual({name.split(".")[2] for name in cut if ".layers." in name}, {"0", "1"})
         self.assertFalse((self.at / "work").exists())
-        self.do("prices", "--model", model, "--texts", fit, "--out", self.at / "squares")
+        priced = self.do("prices", "--model", model, "--texts", fit, "--out", self.at / "squares")
+        foretold, found = (float(re.findall(r"learns from (\d+) places", one)[-1]) for one in (said, priced))
+        self.assertAlmostEqual(foretold / found, 1, delta=0.3)  # from a few texts and the first of five layers with experts
         cut_ = rehearse.Cut([0, 1, 1, 1, 1, 1], 2)
         sizes = {number: (self.at / "small" / "few" / "squares" / f"layer-{number:03}.safetensors").stat().st_size for number in range(2)}
         real = sum(path.stat().st_size for path in (self.at / "squares").glob("layer-*.safetensors"))
@@ -909,45 +923,53 @@ class Texts(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "splits"):
                 sets.documents(path, "fit", False)
 
+    def test_a_text_may_hold_any_line_mark(self) -> None:
+        """Pages of law hold U+2028 and U+0085, which end a line for Python and not for JSON: what is fetched must come back whole."""
+        text = "one\u2028two\u0085three\u2029four\nfive " * 400
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "lines", return_value=[{"text": text}] * 3), contextlib.redirect_stdout(io.StringIO()):
+            Path(folder, "places.json").write_text(json.dumps([{"split": "fit", "kind": "law", "source": "a", "licence": "", "field": "text", "url": "a"}]))
+            tool("texts", "fetch", "--collections", Path(folder, "places.json"), "--each", 2, "--out", Path(folder, "documents.jsonl"))
+            self.assertEqual([one["text"] for one in sets.documents(Path(folder, "documents.jsonl"), "fit", False)], [text] * 2)
+
     def test_three_times_as_many_questions(self) -> None:
-        """Two texts of every public collection that the template names, and six questions for the model to answer in each split."""
+        """Two texts of prose, law and code in each split of the template, and six questions for the model to answer; for the gauge always four of a kind and no questions."""
         pool = [{"text": "x" * 9000, "content": "x" * 9000, "instruction": f"What is {i} and {i}, please?", "parent_id": None, "lang": "en"} for i in range(9)]
         asked = [one | {"text": one["instruction"]} for one in pool]
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "lines", side_effect=lambda urls, most: asked if "oasst" in urls[0] else pool), contextlib.redirect_stdout(io.StringIO()):
             tool("texts", "fetch", "--each", 2, "--out", Path(folder, "documents.jsonl"))
             got = [json.loads(line) for line in Path(folder, "documents.jsonl").read_text().splitlines()]
         count = lambda split, prompt: sum(one["split"] == split and one["prompt"] == prompt for one in got)
-        self.assertEqual([count(split, prompt) for split in ("fit", "test") for prompt in (False, True)], [6, 6, 6, 6])
+        self.assertEqual([count(split, prompt) for split in ("fit", "test", "aside") for prompt in (False, True)], [6, 6, 6, 6, 12, 0])
 
     def test_the_collections_of_a_kind_share_its_texts(self) -> None:
-        """Eight texts of prose from three collections are 2, 3 and 3; law has one collection and gives all eight. Of the second only the first five records are read."""
-        places = [{"split": "fit", "kind": kind, "source": name, "licence": "", "field": "text", "url": name} | more
-                  for kind, name, more in (("prose", "a", {}), ("law", "d", {}), ("prose", "b", {"most": 5}), ("prose", "c", {}))]
+        """Eight texts of prose from three collections are 2, 3 and 3; law has one collection and gives all eight; the gauge's three are a number of their own. Of the third only the
+        first 15 records are read. For 64 texts twice as many records are read, but not for the gauge's."""
+        places = [{"split": split, "kind": kind, "source": name, "licence": "", "field": "text", "url": name} | more
+                  for split, kind, name, more in (("fit", "prose", "a", {}), ("fit", "law", "b", {}), ("fit", "prose", "c", {"most": 15}), ("fit", "prose", "d", {}), ("aside", "prose", "e", {"each": 3}))]
         read = {}
         def lines(urls: list[str], most: int) -> list[dict[str, str]]:
             read[urls[0]] = most
-            return [{"text": "x" * 9000}] * min(most, 20)
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "lines", side_effect=lines), contextlib.redirect_stdout(io.StringIO()):
-            Path(folder, "places.json").write_text(json.dumps(places))
-            tool("texts", "fetch", "--collections", Path(folder, "places.json"), "--each", 8, "--most", 50, "--out", Path(folder, "documents.jsonl"))
-            got = [json.loads(line)["source"][0] for line in Path(folder, "documents.jsonl").read_text().splitlines()]
-        self.assertEqual({name: got.count(name) for name in "abcd"}, {"a": 2, "b": 3, "c": 3, "d": 8})
-        self.assertEqual(read, {"a": 50, "b": 5, "c": 50, "d": 50})
+            return [{"text": "x" * 9000}] * most
+        for each, shares, records in ((8, (2, 8, 3, 3, 3), (50, 50, 15, 50, 50)), (64, (21, 64, 21, 22, 3), (100, 100, 30, 100, 50))):
+            with self.subTest(each=each), tempfile.TemporaryDirectory() as folder, mock.patch.object(sets, "lines", side_effect=lines), contextlib.redirect_stdout(io.StringIO()):
+                Path(folder, "places.json").write_text(json.dumps(places))
+                tool("texts", "fetch", "--collections", Path(folder, "places.json"), "--each", each, "--most", 50, "--out", Path(folder, "documents.jsonl"))
+                got = [json.loads(line)["source"][0] for line in Path(folder, "documents.jsonl").read_text().splitlines()]
+                self.assertEqual([got.count(name) for name in "abcde"], list(shares))
+                self.assertEqual([read[name] for name in "abcde"], list(records))
 
-    def test_some_are_kept_aside(self) -> None:
-        """Twelve texts of prose, then thirty of law: aside go the first four of each, the rest stays in order, none is lost or in both."""
+    def test_a_split_holds_its_own_texts(self) -> None:
+        """Of three texts to learn from, one is too short; two others are the gauge's. Each set holds its own, in their order."""
         with tempfile.TemporaryDirectory() as folder:
             at = Path(folder)
-            (at / "documents.jsonl").write_text("".join(json.dumps({"split": "fit", "kind": kind, "source": f"{kind}#{i}", "text": f"{kind} {i} " + "word " * 40}) + "\n"
-                                                        for kind, count in (("prose", 12), ("law", 30)) for i in range(count)))
-            by_letter = lambda text: mock.Mock(input_ids=[ord(letter) for letter in text])
-            with mock.patch.object(sets, "tokenizer_of", return_value=by_letter), contextlib.redirect_stdout(io.StringIO()):
-                tool("texts", "rows", "--model", at, "--documents", at / "documents.jsonl", "--split", "fit", "--length", 32, "--out", at / "fit.safetensors", "--aside", at / "aside.safetensors")
-            of = {name: json.loads((at / f"{name}.json").read_text())["from"] for name in ("fit", "aside")}
-            self.assertEqual(of["aside"], [f"prose#{i}" for i in range(4)] + [f"law#{i}" for i in range(4)])
-            self.assertEqual(of["fit"], [f"prose#{i}" for i in range(4, 12)] + [f"law#{i}" for i in range(4, 30)])
-            first = load_file(at / "aside.safetensors")["tokens"][5]
-            self.assertTrue("".join(map(chr, first.tolist())).startswith("law 1 word"))
+            (at / "documents.jsonl").write_text("".join(json.dumps({"split": split, "kind": "law", "source": f"{split}#{i}", "text": f"{split} {i} " + "word " * words}) + "\n"
+                                                        for i, (split, words) in enumerate((("fit", 40), ("aside", 40), ("fit", 2), ("fit", 40), ("aside", 40)))))
+            of = {}
+            with mock.patch.object(sets, "tokenizer_of", return_value=lambda text: mock.Mock(input_ids=[ord(letter) for letter in text])), contextlib.redirect_stdout(io.StringIO()):
+                for split in ("fit", "aside"):
+                    tool("texts", "rows", "--model", at, "--documents", at / "documents.jsonl", "--split", split, "--length", 32, "--out", at / f"{split}.safetensors")
+                    of[split] = json.loads((at / f"{split}.json").read_text())["from"], ["".join(map(chr, row))[:7] for row in load_file(at / f"{split}.safetensors")["tokens"].tolist()]
+            self.assertEqual(of, {"fit": (["fit#0", "fit#3"], ["fit 0 w", "fit 3 w"]), "aside": (["aside#1", "aside#4"], ["aside 1", "aside 4"])})
 
     def test_answers_of_a_server(self) -> None:
         """A server that repeats the last word it was given as often as asked for: once as words, once only as text. Prompt and answer must come back in the prompts' order, with the
