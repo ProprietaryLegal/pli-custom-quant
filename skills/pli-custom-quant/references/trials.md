@@ -35,7 +35,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | seven tenths of the layers, head, table | | three tenths of the layers | 32.7 | 0.00446 | 98.0 % |
 | | | all | 16 | 0.02121 | 95.5 % |
 
-- On 144 texts that nothing was chosen by: 0.00024, 99.5 %; with the chats' keys and values in 8 bits besides 0.00028, 99.5 %. The maker's NVFP4 0.03360, 94.3 %.
+- On 139 texts that nothing was chosen by: 0.00024, 99.5 %; with the chats' keys and values in 8 bits besides 0.00028, 99.5 %. The maker's NVFP4 0.03360, 94.3 %.
 - **So:** eight bits everywhere come before four bits anywhere, and no text is needed for them. One head in four bits costs four times what all MLPs in eight do. In four bits it is cheap only beside much that is dearer (T15).
 
 ## T59. Does the judge lean toward the quant whose words it reads?
