@@ -14,6 +14,23 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T49. How many rows may be rounded at once?
+- **Expected:** beside a 64th of a matrix's rows, the rule of `make`, one row at a time takes 1 to 2 % off the foretold cost, twice as many rows add 1.6 % and four times as many 7 % (an earlier run on six of Qwen4's experts, made-up squares). In KL one row at a time does not show. A, both sides, every fourth layer (T46), RTX 3090.
+- **Found:**
+
+| Rows at once | Foretold cost | Worst of 49 matrices | KL, against 0.0183 |
+|---|---|---|---|
+| One | −2.0 % | | +1.6 % (−1.7 to +4.9), in 152 s instead of 10 to 32 |
+| Twice as many | +2.3 % | +28 % | +2.3 % (−0.5 to +5.3) |
+| Four times | +8.9 % | +177 % | **+7.0 %** (3.3 to 11.1) |
+
+- **So:** a 64th stays. Finer gains nothing that shows, coarser loses.
+
+## T48. Do weights published in BF16 need sixteen bits?
+- **Expected:** not written. All 4.5 GB of Qwen4-35B-A3B's matrices beside its experts, in twelve bits with one power of two a matrix: the sign, four bits of exponent, seven behind the point.
+- **Found:** 99.82 to 99.95 % of a kind's weights come back exactly. The error of the others lies at least 126 dB below the weights, 113 in the worst matrix.
+- **So:** what is left alone can be read in three quarters of its bytes. It needs a reader of its own; ours is not in service yet.
+
 ## T47. What do scales that the codes tell cost in KL?
 - **Expected:** −2 to +5 % against free scales. The squares foretold −2 %; by T18 the form makes 7 to 12 % more error, and three more passes took 5 to 9 % off the foretold cost. C full, every fourth layer rounded (T46), the same squares, RTX 3090.
 - **Found:** **+7.9 %** (5.7 to 10.2), public text +9.7 %, own answers +4.4 % (1.4 to 7.6). Loss level.
@@ -123,7 +140,8 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 ## T35. Does a second pass over all groups hold on real squares?
 - **Expected:** 13 to 18 % off the foretold cost, as in T16. C, both sides, V100 32 GB.
 - **Found:** it blew up. In layer 2's output projection the foretold cost rose a millionfold: rows that feel each other each mended the same error, all at once. Now changes made together stand only if together they keep half of what each promised. So mended, three more passes take 12 % off that matrix. Nats a place: plain 6.8e-3, searched 4.3e-3, one side 1.5e-4, both 1.3e-5, with the passes 1.15e-5.
-- **So:** made-up squares had shown nothing of this. No model with it has been judged; `make` has one pass.
+- **On 30 whole layers of C,** in the form of T47, three more passes took 7 % off the foretold cost, 15 % in layer 0, 4 to 6 % from layer 21 on, for six to nine times the time.
+- **So:** made-up squares had shown nothing of this. Not judged by itself yet; `make` has one pass.
 
 ## T34. Does it pay to choose the damping matrix by matrix?
 - **Expected:** 2.6 % less KL, by the squares of other texts. Set A, each matrix from whichever quant of T33 costs least there.
@@ -156,7 +174,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 
 - Closer than the maker's in each of eight kinds of text. Loss level with it on public text (−0.0016 to +0.0030), 0.0039 lower on its own answers (0.0058 to 0.0020). With K and V exact, 0.7 % of the weights, 0.0262: another 5 %. One side is not judged.
 - Farther than hoped: 0.55 of plain, not 0.38. The squares foretold 0.52 for plain, ten times what came: in the first twenty layers one to ten places of 290,000 rule them.
-- **Every fourth layer rounded, the rest exact,** gave 0.0068, a quarter of the whole: enough to compare settings at this size. There squares from 528,000 places with a limit of 0.1 (T37), all else the same, took off **12 %** (14 to 10): public text 15 %, own answers 5 % (8 to 1). More text or the limit? Not told apart.
+- **Every fourth layer rounded, the rest exact,** gave 0.0068, a quarter of the whole: enough to compare settings at this size. There three times the public text beside the same own answers, 528,000 places, with a limit of 0.1 (T37), took off **12 %** (14 to 10): public text 15 %, own answers 5 % (8 to 1); their share of the places had fallen from 37 to 16 %. More text or the limit? Not told apart.
 - **So:** rounding the original can beat the maker's retraining, on its own answers most of all.
 
 ## T31. How much text do the rules need, and does the rows' damping depend on it?

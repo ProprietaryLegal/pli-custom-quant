@@ -1,6 +1,6 @@
 # What the trials say
 
-[The record](trials.md), T1 to T47, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
+[The record](trials.md), T1 to T49, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
 
 ## The answer
 
@@ -55,7 +55,7 @@ On the 30B model's own answers both sides took 60 % off, the maker's retraining 
 
 **F7. Give KL and loss.** Over 19 quants of A they rank alike (0.97). Yet a quant level with the maker's in KL lost 0.0073 more on the real next word (T13), and on B both sides won in KL and lost 0.012 in loss (0.003 to 0.020). With both sides the loss was level on public text and better on its own answers (T32). In the second test under F6 it was the other way: level in KL, perplexity 1.4 % better for the rounding. School sums are blunter still: a quant at half the KL of another got no more right, one at under a third did (T45). Sure that they can part; why is not known.
 
-**F8. Little text is enough, if it is like the work.** On B search needs 3,000 places, one side has all but 2 % of its gain after 12,000, and four times as many bring both sides 5 % more (T31). On A four times the text gave one side nothing and both sides 4 % (T24). Three times its own answers among the same public texts brought those 11 % closer, code 5 % farther, all together level (T41). Likely. Spend the hour on texts like yours, not on more.
+**F8. Little text is enough, if it is like the work.** On B search needs 3,000 places, one side has all but 2 % of its gain after 12,000, and four times as many bring both sides 5 % more (T31). On A four times the text gave one side nothing and both sides 4 % (T24). Three times its own answers among the same public texts brought those 11 % closer, code 5 % farther, all together level (T41). Likely. Spend the hour on texts like yours, not on more. **How little goes by the width:** 35 places for each column of the widest matrix were enough on A and B. At 30B twelve were not: 26, with a limit on loud places, gave 12 % less KL (T32). So a model 20,000 wide wants about 700,000 places (ESTIMATE, 35 × 20,000). Hint.
 
 **F9. A rare expert borrows from a layer that is well known:** 11 to 39 % less KL. From an unknown one it loses 11 % (T22). Likely, one small model.
 

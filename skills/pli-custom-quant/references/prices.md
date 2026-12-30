@@ -71,7 +71,7 @@ Know its limits:
 - It is right for small errors. In our test on small random models it foretold the KL of a change within 15 percent on average, single matrices within a factor of two.
 - Whole quants cost more than the sum: see the last column under [Measured](#measured).
 - **It does not see an expert exchanged for another.** A changed router input can do that. The judge does see it.
-- **A few places can rule a matrix.** `prices` shows the loudest ten. If 0.1 % of the places hold most of one, try `prices --most 0.1` with `make --damp-out 0.1`, and judge it beside the usual setting ([T37](trials.md)). At 30B the limit and twice the text, rows still damped by 1, took 12 % off (T32).
+- **A few places can rule a matrix.** `prices` shows the loudest ten. If 0.1 % of the places hold most of one, try `prices --most 0.1` with `make --damp-out 0.1`, and judge it beside the usual setting ([T37](trials.md)). At 30B the limit and three times the public text, rows still damped by 1, took 12 % off (T32).
 - **It cannot choose between ways of rounding.** Squares flatter the rule that was fitted to them, up to four times ([F4](findings.md#findings)). Those of other texts can: [the gauge](#the-damping).
 
 ## Choose

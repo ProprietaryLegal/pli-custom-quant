@@ -13,6 +13,8 @@
 | A tighter form is proposed | Price what it promises, in seconds, before anyone writes its reader. | Its cost in squared error, then in KL ([T18](trials.md)). |
 | A step says nothing | `kill -USR1 PROCESS`: it writes where it stands. `trials` asks by itself after five minutes. | The place in the code, before anything is ended. |
 | Passing errors on costs more than the search it began with | A fault in the rule, not in the model. `rehearse` names such a quant. Stop the long run. | The layer, by its own squares ([T35](trials.md)). |
+| "operation not permitted", "lazy wrapper should be called at most once" | Several threads opened cards, or a library on them, at once. Open one after another, then start the threads; or one process a card, as `--device cuda:0,cuda:1` does. | The start that failed runs on all cards, several times. |
+| A program of your own fills the host's memory | Count what waits there for one layer before you run all: places × width × bytes, once for every matrix that keeps its own copy. Let sums grow on the card; rows need not wait. | The count for the whole model, below what is free. |
 | The squares have no Cholesky factor | Keep them in FP32. Add 2 % of each column's own energy to those already made: good for a first quant. | The loudest layer factors before the long run ([T30](trials.md)). |
 | Dense layers dominate loss | Separate projections and try learned rounding before adding bits. | Compare actual outputs and the assembled model. |
 | One kind got worse | Hold the candidate. Locate the sensitive units on judge data, add a per-kind limit, then use fresh test texts. | Each registered interval clears its limit. |

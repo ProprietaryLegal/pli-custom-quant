@@ -105,7 +105,8 @@ def cost(error: Tensor, into: Tensor, out: Tensor) -> float:
 
 
 def together(rows: int, most: int = 64) -> int:
-    """How many neighbouring rows are rounded at once, as if they did not feel each other: a sixty-fourth of the matrix at most."""
+    """How many neighbouring rows are rounded at once, as if they did not feel each other: a sixty-fourth of the matrix at most. One at a time gains nothing in KL, a
+    sixteenth loses 7 % (T49)."""
     n = 1
     while 2 * n <= min(most, rows // 64) and rows % (2 * n) == 0:
         n *= 2
