@@ -128,7 +128,7 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | C, 26, thirteen layers | a quarter off, 0.05 | −15.8 % | | −16.2 %, by 359 texts |
 
 - On B with 4 and 70 places it was 1 to 5 % off; 24 texts foretold no better than eight.
-- **Where it matters most it was right to half a percent:** on C four quants in the judge's order and distance, 0.836, 0.834, 0.833 and 0.837 of what 359 other texts foretold. By their own squares the closest of the four came last.
+- **Where it matters most it was right to half a percent:** on C four quants in the judge's order and distance, 0.836, 0.834, 0.833 and 0.837 of what 359 other texts foretold. By their own squares the closest of the four came last. Later five of its quants (T51, T56), four layers, priced by 367 texts that none had learnt from, though three knew their collections: 3.4, 6.9, 15.2 and 22.3 % above the best. The judge: 5.0, 8.4, 18.1 and 25.5 %. The same order, a little too mild.
 - **Is that factor one for every quant of a model?** On the small ones within 3 to 8 %: on A 11.2 to 11.8 for seven quants, four of 28 layers priced, on B 1.24 to 1.33 for twelve, whose KL ran from 0.079 to 0.100. Less trust has the higher factor, so it looks a little better than it is. Another model or other texts, another factor: it ranks ways, and foretells KL only once one quant has been judged.
 - **Which texts stand for which kind?** On A with 12 places, four texts of one collection alone beside the judge's word for that kind; change for 0.1, the quarter and 1:
 
