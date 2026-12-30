@@ -118,7 +118,7 @@ A form with a scale for every small block leaves two choices: the scale, and whe
 
 ### The damping
 
-How much the squares are damped decides whether the second side pays, and how much is learnt by heart. `gauge` rounds four layers in eight ways and prices each way by a few texts from collections that the rounding never saw. Within 5 % it agreed with the judge on three models ([T33, T53](trials.md)); it keeps the usual setting unless another is foretold more than that much closer. **At 30B it finds what was worth most:** `--shrink 0.25 --damp 0.05`, a quarter off all that two columns seem to have in common, 16 % less KL (T51). In a list `"make": "gauged"` does it. By hand:
+How much the squares are damped decides whether the second side pays, and how much is learnt by heart. `gauge` rounds four layers in eight ways and prices each way by a few texts from collections that the rounding never saw. **Never by other texts of the same collections: they ask for too much trust.** By them damping 1 looked 6.2 % farther on Qwen3-0.6B and was 3.5 % closer, the quarter 0.8 % farther and was 5.4 % closer. They may rank quants that were trusted alike. By texts of other collections the gauge agreed with the judge within 5 % on three models ([T33, T53](trials.md)). It keeps the usual setting unless another is foretold more than that much closer. **At 30B it finds what was worth most:** `--shrink 0.25 --damp 0.05`, a quarter off all that two columns seem to have in common, 16 % less KL (T51). In a list `"make": "gauged"` does it. By hand:
 
 ```sh
 $R prices $M --texts aside.safetensors --few --out aside

@@ -34,7 +34,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 |---|---|---|
 | 1 | **Look.** What others have made of the model, whether they retrained it, and which of them did better than plain rounding. What the engine reads. Which cards, memory and disk are free. | [`others`](references/others.md), [machine](references/machine.md) |
 | 2 | **Fetch** the original to the machine's own disk, in the background. **Meanwhile the first list on a small model,** `Qwen/Qwen3-0.6B`: it tries every tool on this machine, and questions about rules are answered there, two minutes a trial. A model under 2 GB is its own small model. | [trials.json](templates/trials.json) |
-| 3 | **Texts:** one set to learn from, one to judge by, a few for the gauge, each from collections of its own, or the tools stop; the model's own answers in the first two. | [`texts`](references/fit.md#texts-for-requantpy) |
+| 3 | **Texts:** one set to learn from, one to judge by, a few for the gauge, each from collections of its own, or the tools stop; the original's own answers in the first two. | [`texts`](references/fit.md#texts-for-requantpy) |
 | 4 | **List** the quants worth making and the best of others, each with the change you expect. | [the list](references/prices.md#the-list) |
 | 5 | **Rehearse,** from 2 GB up: the first layers go through every step. It names what fails, and foretells time, memory and disk. | `rehearse` |
 | 6 | **Run the list:** prices, damping, rounding, judge, one after another, on one machine or several. | `trials` |

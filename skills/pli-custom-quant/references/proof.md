@@ -37,7 +37,7 @@ $R judge compare $J --pair plain both
 * **The original against itself must give 0.** Whatever it gives is the floor.
 * **A quant spoiled on purpose must be farther.** `make --rule spoiled` sets every hundredth code one level too high. If the judge cannot see that, take more texts.
 * **A rule written before** (`--rule`) turns the figures into pass, fail or inconclusive: [rule.json](../templates/rule.json), [registered](#another-runtime) if the decision is contested.
-* **The model's own answers belong among the texts,** in chat form, counted only where the model speaks. `requant.py texts answers` makes them. A retrained quant can be twice as far ahead there as on public text ([F6](findings.md#findings)). **Whose words?** For KL anybody's. The loss needs the original's: on what a quant wrote itself its loss lies below the original's ([T59](trials.md)).
+* **The model's own answers belong among the texts,** in chat form, counted only where the model speaks. `requant.py texts answers` makes them. A retrained quant can be twice as far ahead there as on public text ([F6](findings.md#findings)). **Let the original write them;** if a quant must, none of those you compare. The loss on its words is worth nothing: on what a quant wrote itself its loss lies below the original's. KL did not lean ([T59](trials.md)).
 * **Give the loss on the real next word beside KL.** The two can part ([F7](findings.md#findings)).
 * **`--fast`** keeps factors in FP16 and sums in FP32. Judge once without it: both must agree.
 * **Compare in pairs.** `compare` draws the same texts for both quants, so it sees differences that single intervals hide.

@@ -1,10 +1,10 @@
 # What the trials say
 
-[The record](trials.md), T1 to T59, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
+[The record](trials.md), T1 to T59, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each. The model's own answers are the original's, but for those of T54.
 
 ## The answer
 
-**Two steps do nearly all the work:** choose every scale by what its weights do to the output, and let later weights make good the error of earlier ones. Together they take 56 to 66 % off the KL of the plain rule, which most published quants follow. With the second side of the matrix it is 62 to 69 %. The steps cost no byte, and minutes on a small model. **At 30B they beat the maker's own retrained quant,** by 17 % at first (T32), by 32 % once the texts were trusted less (T51, T55). **In a 35B model of experts ours are 10 % closer than the better of two published quants** (T54). **Two more buy speed and closeness:** eight bits for the head, and in a model of experts for all that is not an expert (F16, F17), and 3 to 10 % more bytes where the prices say, a quarter to a half less KL (F5).
+**Two steps do nearly all the work:** choose every scale by what its weights do to the output, and let later weights make good the error of earlier ones. Together they take 56 to 66 % off the KL of the plain rule, which most published quants follow. With the second side of the matrix it is 62 to 69 %. The steps cost no byte, and minutes on a small model. **At 30B they beat the maker's own retrained quant,** by 17 % at first (T32), by 32 % once the texts were trusted less (T51, T55). **In a 35B model of experts ours are 10 % closer than the better of two published NVFP4 files** (T54). **Two more buy speed and closeness:** eight bits for the head, and in a model of experts for all that is not an expert (F16, F17), and 3 to 10 % more bytes where the prices say, a quarter to a half less KL (F5).
 
 | KL, and change against plain | B: 2M, experts | A: 0.6B, dense | A, other texts | C: 30B, dense, public text |
 |---|---|---|---|---|
