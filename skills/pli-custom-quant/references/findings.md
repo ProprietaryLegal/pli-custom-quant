@@ -1,6 +1,6 @@
 # What the trials say
 
-[The record](trials.md), T1 to T45, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
+[The record](trials.md), T1 to T46, as an outsider would judge it on 2026-12-29. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each.
 
 ## The answer
 
@@ -69,7 +69,7 @@ On the 30B model's own answers both sides took 60 % off, the maker's retraining 
 
 **F14. Two checks on the judge, two on the tools.** The original against itself led to two faults that every other test had passed (T20). A quant spoiled on purpose came out 8 to 12 % farther all five times: the judge sees. Trying every way by brute force showed that the search was too narrow (T11). Real squares broke what made-up ones never did (T30, T35).
 
-**F15. Under 3 % is nothing until compared in pairs.** The same quant made twice differs by 1 % (T21), one matrix by up to 1.4 % (T16).
+**F15. Under 3 % is nothing until compared in pairs.** The same quant made twice differs by 1 % (T21), one matrix by up to 1.4 % (T16). In a model of experts computing in FP16 is by itself 0.0045 away from FP32, a seventh of its best published quant (T43).
 
 **F16. Round the head too.** It is read whole for every word. In INT8 it raised KL by 0.2 % and made a 0.6B model 6.8 % faster (T39). At 30B it is priced at 4 % of the cost in NVFP4 (T15). Likely, one model.
 
@@ -99,16 +99,27 @@ Four hours. What cost most, and what would have saved it:
 - **69 minutes without the large cards.** The small model could have settled F3 to F5 meanwhile, at two minutes a trial and 3 GB of a shared card. Those trials began after two hours. *Begin with the small model, not with the big download.*
 - **Five starts failed after the 34-minute price run, and more than 35 minutes with them:** a fault told only at the end, cards opened by several threads at once, a library loaded the same way, the squares (T30), a second pass that blew up (T35). Each shows within the first three layers. *`rehearse` sends those through every step first, and foretells how long the rest takes.*
 - **Seventeen scripts written by hand** to make, copy, wait and judge. One wrote "exit 0" after a run that had been killed, and the judge took up a quant that was not there. *`trials` does all of it.*
-- **Six runs died for memory,** each on the largest matrix or beside another program. *`rehearse` has the head and the table in it and foretells the memory; `--memory` sets a cap.*
+- **Six runs died for memory,** each on the largest matrix or beside another program. A seventh was stopped later, after 20 minutes on four cards: what the experts read waited in the host's memory, 190 GB a layer. *`rehearse` has the head and the table in it and foretells the memory of card and host; `--memory` sets a cap.*
 - **Files over a network: three stalls of 7 to 27 minutes.** *Copy to the machine's own disk, and look after one minute.*
 - **45 minutes to prove one pass under ten minutes** (T20), a mark the order had set and no step needed.
 - **43 minutes for a reader whose form had not been priced** (T18).
 
 Helpers were quick where their order held numbered questions, kept others' claims apart from others' measurements, and wanted the forecast, and what would refute it, before the data.
 
+**The skill alone, tried the same evening.** Two fresh agents of two makers each got one sentence, this skill, Qwen3-0.6B and a quarter of an RTX 3090. Neither asked anything.
+
+| | First | Second, after the repairs |
+|---|---|---|
+| Until all was done | 80 minutes, crowded machine | 38 minutes |
+| KL against the best published quant | −72 % | −54 %, its closest −69 % |
+| One chat | 7.1 % faster | 6.8 % faster |
+| Lost to gaps in pages and tools | about 45 minutes | about 13 minutes |
+
+The second released the lesser quant, because no page said of which weights more than half must have the ordered form. All gaps they named are closed; no third agent has tried it. A model too large for one card has not been carried through by the skill alone.
+
 ## Open, in the order worth trying
 
-1. **A limit on loud places at 30B** (T37), where they rule the first twenty layers' squares, and one side beside both (T32).
+1. **At 30B: more text or the limit on loud places?** Together they took 12 % off (T32, T37). And one side beside both.
 2. **The drafter's accepted words.** UPSTREAM (second test under F6): on structured text the rounding of the original accepted 92.9 %, the maker's quant 96.3 %, and was 9 % slower. Count them before a quant goes into service.
 3. **Four-bit scales pay for FP8.** They free 5.6 % of the bytes (ESTIMATE, 4.25 for 4.5 bits); F5 needs 3 %. The quant would be smaller, faster and closer at once.
 4. **The speed of a model of experts with all else in 8 bits** (F17): by its bytes the largest gain that is left.

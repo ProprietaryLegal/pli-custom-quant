@@ -14,6 +14,11 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | **D** | Qwen3-0.6B with a head of its own, RTX 3090 | 101,798 places, 10 % its own answers, or 132,830, 31 % | 112 texts of the same collections as A's, 112,848 places, 16 of them its own answers |
 | **E** | Qwen4-35B-A3B, experts, RTX 3090 | see each trial | 144 public texts, 294,912 places: law, prose, code |
 
+## T46. Do two rules keep their distance when only every fourth layer is rounded?
+- **Expected:** yes, both sides about 11 % closer than one, as on the whole model. A, one side beside both, the other 21 layers exact.
+- **Found:** −11.7 % (−14.1 to −9.3), on the whole model −10.9 % (−12.2 to −9.4). KL 0.0208 and 0.0183, near a third of the whole. Two minutes.
+- **So:** on a large model two recipes can be told apart for a quarter of the rounding (T32 did so at 30B). The judge still walks every layer.
+
 ## T45. What do school sums tell?
 - **Expected:** not written. All 1,319 questions of GSM8K's test through vLLM 0.21, RTX 3090, thinking off, each word the likeliest, 2 to 3 minutes a server. The question was put in two wordings that differ by one word and a full stop, in the first to 32 chats at a time, in the second to 16 and to each server twice.
 - **Found,** right answers:
@@ -51,6 +56,8 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 
 - That last is 2.9 % farther than the published experts alone (2.0 to 3.9), and a word reads about 2.9 GB for 5.2 (ESTIMATE, half of 4.63 and 0.57).
 - Small parts do not add: the large matrices in 8 bits 0.0110, the small ones 0.0094, both 0.0117.
+- **Floor:** the original with its factors in FP16, as engines compute, is 0.0045 from itself in FP32 (0.0040 to 0.0052), with the same first word in 97.9 %. For the quant in 8 bits both ways of judging agree (−0.2 %, −0.9 to +0.5).
+- **The engine says what the judge says:** on four V100, with the published experts, 0.0304 to 0.0305 for the judge's 0.0304.
 - **So:** nine tenths of what a word reads there are not experts, and the best published NVFP4 leaves them in 16 bits. Give them 8. In four, a byte saved there costs 20 to 160 times what it costs in an expert (ESTIMATE, KL over the bytes in 16 bits, experts 64.4 GB). Not timed yet.
 
 ## T42. How far does it pay to spend more bytes?
@@ -143,8 +150,8 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | The maker's own, retrained | **−17 %** (−19 to −15) | −14 % (−17 to −12) | −23 % (−25 to −21) |
 
 - Closer than the maker's in each of eight kinds of text. Loss level with it on public text (−0.0016 to +0.0030), 0.0039 lower on its own answers (0.0058 to 0.0020). With K and V exact, 0.7 % of the weights, 0.0262: another 5 %. One side is not judged.
-- Farther than hoped: 0.55 of plain, not 0.38. The squares foretold 0.52 for plain, ten times what came: in the first twenty layers one to ten places of 290,000 rule them. Whether a limit (T37) helps there is on trial.
-- Every fourth layer rounded, the rest exact, gave 0.0068, a quarter of the whole: enough to compare settings at this size.
+- Farther than hoped: 0.55 of plain, not 0.38. The squares foretold 0.52 for plain, ten times what came: in the first twenty layers one to ten places of 290,000 rule them.
+- **Every fourth layer rounded, the rest exact,** gave 0.0068, a quarter of the whole: enough to compare settings at this size. There squares from 528,000 places with a limit of 0.1 (T37), all else the same, took off **12 %** (14 to 10): public text 15 %, own answers 5 % (8 to 1). More text or the limit? Not told apart.
 - **So:** rounding the original can beat the maker's retraining, on its own answers most of all.
 
 ## T31. How much text do the rules need, and does the rows' damping depend on it?
