@@ -154,7 +154,8 @@ Laps = dict[str, dict[str, list[float]]]  # of every work and server
 
 
 def over_starts(runs: list[Laps]) -> list[str]:
-    """Servers that ran one after the other: each start by its median, for two starts of the same one differ too. The first of the first run is the yardstick."""
+    """Servers that ran one after the other: each start by its median. Two starts of the same one differ too, and a change that is no larger than that is none. The first of the
+    first run is the yardstick."""
     out = []
     for work in runs[0]:
         starts: dict[str, list[float]] = {}
@@ -162,8 +163,12 @@ def over_starts(runs: list[Laps]) -> list[str]:
             for name, laps in run[work].items():
                 starts.setdefault(name, []).append(median(laps))
         first = next(iter(starts))
-        out += [f"{work:26} {name:16} {', '.join(f'{one:.1f}' for one in some)} words a second" + (f"; against {first} {100 * (fmean(some) / fmean(starts[first]) - 1):+.1f} %" if name != first else "")
-                for name, some in starts.items()]
+        for name, some in starts.items():
+            change = 100 * (fmean(some) / fmean(starts[first]) - 1)
+            apart = max(100 * (max(one) / min(one) - 1) for one in (some, starts[first]))
+            sure = ("one start of each: how far two of the same lie apart is not known" if len(some) == len(starts[first]) == 1 else
+                    f"{'INCONCLUSIVE: ' if apart >= abs(change) else ''}starts of the same server lie up to {apart:.1f} % apart")
+            out.append(f"{work:26} {name:16} {', '.join(f'{one:.1f}' for one in some)} words a second" + (f"; against {first} {change:+.1f} %, {sure}" if name != first else ""))
     return out
 
 

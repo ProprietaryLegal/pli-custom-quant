@@ -26,8 +26,8 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 | T38's best other | 0.102 | 629 | 663, 656 |
 
 - The +10 % quant beats the best other in both wordings (by chance 5 times in 1,000, and 2 in 100). The +3 % one does not, at half the KL. The original is ahead of all.
-- The same server gave up to 11 more or fewer the second time: chats that run together are added up in another order. The other wording gave the best other 30 more. A second +10 % quant, from another draw of the texts, got 691 beside its 664.
-- **So:** sums show what a quant costs, and tell two quants apart only when one is three times closer. Ask all 1,319, and both servers in the same words. KL ranks, sums are for the reader.
+- The same server gave up to 11 more or fewer the second time: chats that run together are added up in another order. The other wording gave the best other 30 more. From another draw of the texts a second +10 % quant got 691 and a second +3 % one 687, the best other 664, the original 740.
+- **So:** sums show what a quant costs, and tell two quants apart only when one is about three times closer: twenty more or fewer are chance. Ask all 1,319, and both servers in the same words. KL ranks, sums are for the reader.
 
 ## T44. Do tuned norms help a model rounded by both sides?
 - **Expected:** not written; others gained 0.7 to 7.6 % of perplexity after one side (T17). C full, the quant of T32.

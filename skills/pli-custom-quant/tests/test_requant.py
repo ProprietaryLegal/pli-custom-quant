@@ -1030,9 +1030,14 @@ class Engine(InAFolder):
         self.assertAlmostEqual(float(said.split("Over all starts")[1].split("against slow ")[1].split()[0]), 100, delta=50)
         with self.assertRaisesRegex(ValueError, "same --read"):
             tool("engine", "speed", "--texts", test, "--read", 100, fast, "--beside", self.at / "first.json")
-        # Theirs, ours, ours, theirs: medians 11 and 9, 22 and 20, so 21 for 10.
-        runs = [{"writing": {name: laps}} for name, laps in (("theirs", [10, 12, 11]), ("ours", [22, 20, 24]), ("ours", [20, 20, 20]), ("theirs", [9, 9, 9]))]
-        self.assertEqual([" ".join(line.split()) for line in engine.over_starts(runs)], ["writing theirs 11.0, 9.0 words a second", "writing ours 22.0, 20.0 words a second; against theirs +110.0 %"])
+        # Theirs, ours, ours, theirs: medians 12 and 8, 22 and 20, so 21 for 10, and starts at most half as much again. Then 12 and 10 for 12 and 8: a tenth more, which starts that lie
+        # as far apart cannot bear.
+        for ours, change, word in ((([22, 20, 24], [20, 20, 20]), "+110.0 %, starts", 1), (([12, 12, 12], [10, 9, 11]), "+10.0 %, INCONCLUSIVE: starts", 1), (([12],), "+0.0 %, one start", 0)):
+            runs = [{"writing": {name: laps}} for name, laps in (("theirs", [12, 13, 11]), *(("ours", laps) for laps in ours), *([("theirs", [8, 8, 8])] * word))]
+            first, second = (" ".join(line.split()) for line in engine.over_starts(runs))
+            self.assertEqual(first, "writing theirs 12.0, 8.0 words a second" if word else "writing theirs 12.0 words a second")
+            self.assertIn(f"against theirs {change}", second)
+            self.assertEqual(second.endswith("lie up to 50.0 % apart"), bool(word))
         # Twenty sums, 0 + 1 to 19,000 + 1. The fast one fails at every tenth, the slow one at every second: eight that only one can, which a coin parts so 2 times in 256.
         (self.at / "sums.jsonl").write_text("".join(json.dumps({"question": f"{i if i < 19 else 19001} and 1?", "answer": f"Add 1.\n#### {i + 1 if i < 19 else '19,002'}"}) + "\n" for i in range(20)))
         said = self.do("engine", "sums", "--questions", self.at / "sums.jsonl", fast, slow).splitlines()
