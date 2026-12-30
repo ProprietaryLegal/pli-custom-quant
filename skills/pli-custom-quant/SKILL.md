@@ -52,7 +52,7 @@ Ask only before you spend money, stop programs of others, or publish what nobody
 | Head, and all beside the experts | INT8 or FP8, not 16 bits | T39, T43 |
 | Scale | Searched by what the column reads | [H-Scale](references/research.md#scales-by-what-the-column-reads-h-scale), T10, T11 |
 | Rounding | Errors passed on, in one pass | [GPTQ](references/research.md#errors-passed-on-gptq), T10, T23, T35 |
-| One side or both | Both, columns damped by 0.1 and rows by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T32 |
+| One side or both | Both, columns damped by 0.1 and rows by 1, unless `gauge` finds another clearly better | [YAQA](references/research.md#the-other-side-and-a-price-in-kl-yaqa), T25, T28, T32, T51 |
 | How much text | [35 places](references/fit.md#texts-for-requantpy) for each column of the widest matrix, in a model of experts of what one expert reads; a quarter of them the model's own words | T24, T31, T32, T41, T54 |
 | **Few texts are learnt by heart** | The book shows it beside the KL on new texts. From 2 up: more text, and less trust in what there is. `gauge` says how much less: worth 16 % at 30B, 10 % in a 35B model of experts | [KLDQ v4](references/research.md#against-learning-by-heart-kldq-v4), T50 to T55 |
 | Norms | Left alone; tuned after both sides they gave 0.6 % | [Norm Tweaking](references/research.md#norms), T44 |

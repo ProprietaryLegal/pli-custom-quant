@@ -15,6 +15,7 @@ R="python3 scripts/requant.py"
 $R untie --model $MODEL --out untied; MODEL=untied                            # only if config.json says "tie_word_embeddings": true (see The head)
 M="--model $MODEL --device cuda:0 --fast"                                     # a processor: leave out the last two. A card others use: --memory 5 (GiB), in the list as well
 $R texts fetch --out documents.jsonl                                          # or write your own, a line a text
+# a 30B model wants more: fetch --each 100 --characters 12000 here and rows --length 2048 below. rehearse says from how many places a column learns
 for s in fit test; do $R texts answers $M --rows 8 --documents documents.jsonl --split $s --out answers-$s.jsonl; done
 T="texts rows --model $MODEL --documents documents.jsonl"
 $R $T --split fit   --answers answers-fit.jsonl  --out fit.safetensors
