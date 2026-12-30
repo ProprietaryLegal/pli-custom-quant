@@ -20,20 +20,22 @@ KL is in nats a place, from the original to the quant, weights alone rounded. Br
 - **So:** at the same trust twice the text brings 3 to 5 %, here as in a dense 30B (T56). The squares add up, so a second set of texts can follow later, on another machine.
 
 ## T60. More room than four bits: where do the bytes go?
-- **Expected:** NVFP4 for the three tenths of the layers that count least, 16 bits for the rest, as ordered: two 32 GB cards, four million tokens of chats beside it.
+- **Expected:** NVFP4 for the three tenths of the weights that count least, 16 bits for the rest: two 32 GB cards, four million tokens of chats beside it.
 - **Found,** C, full set, 135 texts, RTX 3090. NVFP4 is the closest of ours, 8 bits are plain: 128 weights a scale, the largest over 127, no texts.
 
-| In 16 bits | In 8 | In NVFP4 | GB on the cards | KL | Same first word |
+| In 16 bits | In 8 | In NVFP4 | GB without word table and picture reader | KL | Same first word |
 |---|---|---|---|---|---|
-| all | | | 40 | 0 | 100 % |
-| all but the MLPs | MLPs | | **29.7** | **0.00025** | **99.5 %** |
+| all | | | 53.0 | 0 | 100 % |
+| all but the MLPs | MLPs | | **32.6** | **0.00025** | **99.5 %** |
 | table, attention | MLPs, head | | | 0.00026 | 99.5 % |
 | head and table | every layer | | | 0.00047 | 99.3 % |
 | all but the table | | table | | 0.00062 | 99.3 % |
 | all but the head | | head | | 0.00102 | 98.9 % |
 | attention | MLPs | head, table | | 0.00181 | 98.6 % |
-| seven tenths of the layers, head, table | | three tenths of the layers | 32.7 | 0.00446 | 98.0 % |
-| | | all | 16 | 0.02121 | 95.5 % |
+| seven tenths of the weights, head, table | | three tenths, 65 of 416 matrices | 42.2 | 0.00446 | 98.0 % |
+| | | all | 14.9 | 0.02121 | 95.5 % |
+
+An engine that holds 16-bit weights in 12 bits a value needs 40, 29.7 and 32.7 GB for the first, the second and the mixed one.
 
 - On 139 texts that nothing was chosen by: 0.00024, 99.5 %; with the chats' keys and values in 8 bits besides 0.00028, 99.5 %. The maker's NVFP4 0.03360, 94.3 %.
 - **So:** eight bits everywhere come before four bits anywhere, and no text is needed for them. One head in four bits costs four times what all MLPs in eight do. In four bits it is cheap only beside much that is dearer (T15).

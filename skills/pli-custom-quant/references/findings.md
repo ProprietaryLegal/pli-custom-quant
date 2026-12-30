@@ -1,6 +1,6 @@
 # What the trials say
 
-[The record](trials.md), T1 to T61, as an outsider would judge it on 2026-12-30. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each. The model's own answers are the original's, but for those of T54.
+[The record](trials.md), T1 to T61, as an outsider would judge it on 2026-12-30. KL is the distance from the original's answers, 0 is identical. MEASURED unless marked, one run each. The model's own answers are the original's, but for those of T54, T56 and T61.
 
 ## The answer
 
@@ -82,7 +82,7 @@ On the 30B model's own answers both sides took 60 % off, trusted less 64 %, the 
 
 **F18. A quant learns few texts by heart.** Judge it on new ones, and hold beside that what it gains on those it learnt from: at 30B it was 71 % closer than the maker's there, 17 % on new ones; in law 86 and 17 % (T50). Passing errors on does it, a search does not. So every figure from the texts learnt from flatters: the foretold cost (F4), three more passes (T35), weak damping. Half lies in the texts, and more of them cure it; half in the manner of their collections (T52). **Trust them less; more text comes second.** A quarter off all that two columns seem to have in common took 16 % off the KL at 30B, in every kind of text, and 10 % in Qwen4's experts; damping 0.1 alone took 6 % (T51, T54). That took the 30B quant from 17 to 32 % ahead of the maker's; on the texts both had learnt from it was a third farther than the first one (T55). Small models foretell the damping, not the quarter: with text enough it cost them up to 5 %. The gauge tells (F4), again when the texts grow (T56). Sure, on two large models. **We had read of it.** Someone who had rounded this very model says on the card that few texts are learnt by heart, and by how much to trust them less. Our sweep noted two other figures from that card and passed this one over. *Ask of every source: how many words, from how many collections, how damped, how shrunk?*
 
-**F19. With more room than four bits, eight bits everywhere come before four bits anywhere.** At 30B all MLPs in 8 bits cost a KL of 0.00025, three tenths of the layers in NVFP4 0.0045 in a tenth more bytes (T60). Plain rounding does, no texts. The head in 8 bits besides costs 0.00001, in NVFP4 0.0010. Likely, one model.
+**F19. With more room than four bits, eight bits everywhere come before four bits anywhere.** At 30B all MLPs in 8 bits cost a KL of 0.00025, three tenths of the weights in NVFP4 0.0045 in 29 % more bytes (T60). Plain rounding does, no texts. The head in 8 bits beside those MLPs costs 0.00001 more; the head alone in NVFP4, all else in 16 bits, 0.0010. Likely, one model.
 
 ## Forecasts and results
 
